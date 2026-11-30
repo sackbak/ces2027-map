@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CES 2027 동선 지도</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --navy:#1f3864; --accent:#e8590c; --ok:#2b8a3e; --no:#c92a2a; --muted:#868e96; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Pretendard","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif; color:#212529; }
+  header { background:var(--navy); color:#fff; padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  header h1 { font-size:17px; margin:0 12px 0 0; }
+  header a { color:#ffd43b; font-size:13px; }
+  .ctrl { display:flex; gap:8px; align-items:center; font-size:13px; }
+  select, input[type=time] { font-size:13px; padding:4px 6px; border-radius:6px; border:1px solid #ced4da; }
+  #wrap { display:flex; height:calc(100vh - 54px); }
+  #map { flex:1; }
+  #side { width:400px; overflow:auto; border-left:1px solid #dee2e6; padding:12px 14px; background:#fafafa; }
+  @media (max-width: 860px) { #wrap { flex-direction:column; height:auto; } #map { height:55vh; } #side { width:100%; } }
+  h2 { font-size:15px; margin:14px 0 6px; color:var(--navy); }
+  .card { background:#fff; border:1px solid #e9ecef; border-radius:8px; padding:10px 12px; margin-bottom:8px; font-size:13px; line-height:1.5; }
+  .ev { cursor:pointer; }
+  .ev:hover { border-color:var(--navy); }
+  .t { font-weight:700; color:var(--navy); margin-right:6px; }
+  .who { font-size:11px; padding:1px 6px; border-radius:10px; background:#e7f5ff; color:#1864ab; margin-left:4px; }
+  .who.exec { background:#fff4e6; color:#d9480f; }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; margin:2px 3px 2px 0; }
+  .on { background:#d3f9d8; color:var(--ok); } .off { background:#ffe3e3; color:var(--no); }
+  .muted { color:var(--muted); font-size:12px; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  td, th { border-bottom:1px solid #f1f3f5; padding:4px 3px; text-align:left; vertical-align:top; }
+  .warn { background:#fff9db; border-color:#ffe066; }
+  .leaflet-popup-content { font-size:13px; line-height:1.5; min-width:220px; }
+  .lbl { background:#fff; border:1px solid #adb5bd; border-radius:4px; padding:1px 4px; font-size:11px; font-weight:700; white-space:nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CES 2027 동선 지도</h1>
+  <div class="ctrl">날짜
+    <select id="day"></select>
+  </div>
+  <div class="ctrl">시간 <input type="time" id="time" value="09:00"></div>
+  <div class="ctrl">숙소
+    <select id="hotel"></select>
+  </div>
+  <a id="sheetLink" target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">▶ 참가기업 체크리스트(구글시트)</a>
+</header>
+<div id="wrap">
+  <div id="map"></div>
+  <div id="side">
+    <div id="status"></div>
+    <h2>이동 방법 (선택한 숙소 기준)</h2>
+    <div id="route"></div>
+    <h2>이날 일정</h2>
+    <div id="plan"></div>
+    <h2>셔틀 운행표 (CES 공식, 배지 필요)</h2>
+    <div class="card" id="shuttleTable"></div>
+    <p class="muted">출처: ces.tech 교통 안내·2027 셔틀 전단, 전시 시간표, 배지 수령 안내, 공식 참가기업 디렉토리 (2026-11-30 확인). 좌표는 대략적인 위치이며 현장 표지판을 우선하세요. 일정·편명은 2026-11-30 기준 예정안입니다.</p>
+  </div>
+</div>
+<script>
+// ---------- 데이터 ----------
+const P = {
+  lvccW:[36.1346,-115.1585], lvccN:[36.1345,-115.1520], lvccC:[36.1317,-115.1518], lvccS:[36.1283,-115.1527], lvccPlaza:[36.1322,-115.1540],
+  venExpo:[36.1218,-115.1660], foundry:[36.1376,-115.1572], aria:[36.1072,-115.1767], sphere:[36.1209,-115.1622],
+  lasT1:[36.0842,-115.1520], lasT3:[36.0824,-115.1385]
+};
+const HOTELS = {
+  venetian:{name:"베네시안 / 팔라조", pos:[36.1222,-115.1690], tier:"추천 1순위",
+    toVen:"도보 3~5분 (호텔과 전시장 연결)", toLvcc:"Tech Express(무료, 배지) — 베네시안 지하 셔틀 구역 → LVCC 센트럴 플라자, 10분 간격 상시", route:"tech", walkVen:5},
+  ti:{name:"트레저아일랜드(TI)", pos:[36.1247,-115.1722], tier:"가성비 대안",
+    toVen:"도보 10~12분 (길 건너 베네시안)", toLvcc:"2번 셔틀(무료, 배지) — LVCC 사우스/웨스트홀 하차. 수~금은 오전·오후만 운행", route:2, walkVen:12},
+  wynn:{name:"윈 / 앙코르", pos:[36.1272,-115.1655], tier:"2순위",
+    toVen:"도보 8~10분", toLvcc:"1번 셔틀(무료, 배지) 또는 Vegas Loop(유료, 앙코르역)", route:1, walkVen:9},
+  flamingo:{name:"플라밍고 (기존 안)", pos:[36.1162,-115.1708], tier:"비추천(셔틀 없음)",
+    toVen:"도보 15~20분", toLvcc:"라스베가스 모노레일 Flamingo/Caesars역 → LVCC역 (유료, 등록 시 할인권). CES 무료 셔틀 노선 없음", route:"monorail", walkVen:18},
+  westgate:{name:"웨스트게이트", pos:[36.1361,-115.1528], tier:"LVCC 위주일 때",
+    toVen:"Tech Express(LVCC 경유) 또는 택시", toLvcc:"도보 5분(연결 통로) / 모노레일 Westgate역 / Vegas Loop", route:"walkLvcc", walkVen:null},
+  fontainebleau:{name:"퐁텐블로", pos:[36.1376,-115.1572], tier:"LVCC 웨스트홀 옆",
+    toVen:"Tech Express(LVCC 경유) 또는 택시", toLvcc:"도보 5분(웨스트홀) / Vegas Loop / 셔틀 웨스트홀 정류장(CES Foundry)", route:"walkLvcc", walkVen:null}
+};
+const ROUTES = {1:"앙코르·윈",2:"트레저아일랜드",3:"MGM그랜드·뉴욕뉴욕·시그니처",4:"만달레이베이·W",5:"다운타운(서카·프리몬트·골든너겟·플라자)",6:"벨라지오·코스모폴리탄",7:"아리아·파크MGM·브다라(C Space)",8:"엑스칼리버·룩소"};
+// 운행 시간: [start,end] 분 단위 목록
+const m = s => { const [h,mm]=s.split(':').map(Number); return h*60+mm; };
+function shuttleWindows(route, dow){ // dow: 2=Tue ... 6=Sat (1/5=Tue)
+  if (route==="tech") {
+    if (dow===2) return [[m('08:00'),m('18:00')]];
+    if (dow>=3 && dow<=5) return [[m('07:30'),m('18:30')]];
+    if (dow===6) return [[m('07:30'),m('16:30')]];
+    return [];
+  }
+  if (dow===2) return [[m('08:00'),m('18:00')]];
+  if (dow>=3 && dow<=5) return route===7 ? [[m('07:30'),m('18:30')]] : [[m('07:30'),m('10:30')],[m('16:00'),m('18:30')]];
+  if (dow===6) return route===7 ? [[m('07:30'),m('16:30')]] : [[m('07:30'),m('10:30')],[m('14:00'),m('16:30')]];
+  return [];
+}
+const DAYS = [
+  {d:"2027-01-03", label:"1/3(일) 직원 도착", dow:0, exhibit:null, conf:null,
+   ev:[
+    {t:"22:45(한국시간)", who:"staff", txt:"1/3 인천 출발 직항 (같은 날 현지 16:55 도착)", at:null},
+    {t:"16:55", who:"staff", txt:"라스베가스 도착 (해리리드 공항)", at:"lasT3"},
+    {t:"17:30", who:"staff", txt:"공항 배지 수령 — 터미널1·3 수하물 찾는 곳, 1/3 정오~자정 운영. 여권+등록 QR 지참", at:"lasT3"},
+    {t:"19:00", who:"staff", txt:"숙소 체크인", at:"hotel"}]},
+  {d:"2027-01-04", label:"1/4(월) 사전 답사 · 실장님 도착", dow:1, exhibit:null, conf:null,
+   ev:[
+    {t:"10:00", who:"staff", txt:"LVCC 답사: 센트럴 플라자 Tech Express 승차장, 사우스/웨스트홀 셔틀 정류장, 노스홀 부스 위치", at:"lvccPlaza"},
+    {t:"14:00", who:"staff", txt:"베네시안 엑스포 답사: 유레카파크(Hall G), Halls A-D, 지하 셔틀 구역", at:"venExpo"},
+    {t:"21:17", who:"exec", txt:"실장님 라스베가스 도착 (시애틀 경유)", at:"lasT3"},
+    {t:"21:45", who:"exec", txt:"공항에서 바로 배지 수령 (1/4은 07:00~자정 운영)", at:"lasT3"}]},
+  {d:"2027-01-05", label:"1/5(화) 미디어데이 · 컨퍼런스", dow:2, exhibit:null, conf:["10:00","17:00"],
+   ev:[
+    {t:"10:00", who:"all", txt:"전시장은 닫힘. 컨퍼런스(10~17시)·C Space(9~18시)만 운영", at:"aria"},
+    {t:"14:00", who:"all", txt:"1·2일차 동선 최종 점검, 미팅 약속 확인 (체크리스트 시트)", at:"hotel"},
+    {t:"18:30", who:"all", txt:"Waymo 키노트 (Standard Pass 포함, 선착순)", at:null}]},
+  {d:"2027-01-06", label:"1/6(수) 1일차 — LVCC", dow:3, exhibit:["10:00","18:00"], conf:["09:00","17:00"],
+   ev:[
+    {t:"09:15", who:"all", txt:"숙소 출발 → LVCC (개장 30분 전 도착 목표)", at:"hotel"},
+    {t:"10:00", who:"all", txt:"노스홀부터: DEEPX 13719 · Mobilint 10326 · MemryX 16113 (센트럴홀 혼잡 회피)", at:"lvccN"},
+    {t:"12:30", who:"all", txt:"웨스트홀: Qualcomm 4901 · 넥스트칩 4469 · LG이노텍 3701 (모빌리티)", at:"lvccW"},
+    {t:"14:30", who:"all", txt:"(선택) CES Foundry @퐁텐블로 — AI·퀀텀, 웨스트홀 옆", at:"foundry"},
+    {t:"15:30", who:"all", txt:"센트럴홀(인파 줄어든 뒤): LG전자 21108 · MediaTek 23017", at:"lvccC"},
+    {t:"17:00", who:"all", txt:"Lenovo 키노트 @Sphere (선택)", at:"sphere"}]},
+  {d:"2027-01-07", label:"1/7(목) 2일차 — 베네시안", dow:4, exhibit:["09:00","18:00"], conf:["09:00","17:00"],
+   ev:[
+    {t:"08:45", who:"all", txt:"베네시안 엑스포 도착", at:"venExpo"},
+    {t:"09:00", who:"all", txt:"유레카파크(Hall G): 삼성 C-Lab 61300~61302 · BOS반도체 63001 · 국내 스타트업", at:"venExpo"},
+    {t:"11:30", who:"all", txt:"Halls A-D: 한국반도체산업협회 50128 · SK하이닉스(Venetian D)", at:"venExpo"},
+    {t:"14:00", who:"all", txt:"미팅룸 일정: Intel · Marvell · Quadric 등 (사전 약속 필요)", at:"venExpo"},
+    {t:"17:00", who:"all", txt:"(여유 시) Tech Express로 LVCC 보충 관람", at:"lvccPlaza"}]},
+  {d:"2027-01-08", label:"1/8(금) 귀국", dow:5, exhibit:["09:00","18:00"], conf:["09:00","17:00"],
+   ev:[
+    {t:"05:45", who:"all", txt:"숙소 출발 (CES 셔틀 운행 전 → 택시/우버)", at:"hotel"},
+    {t:"08:00", who:"all", txt:"라스베가스 → 샌프란시스코 09:41 (공항 2시간 전 도착)", at:"lasT3"},
+    {t:"11:45", who:"all", txt:"샌프란시스코 → 인천 1/9(토) 17:40 도착", at:null}]}
+];
+const VENUES = [
+  {k:"lvccW", name:"LVCC 웨스트홀", info:"모빌리티·자율주행 (부스 3000~7999). 셔틀 1~8번 승하차, 퐁텐블로/Foundry 연결", booths:"Qualcomm 4901 · 넥스트칩 4469 · LG이노텍 3701"},
+  {k:"lvccN", name:"LVCC 노스홀", info:"AI·엔터프라이즈·IoT·로보틱스 (부스 10000~16999)", booths:"DEEPX 13719 · Mobilint 10326 · MemryX 16113 · Agility 10502"},
+  {k:"lvccC", name:"LVCC 센트럴홀", info:"대형 브랜드 (부스 20000~28999) — 1일차 오전 최혼잡", booths:"LG전자 21108 · MediaTek 23017"},
+  {k:"lvccS", name:"LVCC 사우스홀", info:"액세서리·디자인&소싱·로보틱스(South 3) (부스 30000~41999). 셔틀 1~8번 승하차, 라이드셰어 승차장", booths:"뉴빌리티 36111 (South 2)"},
+  {k:"lvccPlaza", name:"LVCC 센트럴 플라자", info:"Tech Express 승차장(베네시안행, 10분 간격), 모노레일·Vegas Loop 연결", booths:""},
+  {k:"venExpo", name:"베네시안 엑스포", info:"Halls A-D(50000~56999), Hall G 유레카파크(60000~63999). 지하 셔틀 구역(3~8번, Tech Express). 모노레일 미운행", booths:"삼성 C-Lab 61300 · BOS 63001 · KSIA 50128 · SK하이닉스 Venetian D"},
+  {k:"foundry", name:"퐁텐블로 (CES Foundry)", info:"AI·퀀텀 프로그램. 1/6 10~18시, 1/7~8 9~18시", booths:""},
+  {k:"aria", name:"ARIA (C Space)", info:"마케팅·콘텐츠. 7번 셔틀(종일 운행)", booths:""},
+  {k:"sphere", name:"Sphere", info:"Lenovo 키노트 1/6 17:00", booths:""},
+  {k:"lasT3", name:"해리리드 공항", info:"배지 수령: 터미널1, 터미널3 West·International 수하물 찾는 곳. 1/3 정오~자정, 1/4~6 07~24시, 1/7 07~19시", booths:""}
+];
+// ---------- 지도 ----------
+const map = L.map('map').setView([36.123,-115.160], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
+const venueLayer = L.layerGroup().addTo(map), hotelLayer = L.layerGroup().addTo(map), lineLayer = L.layerGroup().addTo(map);
+const dot = (c,s=14)=>L.divIcon({className:'', html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 0 0 1px #0004"></div>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
+VENUES.forEach(v=>{
+  const mk = L.marker(P[v.k], {icon:dot('#1f3864',16)}).addTo(venueLayer);
+  mk.bindTooltip(v.name, {permanent:true, direction:'right', className:'lbl', offset:[8,0]});
+  mk.on('click', ()=> mk.bindPopup(venuePopup(v)).openPopup());
+});
+const hotelMarkers = {};
+Object.entries(HOTELS).forEach(([k,h])=>{
+  const mk = L.marker(h.pos, {icon:dot('#e8590c',14)}).addTo(hotelLayer);
+  mk.bindTooltip(h.name, {direction:'left', className:'lbl', offset:[-8,0]});
+  mk.on('click', ()=>{ document.getElementById('hotel').value=k; render(); });
+  hotelMarkers[k]=mk;
+});
+// Tech Express 라인
+L.polyline([P.venExpo, [36.1265,-115.1600], P.lvccPlaza], {color:'#2b8a3e', weight:4, dashArray:'6 6'}).addTo(map).bindTooltip('Tech Express (무료, 10분 간격)');
+// ---------- UI ----------
+const daySel = document.getElementById('day'), hotelSel = document.getElementById('hotel'), timeIn = document.getElementById('time');
+DAYS.forEach((d,i)=>daySel.add(new Option(d.label, i)));
+Object.entries(HOTELS).forEach(([k,h])=>hotelSel.add(new Option(`${h.name} · ${h.tier}`, k)));
+daySel.value = 3; hotelSel.value = 'venetian';
+[daySel, hotelSel, timeIn].forEach(e=>e.addEventListener('change', render));
+const fmt = n => `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
+const inWin = (wins, t) => wins.some(([a,b])=>t>=a && t<=b);
+const winTxt = wins => wins.length ? wins.map(([a,b])=>`${fmt(a)}~${fmt(b)}`).join(', ') : '운행 없음';
+function venuePopup(v){
+  const D = DAYS[+daySel.value], t = m(timeIn.value);
+  let open = '';
+  if (v.k.startsWith('lvcc') || v.k==='venExpo') open = D.exhibit ? (t>=m(D.exhibit[0]) && t<=m(D.exhibit[1]) ? '<span class="pill on">전시 운영 중</span>' : '<span class="pill off">전시 시간 아님</span>') + ` ${D.exhibit[0]}~${D.exhibit[1]}` : '<span class="pill off">이날 전시 없음</span>';
+  return `<b>${v.name}</b><br>${v.info}${v.booths?`<br><b>우리 부스:</b> ${v.booths}`:''}<br>${open}`;
+}
+function render(){
+  const D = DAYS[+daySel.value], H = HOTELS[hotelSel.value], t = m(timeIn.value);
+  // 상태
+  const ex = D.exhibit ? (t>=m(D.exhibit[0]) && t<=m(D.exhibit[1])) : false;
+  const tech = shuttleWindows('tech', D.dow), tw = inWin(tech, t);
+  let st = `<div class="card ${D.dow>=3&&D.dow<=4?'warn':''}"><b>${D.label}</b> · ${timeIn.value}<br>`;
+  st += D.exhibit ? `<span class="pill ${ex?'on':'off'}">전시 ${ex?'운영 중':'닫힘'}</span> ${D.exhibit.join('~')}` : `<span class="pill off">전시 없음</span>`;
+  st += ` <span class="pill ${tw?'on':'off'}">Tech Express ${tw?'운행 중':'미운행'}</span>`;
+  if (D.dow===3||D.dow===4) st += `<br><b>1·2일차 최혼잡일</b> — 개장 30분 전 도착, 점심은 11:30 전 또는 14시 이후 권장`;
+  st += `</div>`;
+  document.getElementById('status').innerHTML = st;
+  // 이동
+  let r = `<div class="card"><b>${H.name}</b> <span class="muted">(${H.tier})</span><br>`;
+  r += `▸ 베네시안: ${H.toVen}<br>▸ LVCC: ${H.toLvcc}<br>`;
+  if (typeof H.route === 'number') {
+    const w = shuttleWindows(H.route, D.dow);
+    r += `<br><b>${H.route}번 셔틀 (${ROUTES[H.route]})</b> 이날 운행: ${winTxt(w)} <span class="pill ${inWin(w,t)?'on':'off'}">${timeIn.value} ${inWin(w,t)?'탑승 가능':'운행 안 함'}</span>`;
+    if (!inWin(w,t) && w.length) r += `<br><span class="muted">대안: 택시/우버 (LVCC 사우스홀·다이아몬드랏 승하차) 또는 베네시안까지 걸어가서 Tech Express</span>`;
+  } else if (H.route==='tech') {
+    r += `<br><b>Tech Express</b> 이날 운행: ${winTxt(tech)} <span class="pill ${tw?'on':'off'}">${timeIn.value} ${tw?'탑승 가능':'운행 안 함'}</span>`;
+  } else if (H.route==='monorail') {
+    const mono = D.dow===1 ? [[m('07:00'),m('23:59')]] : [[m('07:00'),m('23:59')]];
+    r += `<br><b>모노레일</b> 운행: 월 07~24시 / 화~목 07~02시 / 금~일 07~03시 <span class="pill ${inWin(mono,t)?'on':'off'}">${timeIn.value} ${inWin(mono,t)?'운행 중':'운행 전'}</span><br><span class="muted">베네시안 미정차. 1·2일차 아침 대기줄 길 수 있음</span>`;
+  }
+  r += `</div>`;
+  document.getElementById('route').innerHTML = r;
+  // 동선 라인
+  lineLayer.clearLayers();
+  L.polyline([H.pos, P.venExpo], {color:'#e8590c', weight:3, opacity:.8}).addTo(lineLayer).bindTooltip('숙소 → 베네시안');
+  L.polyline([H.pos, P.lvccS], {color:'#1971c2', weight:3, opacity:.6, dashArray:'2 8'}).addTo(lineLayer).bindTooltip('숙소 → LVCC');
+  Object.entries(hotelMarkers).forEach(([k,mk])=>mk.setIcon(dot(k===hotelSel.value?'#c92a2a':'#e8590c', k===hotelSel.value?20:14)));
+  // 일정
+  document.getElementById('plan').innerHTML = D.ev.map((e,i)=>`<div class="card ev" data-i="${i}"><span class="t">${e.t}</span>${e.txt}<span class="who ${e.who==='exec'?'exec':''}">${e.who==='staff'?'직원':e.who==='exec'?'실장님':'전원'}</span></div>`).join('');
+  document.querySelectorAll('.ev').forEach(el=>el.onclick=()=>{
+    const e = D.ev[+el.dataset.i]; const tt = e.t.match(/^\d\d:\d\d/); if (tt && !/KST/.test(e.t)) { timeIn.value = tt[0]; }
+    const pos = e.at==='hotel' ? H.pos : (e.at ? P[e.at] : null);
+    if (pos) { map.flyTo(pos, 16, {duration:.6}); L.popup().setLatLng(pos).setContent(`<b>${e.t}</b> ${e.txt}`).openOn(map); }
+    render();
+  });
+  // 셔틀표
+  let tb = `<table><tr><th>노선</th><th>호텔</th><th>${D.label.split(' ')[0]} 운행</th></tr>`;
+  tb += `<tr><td><b>Tech Express</b></td><td>LVCC 센트럴플라자 ↔ 베네시안</td><td>${winTxt(tech)} (10분 간격)</td></tr>`;
+  for (const k of Object.keys(ROUTES)) tb += `<tr><td>${k}번${+k<=2?' (LVCC만)':''}</td><td>${ROUTES[k]}</td><td>${winTxt(shuttleWindows(+k, D.dow))}</td></tr>`;
+  tb += `</table><div class="muted">수~금 분할 노선: 오전 20분·오후 20분 간격, 낮 시간 미운행(7번 제외). 셔틀 운행 기간 1/5(화)~1/9(토). 탑승 시 CES 배지 필수.</div>`;
+  document.getElementById('shuttleTable').innerHTML = tb;
+}
+render();
+</script>
+</body>
+</html>
