@@ -261,7 +261,7 @@ function render(){
    ranked.map((x,i)=>{ const tp = total(x.H); let detail;
     if (RVIEW==='all') { const L=x.td.legs; detail = 'LVCC 왕복 '+(L[0].total+L[1].total)+'분 ('+L[0].name+') · 베네시안 왕복 '+(L[2].total+L[3].total)+'분 ('+L[2].name+')'; }
     else { const go=bestOf(x.H,RVIEW,'go',g), b2=bestOf(x.H,RVIEW,'back',bk); detail = '출근 '+go.name+' '+go.total+'분 (이동 '+go.move+'+대기 '+go.wait+') · 퇴근 '+b2.name+' '+b2.total+'분'; }
-    return '<div class="rank '+(FOCUS===x.H.k?'on':'')+'" data-fk="'+x.H.k+'"><div class="no">'+(x.p.s!=null?i+1:'-')+'</div><div><b>'+x.H.name+'</b> '+STAR(x.H)+' <span class="muted">평점 '+(x.H.score||'-')+'</span><br>'+
+    return '<div class="rank '+(FOCUS===x.H.k?'on':'')+'" data-fk="'+x.H.k+'"><div class="no">'+(total(x.H)?i+1:'-')+'</div><div><b>'+x.H.name+'</b> '+STAR(x.H)+' <span class="muted">평점 '+(x.H.score||'-')+'</span><br>'+
       '<span class="muted">'+(tp?'<b style="color:#212529">총 '+won(tp)+'</b> ('+nights()+'박)':'<span class="pill c5">예약불가</span>')+' · '+VN[RVIEW]+' 왕복 <b style="color:#212529">'+x.p.mins+'분</b></span><br><span class="muted">'+detail+'</span>'+
       '<div style="display:flex;gap:6px;margin-top:3px">'+bar(x.p.move,'#4dabf7','이동')+bar(x.p.price,'#f59f00','가격')+bar(x.p.cond,'#51cf66','컨디션')+'</div></div><div class="score" style="background:'+gradeColor(x.p.s)+'">'+(x.p.s??'-')+'</div></div>'; }).join('');
   document.querySelectorAll('#gview [data-rv]').forEach(t=>t.onclick=()=>{ RVIEW=t.dataset.rv; render(); drawFocus(); });
