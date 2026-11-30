@@ -14,7 +14,7 @@
   #side { width:470px; overflow:auto; border-left:1px solid #dee2e6; background:#f8f9fa; }
   @media (max-width: 900px) { #wrap { flex-direction:column; height:auto; } #mapbox { height:62vh; } #side { width:100%; } }
   .top { background:var(--navy); color:#fff; padding:10px 14px; position:sticky; top:0; z-index:5; }
-  .top b { font-size:15px; } .top a { color:#ffd43b; font-size:12px; }
+  .top b { font-size:15px; } .top .tab { background:transparent; color:#dee2e6; border-color:#4c6ef5; } .top .tab.act { background:#fff; color:#1f3864; border-color:#fff; } .top a { color:#ffd43b; font-size:12px; }
   .sec { background:#fff; border-bottom:1px solid #e9ecef; }
   .sec > summary { list-style:none; cursor:pointer; padding:10px 14px; font-weight:700; color:var(--navy); display:flex; justify-content:space-between; align-items:center; }
   .sec > summary::after { content:'▾'; color:#adb5bd; } .sec[open] > summary::after { content:'▴'; }
@@ -59,7 +59,7 @@
     <div id="legend"><b style="color:#e03131">●</b> 전시장(목적지) &nbsp; <b style="color:#1971c2">●</b> 숙소 &nbsp; <span class="lg" style="background:#2b8a3e"></span>도보 <span class="lg" style="background:#e8590c"></span>우버 <span class="lg" style="background:#1971c2"></span>셔틀 <span class="lg" style="background:#9c36b5"></span>모노레일</div>
   </div>
   <div id="side">
-    <div class="top"><b>CES 2027 숙소·동선</b> <span class="muted" style="color:#ced4da">1일차 LVCC · 2일차 베네시안</span><br><a target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">참가기업 체크리스트 ↗</a> · <a target="_blank" href="https://www.ces.tech/media/1kqatmqa/lvcc-map-ces-2027.pdf">LVCC 지도</a> · <a target="_blank" href="https://www.ces.tech/media/nc4b3iqn/venetian-map-ces2027.pdf">베네시안 지도</a> · <a target="_blank" href="https://www.ces.tech/media/ujcpm5xz/final-ces-2027-transportation-flyer_1022.pdf">셔틀 전단</a></div>
+    <div class="top"><b>CES 2027 숙소·동선</b><div class="tabs" id="gview" style="margin:8px 0 6px"></div><a target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">참가기업 체크리스트 ↗</a> · <a target="_blank" href="https://www.ces.tech/media/1kqatmqa/lvcc-map-ces-2027.pdf">LVCC 지도</a> · <a target="_blank" href="https://www.ces.tech/media/nc4b3iqn/venetian-map-ces2027.pdf">베네시안 지도</a> · <a target="_blank" href="https://www.ces.tech/media/ujcpm5xz/final-ces-2027-transportation-flyer_1022.pdf">셔틀 전단</a></div>
     <details class="sec" id="secSet"><summary>설정</summary><div class="body">
       <div class="row">숙박 기준 <select id="stay"><option value="exec">실장님 1/4~1/8 (4박)</option><option value="staff">직원 1/3~1/8 (5박)</option></select></div>
       <div class="row">출근 <input type="time" id="tGo" value="08:30"> 퇴근 <input type="time" id="tBack" value="17:30"></div>
@@ -67,7 +67,7 @@
       <div class="muted">각 항목은 35개 숙소끼리 비교한 0~100점이야. 이동 = 해당 기준 왕복 소요(각 구간 가장 빠른 수단), 가격 = 총 숙박비, 컨디션 = 등급 50% + 평점 50%.</div>
     </div></details>
     <div id="focus"></div>
-    <details class="sec" open><summary>추천 숙소 순위 <span class="muted">(누르면 지도에 경로)</span></summary><div class="body" id="ranking" style="padding:0 6px 8px"></div></details>
+    <details class="sec" open><summary>추천 숙소 순위 <span class="muted" id="rankTitle">(누르면 지도에 경로)</span></summary><div class="body" id="ranking" style="padding:0 6px 8px"></div></details>
     <details class="sec"><summary>CES 무료 셔틀 운행표</summary><div class="body" id="shuttle"></div></details>
     <details class="sec"><summary>시간대별 예상 혼잡도</summary><div class="body" id="crowdBox"></div></details>
     <details class="sec"><summary>전체 숙소 목록 <span class="muted">(제목 누르면 정렬)</span></summary><div class="body" style="padding:0;max-height:520px;overflow:auto"><table id="all"></table></div></details>
@@ -177,7 +177,7 @@ async function initMap(){
   map = new Map(document.getElementById('map'), { center:{lat:36.124,lng:-115.162}, zoom:14, mapId:'DEMO_MAP_ID', mapTypeControl:false, streetViewControl:false, fullscreenControl:true, clickableIcons:true, gestureHandling:'greedy' });
   iw = new InfoWindow();
   // destinations (red pins)
-  Object.entries(DEST).forEach(([k,d])=>{ const box = el('', ''); box.style.cssText='display:flex;flex-direction:column;align-items:center'; const lab = el('lbl', d.name, 'border-color:#e03131;color:#e03131'); box.appendChild(lab); box.appendChild(pin('#e03131', d.glyph, k==='cs'?1.1:1.5)); mk(d.pos, box, 2000, ()=>{ iw.setContent('<div class="iw"><b>'+d.name+'</b><br>'+(k==='lv'?'노스홀 기준. 웨스트·센트럴·사우스홀은 확대하면 보여':'')+'<br><a target="_blank" href="https://www.google.com/maps/search/?api=1&query='+d.pos[0]+','+d.pos[1]+'">구글지도에서 보기 ↗</a></div>'); iw.setPosition(LL(d.pos)); iw.open(map); }); });
+  window.DESTBOX={}; Object.entries(DEST).forEach(([k,d])=>{ const box = el('', ''); window.DESTBOX[k]=box; box.style.cssText='display:flex;flex-direction:column;align-items:center'; const lab = el('lbl', d.name, 'border-color:#e03131;color:#e03131'); box.appendChild(lab); box.appendChild(pin('#e03131', d.glyph, k==='cs'?1.1:1.5)); mk(d.pos, box, 2000, ()=>{ iw.setContent('<div class="iw"><b>'+d.name+'</b><br>'+(k==='lv'?'노스홀 기준. 웨스트·센트럴·사우스홀은 확대하면 보여':'')+'<br><a target="_blank" href="https://www.google.com/maps/search/?api=1&query='+d.pos[0]+','+d.pos[1]+'">구글지도에서 보기 ↗</a></div>'); iw.setPosition(LL(d.pos)); iw.open(map); }); });
   const hallMks = HALLS.map(([n,p])=> new AM({position:LL(p), content:el('dlabel', n), zIndex:1500}));
   map.addListener('zoom_changed', ()=>{ const z=map.getZoom(); hallMks.forEach(m=>m.map = z>=16?map:null); });
   map.addListener('click', e=>{ if (LAYERS.ruler) rulerClick(e.latLng); });
@@ -190,6 +190,7 @@ function renderStops(){
   st('mono','#9c36b5','M'); st('loop','#f08c00','L'); st('tech','#2b8a3e','T'); st('bus','#1971c2','B');
 }
 function renderHotels(){
+  if (window.DESTBOX) Object.entries(window.DESTBOX).forEach(([k,b])=>{ b.style.opacity = (RVIEW==='all' ? (k==='cs'?.6:1) : (RVIEW===k?1:.35)); });
   clear('hotel');
   HOTELS.forEach(H=>{ const s = score(H); const f = FOCUS===H.k;
     if (f) { const box = el('', ''); box.style.cssText='display:flex;flex-direction:column;align-items:center'; box.appendChild(el('lbl', H.name+' '+(H.star?H.star+'성':''), 'border-color:#1971c2;color:#1971c2')); box.appendChild(pin('#1971c2', '숙', 1.4)); mk([H.lat,H.lng], box, 1900, ()=>{}, 'hotel'); }
@@ -202,37 +203,36 @@ function gLink(mode, H, d){ const o = H.lat+','+H.lng, ds = DEST[d].pos[0]+','+D
 function line(path, color, dashed, w, z){ const opt = {map, path, strokeColor:color, strokeOpacity: dashed?0:.9, strokeWeight:w||5, zIndex:z||50}; if (dashed) opt.icons=[{icon:{path:'M 0,-1 0,1', strokeOpacity:1, strokeWeight:w||4, scale:3, strokeColor:color}, offset:'0', repeat:'14px'}]; const l = new google.maps.Polyline(opt); ov.focus.push(l); return l; }
 function tag(pos, text, color){ return mk(pos, el('lbl', text, 'border-color:'+color+';color:'+color+';font-size:10px'), 1800, null, 'focus'); }
 function focusHotel(k){ FOCUS=k; document.getElementById('secSet').open=false; render(); drawFocus(); }
+const DAYS_OF = () => RVIEW==='all' ? ['lv','vn'] : [RVIEW];
 function drawFocus(){
-  clear('focus'); if (!FOCUS || !map) return; const H = HOTELS.find(h=>h.k===FOCUS), d=FDAY, t = M(FDIR==='go'?ui.tGo.value:ui.tBack.value);
-  const opts = options(H, d, FDIR, t); const B = new google.maps.LatLngBounds(); B.extend(LL([H.lat,H.lng])); B.extend(LL(DEST[d].pos));
-  const dec = p => google.maps.geometry.encoding.decodePath(p);
-  const foot = GEO[H.k]['foot_'+d], car = GEO[H.k]['car_'+d];
-  if (car) { const p = dec(car.poly); line(p, '#e8590c', true, 4, 40); p.forEach(x=>B.extend(x)); }
-  if (foot && foot.min<=45) { const p = dec(foot.poly); line(p, '#2b8a3e', false, 6, 60); p.forEach(x=>B.extend(x)); tag(p[Math.floor(p.length/2)], '도보 '+foot.km+'km · '+foot.min+'분', '#2b8a3e'); }
-  const sh = opts.find(o=>o.mode==='shuttle'); if (sh && car) { line(dec(car.poly), '#1971c2', false, 3, 45); }
-  const mo = opts.find(o=>o.mode==='mono'); if (mo) { line([LL([H.lat,H.lng]), LL(mo.station[1])], '#2b8a3e', true, 3, 55); line([LL(mo.station[1]), LL(PL.m_lvcc)], '#9c36b5', false, 6, 55); tag(mo.station[1], '모노레일 탑승: '+mo.station[0], '#9c36b5'); tag(PL.m_lvcc, '모노레일 하차: LVCC역', '#9c36b5'); B.extend(LL(mo.station[1])); }
-  const te = opts.find(o=>o.mode==='tech'); if (te) { const a=STOPS.tech[1][1], b=STOPS.tech[0][1]; line([LL([H.lat,H.lng]), LL(a)], '#2b8a3e', true, 3, 55); line([LL(a), LL(b)], '#2b8a3e', false, 5, 55); tag(a, 'Tech Express 탑승', '#2b8a3e'); tag(b, 'Tech Express 하차', '#2b8a3e'); }
-  if (car && !foot) {}
-  tag(d==='lv'?[36.1283,-115.1525]:DEST[d].pos, '우버 하차', '#e8590c');
+  clear('focus'); if (!FOCUS || !map) return; const H = HOTELS.find(h=>h.k===FOCUS); const t = M(FDIR==='go'?ui.tGo.value:ui.tBack.value);
+  const B = new google.maps.LatLngBounds(); B.extend(LL([H.lat,H.lng])); const dec = p => google.maps.geometry.encoding.decodePath(p); const multi = DAYS_OF().length>1;
+  DAYS_OF().forEach(d=>{ B.extend(LL(DEST[d].pos)); const pre = multi ? DEST[d].short+' ' : '';
+    const opts = options(H, d, FDIR, t); const foot = GEO[H.k]['foot_'+d], car = GEO[H.k]['car_'+d];
+    if (car) { const p = dec(car.poly); line(p, '#e8590c', true, 4, 40); p.forEach(x=>B.extend(x)); }
+    if (foot && foot.min<=45) { const p = dec(foot.poly); line(p, '#2b8a3e', false, 6, 60); p.forEach(x=>B.extend(x)); tag(p[Math.floor(p.length/2)], pre+'도보 '+foot.km+'km · '+foot.min+'분', '#2b8a3e'); }
+    const sh = opts.find(o=>o.mode==='shuttle'); if (sh && car) line(dec(car.poly), '#1971c2', false, 3, 45);
+    const mo = opts.find(o=>o.mode==='mono'); if (mo) { line([LL([H.lat,H.lng]), LL(mo.station[1])], '#2b8a3e', true, 3, 55); line([LL(mo.station[1]), LL(PL.m_lvcc)], '#9c36b5', false, 6, 55); tag(mo.station[1], '모노레일 탑승: '+mo.station[0], '#9c36b5'); tag(PL.m_lvcc, '모노레일 하차: LVCC역', '#9c36b5'); B.extend(LL(mo.station[1])); }
+    const te = opts.find(o=>o.mode==='tech'); if (te) { const a=STOPS.tech[1][1], b=STOPS.tech[0][1]; line([LL([H.lat,H.lng]), LL(a)], '#2b8a3e', true, 3, 55); line([LL(a), LL(b)], '#2b8a3e', false, 5, 55); tag(a, 'Tech Express 탑승', '#2b8a3e'); tag(b, 'Tech Express 하차', '#2b8a3e'); }
+    tag(d==='lv'?[36.1283,-115.1525]:DEST[d].pos, pre+'우버 하차', '#e8590c');
+  });
   map.fitBounds(B, 80);
 }
-function optCard(o, H){ const tot = o.total; const pct = tot? Math.round(o.move/tot*100):100; const gm = {walk:'walking', uber:'driving', shuttle:'driving', tech:'driving', mono:'transit', loop:'driving'}[o.mode];
+function optCard(o, H, d){ const tot = o.total; const pct = tot? Math.round(o.move/tot*100):100; const gm = {walk:'walking', uber:'driving', shuttle:'driving', tech:'driving', mono:'transit', loop:'driving'}[o.mode];
   return '<div class="opt '+(o.best?'best':'')+'"><h4><span>'+o.name+(o.best?' <span class="pill c1">가장 빠름</span>':'')+'</span><span>'+(tot!=null && o.ok ? '<b>'+tot+'분</b>' : '<span class="pill c5">'+(o.freq||'이용 어려움')+'</span>')+'</span></h4>'+
     (tot!=null ? '<div class="tbar"><div class="mv" style="width:'+pct+'%"></div><div class="wt" style="width:'+(100-pct)+'%"></div></div><div class="muted">이동 <b>'+o.move+'분</b> · 대기 <b>'+o.wait+'분</b>'+(o.freq?' · '+o.freq:'')+(o.next!=null?' · 다음 출발 '+F(o.next):'')+' · <span class="pill c'+o.lvl+'">'+CROWD[o.lvl]+'</span></div>' : '')+
     '<div class="muted">'+o.note+(o.mode==='walk'&&!o.ok?' (45분 넘어서 비추천)':'')+'</div>'+
-    '<a class="gbtn" target="_blank" href="'+gLink(gm, H, FDAY)+'">구글 길찾기 ↗</a></div>'; }
+    '<a class="gbtn" target="_blank" href="'+gLink(gm, H, d)+'">구글 길찾기 ↗</a></div>'; }
 function renderFocus(){
   const box = document.getElementById('focus'); if (!FOCUS) { box.innerHTML=''; return; }
   const H = HOTELS.find(h=>h.k===FOCUS), t = M(FDIR==='go'?ui.tGo.value:ui.tBack.value); const td = twoDay(H);
-  const opts = options(H, FDAY, FDIR, t).sort((a,b)=>(a.ok&&a.total!=null?a.total:999)-(b.ok&&b.total!=null?b.total:999));
+  const sect = d => { const opts = options(H, d, FDIR, t).sort((a,b)=>(a.ok&&a.total!=null?a.total:999)-(b.ok&&b.total!=null?b.total:999)); return '<div style="margin-top:8px"><b style="color:#e03131">● '+DEST[d].name+'</b> <span class="muted">'+DEST[d].day+'</span>'+opts.map(o=>optCard(o,H,d)).join('')+'</div>'; };
   box.innerHTML = '<div class="sec" style="padding:10px 14px;border-left:4px solid #1971c2"><div style="display:flex;justify-content:space-between"><b style="font-size:15px">'+H.name+' '+STAR(H)+'</b><a href="#" id="unf" class="muted">닫기 ✕</a></div>'+
     '<div class="muted">평점 '+(H.score||'-')+(H.rcnt?' ('+H.rcnt+'개)':'')+' · '+(total(H)?'<b style="color:#212529">총 ₩'+total(H).toLocaleString()+'</b> ('+nights()+'박, 1박 '+won(priceN(H))+')':'<span class="pill c5">해당 기간 Booking 예약불가</span>')+'</div>'+
-    '<div class="muted">2일 이동 합계 <b style="color:#212529">'+td.sum+'분</b> = 1일차 '+td.legs[0].total+'+'+td.legs[1].total+'분 ('+td.legs[0].name+'/'+td.legs[1].name+') · 2일차 '+td.legs[2].total+'+'+td.legs[3].total+'분 ('+td.legs[2].name+'/'+td.legs[3].name+')</div>'+
-    '<div class="tabs">'+['lv','vn','cs'].map(d=>'<div class="tab '+(FDAY===d?'act':'')+'" data-d="'+d+'">'+DEST[d].short+'</div>').join('')+'</div>'+
+    '<div class="muted">2일 이동 합계 <b style="color:#212529">'+td.sum+'분</b> = LVCC 왕복 '+(td.legs[0].total+td.legs[1].total)+'분 · 베네시안 왕복 '+(td.legs[2].total+td.legs[3].total)+'분</div>'+
     '<div class="tabs">'+[['go','숙소 → 전시장 '+ui.tGo.value],['back','전시장 → 숙소 '+ui.tBack.value]].map(([k,n])=>'<div class="tab '+(FDIR===k?'act':'')+'" data-dir="'+k+'">'+n+'</div>').join('')+'</div>'+
-    opts.map(o=>optCard(o,H)).join('')+'</div>';
+    DAYS_OF().map(sect).join('')+'</div>';
   document.getElementById('unf').onclick = e=>{ e.preventDefault(); FOCUS=null; clear('focus'); render(); };
-  box.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{ FDAY=x.dataset.d; renderFocus(); drawFocus(); });
   box.querySelectorAll('[data-dir]').forEach(x=>x.onclick=()=>{ FDIR=x.dataset.dir; renderFocus(); drawFocus(); });
 }
 // ---------- chips ----------
@@ -253,15 +253,17 @@ function render(){
   const bar = (v,c,l) => '<div style="flex:1"><div class="muted" style="display:flex;justify-content:space-between"><span>'+l+'</span><b style="color:#212529">'+(v==null?'-':v)+'</b></div><div class="tbar" style="margin:1px 0"><div style="width:'+(v||0)+'%;background:'+c+'"></div></div></div>';
   const ranked = HOTELS.map(H=>({H, p:PARTS[H.k], td:twoDay(H)})).sort((a,b)=>(b.p.s??-1)-(a.p.s??-1));
   const g=M(ui.tGo.value), bk=M(ui.tBack.value);
-  document.getElementById('ranking').innerHTML = '<div class="tabs" style="margin:0 0 6px">'+Object.entries(VN).map(([k,n])=>'<div class="tab '+(RVIEW===k?'act':'')+'" data-rv="'+k+'">'+n+'</div>').join('')+'</div>'+
+  document.getElementById('rankTitle').textContent = '· '+VN[RVIEW]+' 기준 (누르면 지도에 경로)';
+  document.getElementById('gview').innerHTML = Object.entries({all:'전체 동선',lv:'LVCC',vn:'베네시안',cs:'C Space'}).map(([k,n])=>'<div class="tab '+(RVIEW===k?'act':'')+'" data-rv="'+k+'">'+n+'</div>').join('');
+  document.getElementById('ranking').innerHTML = 
    ranked.map((x,i)=>{ const tp = total(x.H); let detail;
     if (RVIEW==='all') { const L=x.td.legs; detail = 'LVCC 왕복 '+(L[0].total+L[1].total)+'분 ('+L[0].name+') · 베네시안 왕복 '+(L[2].total+L[3].total)+'분 ('+L[2].name+')'; }
     else { const go=bestOf(x.H,RVIEW,'go',g), b2=bestOf(x.H,RVIEW,'back',bk); detail = '출근 '+go.name+' '+go.total+'분 (이동 '+go.move+'+대기 '+go.wait+') · 퇴근 '+b2.name+' '+b2.total+'분'; }
     return '<div class="rank '+(FOCUS===x.H.k?'on':'')+'" data-fk="'+x.H.k+'"><div class="no">'+(x.p.s!=null?i+1:'-')+'</div><div><b>'+x.H.name+'</b> '+STAR(x.H)+' <span class="muted">평점 '+(x.H.score||'-')+'</span><br>'+
       '<span class="muted">'+(tp?'<b style="color:#212529">총 '+won(tp)+'</b> ('+nights()+'박)':'<span class="pill c5">예약불가</span>')+' · '+VN[RVIEW]+' 왕복 <b style="color:#212529">'+x.p.mins+'분</b></span><br><span class="muted">'+detail+'</span>'+
       '<div style="display:flex;gap:6px;margin-top:3px">'+bar(x.p.move,'#4dabf7','이동')+bar(x.p.price,'#f59f00','가격')+bar(x.p.cond,'#51cf66','컨디션')+'</div></div><div class="score" style="background:'+gradeColor(x.p.s)+'">'+(x.p.s??'-')+'</div></div>'; }).join('');
-  document.querySelectorAll('[data-rv]').forEach(t=>t.onclick=()=>{ RVIEW=t.dataset.rv; if (RVIEW!=='all') FDAY=RVIEW; render(); drawFocus(); });
-  document.querySelectorAll('.rank[data-fk]').forEach(r=>r.onclick=()=>{ if (RVIEW!=='all') FDAY=RVIEW; focusHotel(r.dataset.fk); });
+  document.querySelectorAll('#gview [data-rv]').forEach(t=>t.onclick=()=>{ RVIEW=t.dataset.rv; render(); drawFocus(); });
+  document.querySelectorAll('.rank[data-fk]').forEach(r=>r.onclick=()=>focusHotel(r.dataset.fk));
   renderFocus(); if (map) { renderHotels(); renderChips(); }
   // shuttle
   const wtxt = w => w.length ? w.map(([a,b,h])=>F(a)+'~'+F(b)+' ('+h+'분)').join('<br>') : '운행 없음';
