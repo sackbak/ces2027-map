@@ -63,8 +63,8 @@
     <details class="sec" id="secSet"><summary>설정</summary><div class="body">
       <div class="row">숙박 기준 <select id="stay"><option value="exec">실장님 1/4~1/8 (4박)</option><option value="staff">직원 1/3~1/8 (5박)</option></select></div>
       <div class="row">출근 <input type="time" id="tGo" value="08:30"> 퇴근 <input type="time" id="tBack" value="17:30"></div>
-      <div class="row">가중치: 이동 중시 <input type="range" id="w" min="0" max="100" value="35" style="width:120px"> 가격 중시</div>
-      <div class="muted">점수 = 2일 이동시간 합계(1/6 LVCC 왕복 + 1/7 베네시안 왕복, 각 구간 가장 빠른 수단) + 총 숙박비 + 등급·평점</div>
+      <div class="row">점수 기준 <select id="preset"><option value="bal">균형 (이동 50 · 가격 30 · 컨디션 20)</option><option value="move">이동 우선 (70 · 15 · 15)</option><option value="price">가격 우선 (30 · 55 · 15)</option><option value="cond">컨디션 우선 (35 · 20 · 45)</option></select></div>
+      <div class="muted">각 항목은 35개 숙소끼리 비교한 0~100점이야. 이동 = 해당 기준 왕복 소요(각 구간 가장 빠른 수단), 가격 = 총 숙박비, 컨디션 = 등급 50% + 평점 50%.</div>
     </div></details>
     <div id="focus"></div>
     <details class="sec" open><summary>추천 숙소 순위 <span class="muted">(누르면 지도에 경로)</span></summary><div class="body" id="ranking" style="padding:0 6px 8px"></div></details>
@@ -151,12 +151,19 @@ function options(H, d, dir, t){
 function gd(a,b){ const R=6371,r=x=>x*Math.PI/180; a=Array.isArray(a)?a:[a.lat,a.lng]; const x=Math.sin(r(b[0]-a[0])/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(r(b[1]-a[1])/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
 const bestOf = (H,d,dir,t) => options(H,d,dir,t).find(o=>o.best);
 function twoDay(H){ const g=M(ui.tGo.value), b=M(ui.tBack.value); const legs = [bestOf(H,'lv','go',g), bestOf(H,'lv','back',b), bestOf(H,'vn','go',g), bestOf(H,'vn','back',b)]; return {legs, sum: legs.reduce((s,l)=>s+(l?l.total:60),0)}; }
-function score(H){ const tp = total(H); if (!tp) return null; const all = HOTELS.map(total).filter(Boolean); const pmin=Math.min(...all), pmax=Math.max(...all); const td = twoDay(H).sum;
-  const sT = Math.max(0, Math.min(1, (200-td)/170)), sP = 1-(tp-pmin)/(pmax-pmin), sQ = ((H.star||3)-3)/2*0.6 + (H.score? Math.max(0,Math.min(1,(parseFloat(H.score)-7)/2.2)) : .5)*0.4;
-  const w = (+ui.w.value)/100; return Math.round(((1-w)*(.7*sT+.3*sQ) + w*(.7*sP+.3*sQ))*100); }
+function commute(H, view){ const g=M(ui.tGo.value), b=M(ui.tBack.value); const v = view||RVIEW;
+  if (v==='all') return twoDay(H).sum; const go=bestOf(H,v,'go',g), bk=bestOf(H,v,'back',b); return (go?go.total:60)+(bk?bk.total:60); }
+const W = {bal:[.5,.3,.2], move:[.7,.15,.15], price:[.3,.55,.15], cond:[.35,.2,.45]};
+function cond(H){ const st = H.star ? Math.max(0,Math.min(1,(H.star-3)/2)) : .4; const rt = H.score ? Math.max(0,Math.min(1,(parseFloat(H.score)-7)/2.2)) : .4; return Math.round((st*.5+rt*.5)*100); }
+let PARTS = {};
+function computeParts(){ PARTS = {}; const cm = HOTELS.map(H=>commute(H)), tp = HOTELS.map(total).filter(Boolean); const cmin=Math.min(...cm), cmax=Math.max(...cm), pmin=Math.min(...tp), pmax=Math.max(...tp); const w = W[ui.preset.value];
+  HOTELS.forEach((H,i)=>{ const mv = Math.round((cmax-cm[i])/(cmax-cmin||1)*100); const t = total(H); const pr = t ? Math.round((pmax-t)/(pmax-pmin||1)*100) : null; const cd = cond(H);
+    PARTS[H.k] = {move:mv, price:pr, cond:cd, mins:cm[i], s: pr==null ? null : Math.round(mv*w[0] + pr*w[1] + cd*w[2])}; }); }
+function score(H){ return PARTS[H.k] ? PARTS[H.k].s : null; }
 const gradeColor = s => s==null?'#adb5bd': s>=75?'#2b8a3e': s>=60?'#5c940d': s>=45?'#e67700':'#c92a2a';
 // ---------- UI refs ----------
-const ui = { stay:document.getElementById('stay'), tGo:document.getElementById('tGo'), tBack:document.getElementById('tBack'), w:document.getElementById('w') };
+const ui = { stay:document.getElementById('stay'), tGo:document.getElementById('tGo'), tBack:document.getElementById('tBack'), preset:document.getElementById('preset') };
+let RVIEW='all';
 let FOCUS=null, FDAY='lv', FDIR='go', LAYERS={mono:true, loop:true, tech:true, bus:true, food:false, ruler:false}, SORTK='score', SORTD=1;
 // ---------- map ----------
 let map, iw, AM, PinEl, ov={hotel:[], focus:[], stops:[], food:[], ck:[], ruler:[]};
@@ -241,12 +248,20 @@ function renderFood(){ clear('food'); if (!map || !LAYERS.food) return; RESTS.fi
 function foodInfo(f){ return '<div class="iw"><b>'+f.n+'</b><br>★ '+(f.r??'-')+' ('+(f.c||0).toLocaleString()+'개) '+(f.p||'')+'<br>'+f.t+(f.h?'<br><span class="muted">수요일 '+f.h+'</span>':'')+'<br><a target="_blank" href="'+f.u+'">구글 지도 ↗</a></div>'; }
 // ---------- render ----------
 function render(){
-  const ranked = HOTELS.map(H=>({H, s:score(H), td:twoDay(H)})).sort((a,b)=>(b.s??-1)-(a.s??-1));
-  document.getElementById('ranking').innerHTML = ranked.map((x,i)=>{ const tp = total(x.H); const L = x.td.legs;
-    return '<div class="rank '+(FOCUS===x.H.k?'on':'')+'" data-fk="'+x.H.k+'"><div class="no">'+(x.s!=null?i+1:'-')+'</div><div><b>'+x.H.name+'</b> '+STAR(x.H)+' <span class="muted">평점 '+(x.H.score||'-')+'</span><br>'+
-      '<span class="muted">'+(tp?'<b style="color:#212529">총 '+won(tp)+'</b> ('+nights()+'박)':'<span class="pill c5">예약불가</span>')+' · 2일 이동 <b style="color:#212529">'+x.td.sum+'분</b></span><br>'+
-      '<span class="muted">1일차 LVCC: '+L[0].name+' '+L[0].total+'분 · 2일차 베네시안: '+L[2].name+' '+L[2].total+'분</span></div><div class="score" style="background:'+gradeColor(x.s)+'">'+(x.s??'-')+'</div></div>'; }).join('');
-  document.querySelectorAll('.rank[data-fk]').forEach(r=>r.onclick=()=>focusHotel(r.dataset.fk));
+  computeParts();
+  const VN = {all:'종합 (2일)', lv:'1일차 LVCC', vn:'2일차 베네시안', cs:'C Space'};
+  const bar = (v,c,l) => '<div style="flex:1"><div class="muted" style="display:flex;justify-content:space-between"><span>'+l+'</span><b style="color:#212529">'+(v==null?'-':v)+'</b></div><div class="tbar" style="margin:1px 0"><div style="width:'+(v||0)+'%;background:'+c+'"></div></div></div>';
+  const ranked = HOTELS.map(H=>({H, p:PARTS[H.k], td:twoDay(H)})).sort((a,b)=>(b.p.s??-1)-(a.p.s??-1));
+  const g=M(ui.tGo.value), bk=M(ui.tBack.value);
+  document.getElementById('ranking').innerHTML = '<div class="tabs" style="margin:0 0 6px">'+Object.entries(VN).map(([k,n])=>'<div class="tab '+(RVIEW===k?'act':'')+'" data-rv="'+k+'">'+n+'</div>').join('')+'</div>'+
+   ranked.map((x,i)=>{ const tp = total(x.H); let detail;
+    if (RVIEW==='all') { const L=x.td.legs; detail = 'LVCC 왕복 '+(L[0].total+L[1].total)+'분 ('+L[0].name+') · 베네시안 왕복 '+(L[2].total+L[3].total)+'분 ('+L[2].name+')'; }
+    else { const go=bestOf(x.H,RVIEW,'go',g), b2=bestOf(x.H,RVIEW,'back',bk); detail = '출근 '+go.name+' '+go.total+'분 (이동 '+go.move+'+대기 '+go.wait+') · 퇴근 '+b2.name+' '+b2.total+'분'; }
+    return '<div class="rank '+(FOCUS===x.H.k?'on':'')+'" data-fk="'+x.H.k+'"><div class="no">'+(x.p.s!=null?i+1:'-')+'</div><div><b>'+x.H.name+'</b> '+STAR(x.H)+' <span class="muted">평점 '+(x.H.score||'-')+'</span><br>'+
+      '<span class="muted">'+(tp?'<b style="color:#212529">총 '+won(tp)+'</b> ('+nights()+'박)':'<span class="pill c5">예약불가</span>')+' · '+VN[RVIEW]+' 왕복 <b style="color:#212529">'+x.p.mins+'분</b></span><br><span class="muted">'+detail+'</span>'+
+      '<div style="display:flex;gap:6px;margin-top:3px">'+bar(x.p.move,'#4dabf7','이동')+bar(x.p.price,'#f59f00','가격')+bar(x.p.cond,'#51cf66','컨디션')+'</div></div><div class="score" style="background:'+gradeColor(x.p.s)+'">'+(x.p.s??'-')+'</div></div>'; }).join('');
+  document.querySelectorAll('[data-rv]').forEach(t=>t.onclick=()=>{ RVIEW=t.dataset.rv; if (RVIEW!=='all') FDAY=RVIEW; render(); drawFocus(); });
+  document.querySelectorAll('.rank[data-fk]').forEach(r=>r.onclick=()=>{ if (RVIEW!=='all') FDAY=RVIEW; focusHotel(r.dataset.fk); });
   renderFocus(); if (map) { renderHotels(); renderChips(); }
   // shuttle
   const wtxt = w => w.length ? w.map(([a,b,h])=>F(a)+'~'+F(b)+' ('+h+'분)').join('<br>') : '운행 없음';
@@ -271,7 +286,7 @@ function render(){
   document.getElementById('foodList').innerHTML = '<table><tr><th>식당</th><th class="num">평점</th><th class="num">리뷰</th><th>가격</th></tr>'+foods.map((f,i)=>'<tr><td><a href="#" data-f="'+i+'">'+f.n+'</a><br><span class="muted">'+f.t+(f.h?' · 수 '+f.h:'')+'</span></td><td class="num"><b>'+(f.r??'-')+'</b></td><td class="num">'+(f.c||0).toLocaleString()+'</td><td>'+(f.p||'')+'</td></tr>').join('')+'</table>';
   document.querySelectorAll('[data-f]').forEach(x=>x.onclick=e=>{ e.preventDefault(); const f=foods[+x.dataset.f]; if(!map) return; map.panTo({lat:f.lat,lng:f.lng}); map.setZoom(17); iw.setContent(foodInfo(f)); iw.setPosition({lat:f.lat,lng:f.lng}); iw.open(map); });
 }
-Object.values(ui).forEach(e=>e.addEventListener('input', ()=>{ render(); drawFocus(); }));
+Object.values(ui).forEach(e=>{ e.addEventListener('input', ()=>{ render(); drawFocus(); }); e.addEventListener('change', ()=>{ render(); drawFocus(); }); });
 // ---------- sheet ----------
 const AREA_POS = {'LVCC West Hall':PL.t_lvcc_west,'LVCC North Hall':PL.t_lvcc_north,'LVCC Central Hall':PL.t_lvcc_central,'LVCC South Hall 1':PL.t_lvcc_south,'LVCC South Hall 2':PL.t_lvcc_south,'LVCC South Hall 3':PL.t_lvcc_south,'Venetian':PL.t_ven_expo,'Fontainebleau':PL.t_foundry,'ARIA':PL.t_cspace};
 let CHECKED=[];
