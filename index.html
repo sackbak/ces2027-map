@@ -303,7 +303,7 @@ function renderMap(){
       const c = el('hl', H.name+(p?' · '+won(p):'')+(r.ok&&r.total!=null?' · '+r.label.replace(/\(.*\)/,'')+' '+r.total+'분':'')+' · 우버 '+u.total+'분'+(walkMin(H,dest)<=30?' · 도보 '+walkMin(H,dest)+'분':'')); c.style.background = gradeColor(s);
       mk([H.lat,H.lng], c, 1100, ()=>focusHotel(H.k), 'hotel');
       const tgt = dest==='lvcc'?LV_C:V.venExpo;
-      overlays.line.push(new google.maps.Polyline({map, path:[{lat:H.lat,lng:H.lng}, LL(tgt)], strokeColor:gradeColor(s), strokeOpacity:.7, strokeWeight:3}));
+      if (!FOCUS) overlays.line.push(new google.maps.Polyline({map, path:[{lat:H.lat,lng:H.lng}, LL(tgt)], strokeColor:gradeColor(s), strokeOpacity:.7, strokeWeight:3}));
     } else {
       const c = el('hdot',''); c.style.background = gradeColor(s); c.title = H.name+(p?' · '+won(p)+'/박':' · 예약불가')+' · '+KM(H,dest)+'km';
       mk([H.lat,H.lng], c, 100, ()=>{ SELECTED.add(H.k); focusHotel(H.k); }, 'hotel');
