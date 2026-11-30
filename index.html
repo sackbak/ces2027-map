@@ -79,7 +79,7 @@
     <h2>전체 숙소 목록 <span class="muted" id="cnt"></span></h2>
     <div class="card" style="padding:0;max-height:520px;overflow:auto"><table id="all"></table></div>
     <details><summary>체크한 참가기업 (구글 시트 연동) <span id="ckCount" class="muted"></span></summary><div class="muted">시트에서 '볼 곳'을 체크하면 여기와 지도에 표시돼 (1분마다 갱신)</div><div id="checked"></div></details>
-    <p class="muted">가격: Booking.com 1인 1실, 세금·리조트피 포함 총액 ÷ 박수 (2026-11-30 조회). "예약불가"는 해당 기간 Booking.com에 빈 객실이 없다는 뜻이야. 운전시간: Google Routes API 교통 예측(1/6 수요일 08:30·12:30 출발, 12:30·17:30 복귀 기준). CES 특수 정체는 반영 안 돼 있어서 혼잡 배수(1.0~1.9배)와 배차·승차 대기를 더한 추정치야. 셔틀: CES 2027 공식 교통 전단. 맛집: Google Places 평점(2026-11-30 조회).</p>
+    <p class="muted">가격: Booking.com 1인 1실, 세금·리조트피 포함 총액 ÷ 박수 (2026-11-30 조회). "예약불가"는 해당 기간 Booking.com에 빈 객실이 없다는 뜻이야. 운전시간: Google Routes API 교통 예측(1/6 수요일 08:30·12:30 출발, 12:30·17:30 복귀 기준). CES 특수 정체는 반영 안 돼 있어서 혼잡 배수(1.0~1.7배)와 배차 대기(2~12분, 전시 종료 직후 귀가 시 +8분)를 더한 추정치야. 도보는 직선거리×1.3, 시속 4.8km 기준이야. 지도 위 구글 기본 식당 아이콘도 누르면 정보가 떠. 셔틀: CES 2027 공식 교통 전단. 맛집: Google Places 평점(2026-11-30 조회).</p>
   </div>
 </div>
 <script>
@@ -161,13 +161,16 @@ function dist(a,b){ const R=6371, toR=x=>x*Math.PI/180; const dLa=toR(b[0]-a[0])
 function drive(km, level){ const sp = [0,28,24,19,15,12][level]; return Math.max(5, Math.round(km*1.4/sp*60)); }
 function nextDep(wins, t){ for (const [a,b,h] of wins){ if (t<=b){ if (t<a) return {dep:a, h}; const k=Math.ceil((t-a)/h); const d=a+k*h; if (d<=b) return {dep:d,h}; } } return null; }
 
-const SURGE = [0,1.0,1.15,1.35,1.6,1.9];
+const SURGE = [0,1.0,1.1,1.25,1.45,1.7];
+const PICK = [0,2,3,5,8,12];
+function walkMin(H, dest){ const tgt = dest==='lvcc' ? V.lvccBus : V.venExpo; const km = dist([H.lat,H.lng], tgt)*1.3; return Math.round(km/4.8*60); }
 function dist(a,b){ const R=6371, toR=x=>x*Math.PI/180; const dLa=toR(b[0]-a[0]), dLo=toR(b[1]-a[1]); const x=Math.sin(dLa/2)**2+Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
 function nextDep(wins, t){ for (const [a,b,h] of wins){ if (t<=b){ if (t<a) return {dep:a, h}; const k=Math.ceil((t-a)/h); const d=a+k*h; if (d<=b) return {dep:d,h}; } } return null; }
 function gKey(){ const t=M(ui.time.value); return ui.dir.value==='go' ? (t<M('10:30')?'g0830':'g1230') : (t<M('15:00')?'b1230':'b1730'); }
 function gDrive(H, dest){ const d = dest==='lvcc'?'lv':'vn'; const g = H.g && H.g[gKey()+'_'+d]; return g ? g.min : ((dest==='lvcc'?H.drvLv:H.drvVn)||8); }
 const KM = (H,dest)=>{ const g = H.g && H.g['g0830_'+(dest==='lvcc'?'lv':'vn')]; return g ? g.km : ((dest==='lvcc'?H.kmLv:H.kmVn) ?? dist([H.lat,H.lng], dest==='lvcc'?LV_C:V.venExpo)); };
-function uber(H){ const D = DAYS[+ui.day.value], t = M(ui.time.value); const lvl = crowd('taxi', D.dow, t, ui.dir.value); const pick=[0,3,5,8,15,25][lvl]; const drop = ui.dest.value==='lvcc'?6:3; const ride=Math.round(gDrive(H, ui.dest.value)*SURGE[lvl]); return {wait:pick, ride, total:pick+ride+drop, lvl, arrive:t+pick+ride+drop}; }
+function bestMode(H, r){ const u=uber(H).total, wk=walkMin(H, ui.dest.value), tr=(r.ok&&r.total!=null)?r.total:999; const m=Math.min(u,wk,tr); const lab = m===wk ? '도보' : (m===tr ? r.label.replace(/\(.*\)/,'') : '우버'); return '<span class="pill on">'+lab+' '+m+'분</span>'; }
+function uber(H){ const D = DAYS[+ui.day.value], t = M(ui.time.value); const lvl = crowd('taxi', D.dow, t, ui.dir.value); const pick=PICK[lvl] + (ui.dir.value==='back' && lvl>=4 ? 8 : 0); const drop = ui.dest.value==='lvcc'?5:2; const ride=Math.round(gDrive(H, ui.dest.value)*SURGE[lvl]); return {wait:pick, ride, total:pick+ride+drop, lvl, arrive:t+pick+ride+drop}; }
 function plan(hk){
   const H = HOTELS.find(x=>x.k===hk), dest = ui.dest.value, dir = ui.dir.value, D = DAYS[+ui.day.value], t = M(ui.time.value);
   const A = ACCESS[hk][dest]; const hp=[H.lat,H.lng]; const target = dest==='lvcc' ? V.lvccBus : V.venExpo;
@@ -213,7 +216,7 @@ const won = n => n==null ? null : Math.round(n/1e4)+'만';
 function priceOf(H){ return H[ui.stay.value]; }
 function priceCell(H){ const p = priceOf(H); if (p) return '₩'+p.toLocaleString(); return H.listed ? '<span class="pill off">예약불가</span>' : '<span class="pill mid">미등록</span>'; }
 function scoreOf(H, r0){ let r = r0; const prices = HOTELS.map(priceOf).filter(Boolean); const p = priceOf(H); if (!p) return null;
-  const u = uber(H); const best = (r.ok && r.total!=null) ? Math.min(r.total, u.total+5) : u.total+5;
+  const u = uber(H); const wk = walkMin(H, ui.dest.value); let best = (r.ok && r.total!=null) ? Math.min(r.total, u.total+5) : u.total+5; if (wk<=35) best = Math.min(best, wk);
   const pmin=Math.min(...prices), pmax=Math.max(...prices); const sP = 1-(p-pmin)/(pmax-pmin); const sT = Math.max(0, Math.min(1, (75-best)/68));
   const A = ACCESS[H.k][ui.dest.value]; let rel = RELI[r.mode] ?? (A.route && ROUTE[A.route].allDay ? .7 : .45); const sR = H.score ? Math.max(0,Math.min(1,(parseFloat(H.score)-7)/2.2)) : .5;
   const w = (+document.getElementById('w').value)/100; return Math.round(((1-w)*(.55*sT+.3*rel+.15*sR) + w*(.7*sP+.15*sT+.15*sR))*100); }
@@ -224,10 +227,10 @@ let map, iw, AM, overlays = {hotel:[], line:[], food:[], ck:[]}, lvMkEl, vnMkEl,
 const LL = a => ({lat:a[0], lng:a[1]});
 const el = (cls, html) => { const d=document.createElement('div'); d.className=cls; d.innerHTML=html; return d; };
 function clear(k){ overlays[k].forEach(o=>{ if (o.setMap) o.setMap(null); else o.map=null; }); overlays[k]=[]; }
-function mk(pos, content, z, onClick, layer){ const m = new AM({map, position:LL(pos), content, zIndex:z||1}); if (onClick) m.addListener('click', onClick); if (layer) overlays[layer].push(m); return m; }
+function mk(pos, content, z, onClick, layer){ const m = new AM({map, position:LL(pos), content, zIndex:z||1, gmpClickable: !!onClick}); if (onClick) { content.style.cursor='pointer'; content.addEventListener('click', (e)=>{ e.stopPropagation(); onClick(e); }); } if (layer) overlays[layer].push(m); return m; }
 async function initMap(){
   const { Map, InfoWindow, Circle } = await google.maps.importLibrary('maps'); ({ AdvancedMarkerElement:AM } = await google.maps.importLibrary('marker'));
-  map = new Map(document.getElementById('map'), { center:{lat:36.120,lng:-115.163}, zoom:14, mapId:'DEMO_MAP_ID', mapTypeControl:false, streetViewControl:false, fullscreenControl:true, clickableIcons:false, gestureHandling:'greedy' });
+  map = new Map(document.getElementById('map'), { center:{lat:36.120,lng:-115.163}, zoom:14, mapId:'DEMO_MAP_ID', mapTypeControl:false, streetViewControl:false, fullscreenControl:true, clickableIcons:true, gestureHandling:'greedy' });
   iw = new InfoWindow();
   new Circle({map, center:LL(LV_C), radius:520, strokeColor:'#1f3864', strokeWeight:2, fillColor:'#1f3864', fillOpacity:.08, clickable:false});
   new Circle({map, center:LL(V.venExpo), radius:260, strokeColor:'#7048e8', strokeWeight:2, fillColor:'#7048e8', fillOpacity:.08, clickable:false});
@@ -245,7 +248,7 @@ function renderMap(){
   HOTELS.forEach(H=>{ const sel = SELECTED.has(H.k); const r = plan(H.k); const s = scoreOf(H,r); const p = priceOf(H); const u = uber(H);
     const toggle = ()=>{ SELECTED.has(H.k)?SELECTED.delete(H.k):SELECTED.add(H.k); render(); };
     if (sel) {
-      const c = el('hl', H.name+(p?' · '+won(p):'')+(r.ok&&r.total!=null?' · '+r.label.replace(/\(.*\)/,'')+' '+r.total+'분':'')+' · 우버 '+u.total+'분'); c.style.background = gradeColor(s);
+      const c = el('hl', H.name+(p?' · '+won(p):'')+(r.ok&&r.total!=null?' · '+r.label.replace(/\(.*\)/,'')+' '+r.total+'분':'')+' · 우버 '+u.total+'분'+(walkMin(H,dest)<=30?' · 도보 '+walkMin(H,dest)+'분':'')); c.style.background = gradeColor(s);
       mk([H.lat,H.lng], c, 500, toggle, 'hotel');
       const tgt = dest==='lvcc'?LV_C:V.venExpo;
       overlays.line.push(new google.maps.Polyline({map, path:[{lat:H.lat,lng:H.lng}, LL(tgt)], strokeColor:gradeColor(s), strokeOpacity:.7, strokeWeight:3}));
@@ -284,12 +287,12 @@ function render(){
     return '<div class="rank" style="'+(SELECTED.has(x.H.k)?'background:#fff9db':'')+'"><div class="no">'+(x.s!=null?i+1:'-')+'</div><div><label style="cursor:pointer"><input type="checkbox" data-rk="'+x.H.k+'" '+(SELECTED.has(x.H.k)?'checked':'')+'> <b>'+x.H.name+'</b></label> <span class="muted">도로 '+KM(x.H,ui.dest.value)+'km</span>'+tags.map(t=>'<span class="tag">'+t+'</span>').join('')+
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:2px"><div class="muted">1박 '+(p?'₩'+p.toLocaleString():'-')+'<div class="meter"><div style="width:'+(p?p/maxP*100:0)+'%;background:#f08c00"></div></div></div>'+
       '<div class="muted">'+x.r.label.replace(/\(.*\)/,'')+' '+(tr!=null?tr+'분':'불가')+'<div class="meter"><div style="width:'+(tr!=null?Math.min(100,tr/75*100):100)+'%;background:'+(tr!=null?'#1971c2':'#ced4da')+'"></div></div></div>'+
-      '<div class="muted">우버 '+u.total+'분<div class="meter"><div style="width:'+Math.min(100,u.total/75*100)+'%;background:#e8590c"></div></div></div></div></div><div class="score" style="background:'+gradeColor(x.s)+'">'+(x.s??'-')+'</div></div>'; }).join('');
+      '<div class="muted">우버 '+u.total+'분 · 도보 '+walkMin(x.H,ui.dest.value)+'분<div class="meter"><div style="width:'+Math.min(100,u.total/75*100)+'%;background:#e8590c"></div></div></div></div></div><div class="score" style="background:'+gradeColor(x.s)+'">'+(x.s??'-')+'</div></div>'; }).join('');
   document.querySelectorAll('[data-rk]').forEach(e=>e.onchange=()=>{ e.checked?SELECTED.add(e.dataset.rk):SELECTED.delete(e.dataset.rk); render(); });
   // compare
   const rows = [...SELECTED].map(k=>({H:HOTELS.find(h=>h.k===k), r:plan(k)})).sort((a,b)=>Math.min(a.r.ok&&a.r.total!=null?a.r.total:999, uber(a.H).total)-Math.min(b.r.ok&&b.r.total!=null?b.r.total:999, uber(b.H).total));
-  let c = `<table><tr><th>숙소</th><th class="num">1박</th><th class="num">거리</th><th>셔틀·도보 · 주기</th><th class="num">총 소요</th><th>도착</th><th class="num" style="background:#fff4e6">우버</th><th style="background:#fff4e6">도착</th></tr>`;
-  rows.forEach(({H,r})=>{ const u = uber(H); c += `<tr><td><b>${H.name}</b><br><span class="muted">${r.note||''}</span></td><td class="num">${priceCell(H)}</td><td class="num">${KM(H,ui.dest.value)}km</td><td>${r.label}<br><span class="muted">${r.freq}${r.next!=null&&r.mode!=='walk'?' · 탑승 '+F(r.next):''}${r.wait!=null&&r.ok&&r.mode!=='walk'?' · 대기 '+r.wait+'분':''}</span><br><span class="pill c${r.crowd}">${CROWD_TXT[r.crowd]}</span></td><td class="num"><b>${r.ok&&r.total!=null?r.total+'분':'<span class="pill off">불가</span>'}</b></td><td>${r.ok&&r.arrive!=null?F(r.arrive):'-'}${r.early?'<br><span class="muted">개장 '+r.early+'분 전</span>':''}</td><td class="num" style="background:#fffaf3"><b>${u.total}분</b><br><span class="muted">배차 ${u.wait}분+운전 ${u.ride}분</span></td><td style="background:#fffaf3">${F(u.arrive)}</td></tr>`; });
+  let c = `<table><tr><th>숙소</th><th class="num">1박</th><th class="num">거리</th><th>셔틀·도보 · 주기</th><th class="num">총 소요</th><th>도착</th><th class="num" style="background:#fff4e6">우버</th><th style="background:#fff4e6">도착</th><th class="num" style="background:#ebfbee">도보</th><th>추천</th></tr>`;
+  rows.forEach(({H,r})=>{ const u = uber(H); c += `<tr><td><b>${H.name}</b><br><span class="muted">${r.note||''}</span></td><td class="num">${priceCell(H)}</td><td class="num">${KM(H,ui.dest.value)}km</td><td>${r.label}<br><span class="muted">${r.freq}${r.next!=null&&r.mode!=='walk'?' · 탑승 '+F(r.next):''}${r.wait!=null&&r.ok&&r.mode!=='walk'?' · 대기 '+r.wait+'분':''}</span><br><span class="pill c${r.crowd}">${CROWD_TXT[r.crowd]}</span></td><td class="num"><b>${r.ok&&r.total!=null?r.total+'분':'<span class="pill off">불가</span>'}</b></td><td>${r.ok&&r.arrive!=null?F(r.arrive):'-'}${r.early?'<br><span class="muted">개장 '+r.early+'분 전</span>':''}</td><td class="num" style="background:#fffaf3"><b>${u.total}분</b><br><span class="muted">배차 ${u.wait}분+운전 ${u.ride}분</span></td><td style="background:#fffaf3">${F(u.arrive)}</td><td class="num" style="background:#f4fcf5"><b>${walkMin(H,ui.dest.value)}분</b></td><td>${bestMode(H,r)}</td></tr>`; });
   c += `</table>`;
   document.getElementById('compare').innerHTML = rows.length ? `<div class="card" style="padding:0;overflow:auto">${c}</div>` : '<div class="card muted">지도 위 버튼이나 순위 목록에서 숙소를 체크해 줘.</div>';
   // crowd chart
@@ -314,8 +317,8 @@ function render(){
   const list = HOTELS.map(H=>({H, r:plan(H.k)}));
   list.sort((a,b)=> SORT==='price' ? ((priceOf(a.H)??9e9)-(priceOf(b.H)??9e9)) : SORT==='time' ? ((a.r.ok?a.r.total:999)-(b.r.ok?b.r.total:999)) : a.H.name.localeCompare(b.H.name));
   document.getElementById('cnt').textContent = `(${HOTELS.length}곳, 정렬: ${{price:'가격',time:'소요시간',name:'이름'}[SORT]})`;
-  let a = `<tr><th></th><th data-s="name">숙소 ⇅</th><th data-s="price" class="num">1박 ⇅</th><th class="num">LVCC</th><th class="num">베네시안</th><th>가는 법</th><th data-s="time" class="num">소요 ⇅</th><th class="num">우버</th><th>평점</th></tr>`;
-  list.forEach(({H,r})=>{ a += `<tr style="${SELECTED.has(H.k)?'background:#fff9db':''}"><td><input type="checkbox" data-k="${H.k}" ${SELECTED.has(H.k)?'checked':''}></td><td>${H.name}</td><td class="num">${priceCell(H)}</td><td class="num">${KM(H,'lvcc')}km</td><td class="num">${KM(H,'ven')}km</td><td>${r.label}</td><td class="num">${r.ok&&r.total!=null?r.total+'분':'-'}</td><td class="num">${uber(H).total}분</td><td>${H.score||''}</td></tr>`; });
+  let a = `<tr><th></th><th data-s="name">숙소 ⇅</th><th data-s="price" class="num">1박 ⇅</th><th class="num">LVCC</th><th class="num">베네시안</th><th>가는 법</th><th data-s="time" class="num">소요 ⇅</th><th class="num">우버</th><th class="num">도보</th><th>평점</th></tr>`;
+  list.forEach(({H,r})=>{ a += `<tr style="${SELECTED.has(H.k)?'background:#fff9db':''}"><td><input type="checkbox" data-k="${H.k}" ${SELECTED.has(H.k)?'checked':''}></td><td>${H.name}</td><td class="num">${priceCell(H)}</td><td class="num">${KM(H,'lvcc')}km</td><td class="num">${KM(H,'ven')}km</td><td>${r.label}</td><td class="num">${r.ok&&r.total!=null?r.total+'분':'-'}</td><td class="num">${uber(H).total}분</td><td class="num">${walkMin(H,ui.dest.value)}분</td><td>${H.score||''}</td></tr>`; });
   const at = document.getElementById('all'); at.innerHTML = a;
   at.querySelectorAll('input[data-k]').forEach(e=>e.onchange=()=>{ e.checked?SELECTED.add(e.dataset.k):SELECTED.delete(e.dataset.k); render(); });
   at.querySelectorAll('th[data-s]').forEach(e=>e.onclick=()=>{ SORT=e.dataset.s; render(); });
