@@ -3,286 +3,269 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CES 2027 동선 지도</title>
 <meta name="robots" content="noindex,nofollow">
+<title>CES 2027 숙소·셔틀 비교 지도</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  :root { --navy:#1f3864; --accent:#e8590c; --ok:#2b8a3e; --no:#c92a2a; --muted:#868e96; }
+  :root { --navy:#1f3864; --ok:#2b8a3e; --no:#c92a2a; --muted:#868e96; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family: "Pretendard","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif; color:#212529; }
-  header { background:var(--navy); color:#fff; padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-  header h1 { font-size:17px; margin:0 12px 0 0; }
-  header a { color:#ffd43b; font-size:13px; }
-  .ctrl { display:flex; gap:8px; align-items:center; font-size:13px; }
-  select, input[type=time] { font-size:13px; padding:4px 6px; border-radius:6px; border:1px solid #ced4da; }
-  #wrap { display:flex; height:calc(100vh - 54px); }
-  #map { flex:1; }
-  #side { width:400px; overflow:auto; border-left:1px solid #dee2e6; padding:12px 14px; background:#fafafa; }
-  @media (max-width: 860px) { #wrap { flex-direction:column; height:auto; } #map { height:55vh; } #side { width:100%; } }
-  h2 { font-size:15px; margin:14px 0 6px; color:var(--navy); }
-  .card { background:#fff; border:1px solid #e9ecef; border-radius:8px; padding:10px 12px; margin-bottom:8px; font-size:13px; line-height:1.5; }
-  .ev { cursor:pointer; }
-  .ev:hover { border-color:var(--navy); }
-  .t { font-weight:700; color:var(--navy); margin-right:6px; }
-  .who { font-size:11px; padding:1px 6px; border-radius:10px; background:#e7f5ff; color:#1864ab; margin-left:4px; }
-  .who.exec { background:#fff4e6; color:#d9480f; }
-  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; margin:2px 3px 2px 0; }
-  .on { background:#d3f9d8; color:var(--ok); } .off { background:#ffe3e3; color:var(--no); }
-  .muted { color:var(--muted); font-size:12px; }
-  table { border-collapse:collapse; width:100%; font-size:12px; }
-  td, th { border-bottom:1px solid #f1f3f5; padding:4px 3px; text-align:left; vertical-align:top; }
-  .warn { background:#fff9db; border-color:#ffe066; }
-  .leaflet-popup-content { font-size:13px; line-height:1.5; min-width:220px; }
-  .lbl { background:#fff; border:1px solid #adb5bd; border-radius:4px; padding:1px 4px; font-size:11px; font-weight:700; white-space:nowrap; }
+  body { margin:0; font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif; color:#212529; font-size:13px; }
+  header { background:var(--navy); color:#fff; padding:8px 14px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  header h1 { font-size:16px; margin:0 6px 0 0; }
+  header a { color:#ffd43b; }
+  .ctrl { display:flex; gap:6px; align-items:center; }
+  select, input[type=time] { font-size:13px; padding:3px 6px; border-radius:6px; border:1px solid #ced4da; }
+  #wrap { display:flex; height:calc(100vh - 50px); }
+  #map { flex:1; min-width:300px; }
+  #side { width:560px; overflow:auto; border-left:1px solid #dee2e6; padding:10px 12px; background:#fafafa; }
+  @media (max-width: 980px) { #wrap { flex-direction:column; height:auto; } #map { height:50vh; } #side { width:100%; } }
+  h2 { font-size:14px; margin:14px 0 6px; color:var(--navy); display:flex; align-items:center; gap:8px; }
+  .card { background:#fff; border:1px solid #e9ecef; border-radius:8px; padding:8px 10px; margin-bottom:8px; line-height:1.5; }
+  table { border-collapse:collapse; width:100%; font-size:12px; background:#fff; }
+  th { background:#f1f3f5; position:sticky; top:0; z-index:1; cursor:pointer; white-space:nowrap; }
+  td, th { border-bottom:1px solid #eef0f2; padding:5px 4px; text-align:left; vertical-align:top; }
+  .num { text-align:right; white-space:nowrap; }
+  .pill { display:inline-block; font-size:11px; padding:0 6px; border-radius:9px; white-space:nowrap; }
+  .on { background:#d3f9d8; color:var(--ok); } .off { background:#ffe3e3; color:var(--no); } .mid { background:#fff3bf; color:#e67700; }
+  .c1{background:#d3f9d8;color:#2b8a3e}.c2{background:#e9fac8;color:#5c940d}.c3{background:#fff3bf;color:#e67700}.c4{background:#ffe8cc;color:#d9480f}.c5{background:#ffe3e3;color:#c92a2a}
+  .muted { color:var(--muted); font-size:11px; }
+  .lbl { background:#fff; border:1px solid #adb5bd; border-radius:4px; padding:0 4px; font-size:11px; font-weight:700; white-space:nowrap; }
+  .plbl { background:#1f3864; color:#fff; border:none; border-radius:4px; padding:0 4px; font-size:10px; white-space:nowrap; }
+  .sel td { background:#fff9db; }
+  .bar { display:flex; gap:2px; align-items:flex-end; height:46px; margin-top:4px; }
+  .bar div { flex:1; border-radius:2px 2px 0 0; position:relative; }
+  .bar span { position:absolute; bottom:-15px; left:0; font-size:9px; color:#868e96; }
+  details summary { cursor:pointer; font-weight:700; color:var(--navy); margin:12px 0 6px; }
+  .tab { display:inline-block; padding:2px 8px; border:1px solid #ced4da; border-radius:12px; cursor:pointer; margin-right:4px; }
+  .tab.act { background:var(--navy); color:#fff; border-color:var(--navy); }
 </style>
 </head>
 <body>
 <header>
-  <h1>CES 2027 동선 지도</h1>
-  <div class="ctrl">날짜
-    <select id="day"></select>
-  </div>
-  <div class="ctrl">시간 <input type="time" id="time" value="09:00"></div>
-  <div class="ctrl">숙소
-    <select id="hotel"></select>
-  </div>
-  <a id="sheetLink" title="체크·메모는 시트에서" target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">▶ 참가기업 체크리스트(구글시트)</a>
+  <h1>CES 2027 숙소·셔틀 비교</h1>
+  <div class="ctrl">날짜 <select id="day"></select></div>
+  <div class="ctrl">출발 <input type="time" id="time" value="08:30"></div>
+  <div class="ctrl">방향 <select id="dir"><option value="go">숙소 → 전시장</option><option value="back">전시장 → 숙소</option></select></div>
+  <div class="ctrl">전시장 <select id="dest"><option value="lvcc">LVCC</option><option value="ven">베네시안 엑스포</option></select></div>
+  <div class="ctrl">가격 기준 <select id="stay"><option value="exec">1/4~1/8 (4박)</option><option value="staff">1/3~1/8 (5박)</option></select></div>
+  <a target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">참가기업 체크리스트 ↗</a>
 </header>
 <div id="wrap">
   <div id="map"></div>
   <div id="side">
-    <div id="status"></div>
-    <h2>체크한 기업 <span id="ckCount" class="muted"></span> <button id="ckRefresh" style="font-size:12px;margin-left:6px">새로고침</button></h2>
-    <div class="muted" style="margin-bottom:6px">구글 시트에서 '볼 곳'을 체크하면 여기와 지도에 표시돼요 (1분마다 자동 갱신). 방문일을 안 적으면 LVCC는 1/6, 베네시안은 1/7로 배정.</div>
-    <div class="ctrl" style="margin-bottom:6px"><label><input type="checkbox" id="ckDayOnly"> 선택한 날짜에 볼 기업만</label></div>
-    <div id="checked"></div>
-    <h2>이동 방법 (선택한 숙소 기준)</h2>
-    <div id="route"></div>
-    <h2>이날 일정</h2>
-    <div id="plan"></div>
-    <h2>셔틀 운행표 (CES 공식, 배지 필요)</h2>
-    <div class="card" id="shuttleTable"></div>
-    <p class="muted">출처: ces.tech 교통 안내·2027 셔틀 전단, 전시 시간표, 배지 수령 안내, 공식 참가기업 디렉토리 (2026-11-30 확인). 좌표는 대략적인 위치이며 현장 표지판을 우선하세요. 일정·편명은 2026-11-30 기준 예정안입니다.</p>
+    <div id="status" class="card"></div>
+    <h2>선택한 숙소 비교 <span class="muted">(아래 전체 목록에서 체크해서 추가)</span></h2>
+    <div id="compare"></div>
+    <h2>시간대별 예상 혼잡도 <span class="muted">(추정치, 1~5)</span></h2>
+    <div class="card"><div id="crowdTabs"></div><div id="crowd" class="bar"></div><div style="height:16px"></div><div class="muted">셔틀 운행 시간과 출퇴근 몰림을 바탕으로 한 추정이야. 실측이 아니야. 실시간 대기시간은 CES 공식 Transportation Hub(셔틀 전단 QR)에서 볼 수 있어.</div></div>
+    <h2>CES 무료 셔틀 운행표 <span class="muted" id="shDay"></span></h2>
+    <div class="card" id="shuttle"></div>
+    <h2>전체 숙소 목록 <span class="muted" id="cnt"></span></h2>
+    <div class="card" style="padding:0;max-height:520px;overflow:auto"><table id="all"></table></div>
+    <details><summary>체크한 참가기업 (구글 시트 연동) <span id="ckCount" class="muted"></span></summary>
+      <div class="muted">시트에서 '볼 곳'을 체크하면 여기와 지도에 표시돼 (1분마다 갱신)</div>
+      <div id="checked"></div>
+    </details>
+    <p class="muted">가격: Booking.com 1인 1실, 세금·리조트피 포함 총액을 1박으로 나눈 값 (2026-11-30 조회). "예약불가"는 해당 기간 Booking.com에 빈 객실이 없다는 뜻이고, 호텔 직접 예약이나 여행사 블록은 다를 수 있어. 셔틀: CES 2027 공식 교통 전단(1/5~1/9 운행, CES 배지 필요). 소요시간과 혼잡도는 거리와 운행 간격으로 계산한 추정치야. 좌표는 대략적인 위치야.</p>
   </div>
 </div>
 <script>
-// ---------- 데이터 ----------
-const P = {
-  lvccW:[36.1346,-115.1585], lvccN:[36.1345,-115.1520], lvccC:[36.1317,-115.1518], lvccS:[36.1283,-115.1527], lvccPlaza:[36.1322,-115.1540],
-  venExpo:[36.1218,-115.1660], foundry:[36.1376,-115.1572], aria:[36.1072,-115.1767], sphere:[36.1209,-115.1622],
-  lasT1:[36.0842,-115.1520], lasT3:[36.0824,-115.1385]
+const HOTELS = [{"k":"venetian","name":"베네시안","en":"The Venetian Resort Las Vegas","lat":36.1212,"lng":-115.1697,"exec":1059383,"staff":897422,"listed":true,"score":"9.0"},{"k":"palazzo","name":"팔라조","en":"The Palazzo at The Venetian","lat":36.124,"lng":-115.1683,"exec":1163690,"staff":980868,"listed":true,"score":"9.0"},{"k":"wynn","name":"윈","en":"Wynn Las Vegas","lat":36.1265,"lng":-115.1657,"exec":1360414,"staff":1417062,"listed":true,"score":"9.0"},{"k":"encore","name":"앙코르","en":"Encore at Wynn Las Vegas","lat":36.129,"lng":-115.164,"exec":1360414,"staff":1417062,"listed":true,"score":"9.0"},{"k":"ti","name":"트레저아일랜드","en":"Treasure Island TI Hotel Casino","lat":36.1247,"lng":-115.1722,"exec":462624,"staff":397991,"listed":true,"score":"7.8"},{"k":"fontainebleau","name":"퐁텐블로","en":"Fontainebleau Las Vegas","lat":36.1376,"lng":-115.1572,"exec":null,"staff":null,"listed":false,"score":""},{"k":"resortsworld","name":"리조트월드(힐튼)","en":"Resorts World Las Vegas Hilton","lat":36.1343,"lng":-115.1665,"exec":null,"staff":null,"listed":false,"score":""},{"k":"westgate","name":"웨스트게이트","en":"Westgate Las Vegas Resort","lat":36.1361,"lng":-115.1528,"exec":869157,"staff":null,"listed":true,"score":"7.9"},{"k":"renaissance","name":"르네상스","en":"Renaissance Las Vegas Hotel","lat":36.1304,"lng":-115.1553,"exec":null,"staff":null,"listed":true,"score":"7.9"},{"k":"marriottlv","name":"라스베가스 메리어트(LVCC앞)","en":"Las Vegas Marriott","lat":36.1317,"lng":-115.1563,"exec":null,"staff":null,"listed":true,"score":"8.5"},{"k":"courtyardlvcc","name":"코트야드 컨벤션센터","en":"Courtyard by Marriott Las Vegas Convention Center","lat":36.1316,"lng":-115.1565,"exec":null,"staff":null,"listed":true,"score":"8.4"},{"k":"hgvparadise","name":"힐튼그랜드베케이션 파라다이스","en":"Hilton Grand Vacations Club Paradise Las Vegas","lat":36.1289,"lng":-115.154,"exec":null,"staff":null,"listed":true,"score":"8.8"},{"k":"sahara","name":"사하라","en":"SAHARA Las Vegas","lat":36.1417,"lng":-115.1569,"exec":445674,"staff":377824,"listed":true,"score":"8.4"},{"k":"strat","name":"스트랫","en":"The STRAT Hotel Casino","lat":36.1475,"lng":-115.1566,"exec":null,"staff":231630,"listed":true,"score":"7.1"},{"k":"flamingo","name":"플라밍고","en":"Flamingo Las Vegas","lat":36.1162,"lng":-115.1708,"exec":394358,"staff":332342,"listed":true,"score":"7.8"},{"k":"harrahs","name":"하라스","en":"Harrahs Las Vegas","lat":36.1195,"lng":-115.1712,"exec":null,"staff":512300,"listed":true,"score":"7.9"},{"k":"linq","name":"링크","en":"The LINQ Hotel","lat":36.1176,"lng":-115.1705,"exec":393060,"staff":330964,"listed":true,"score":"7.7"},{"k":"caesars","name":"시저스팰리스","en":"Caesars Palace","lat":36.1162,"lng":-115.1745,"exec":614010,"staff":null,"listed":true,"score":"7.9"},{"k":"horseshoe","name":"호스슈","en":"Horseshoe Las Vegas","lat":36.1136,"lng":-115.171,"exec":368876,"staff":311617,"listed":true,"score":"7.9"},{"k":"paris","name":"파리스","en":"Paris Las Vegas","lat":36.1125,"lng":-115.1707,"exec":493468,"staff":421159,"listed":true,"score":"8.1"},{"k":"bellagio","name":"벨라지오","en":"Bellagio","lat":36.1126,"lng":-115.1767,"exec":943166,"staff":812429,"listed":true,"score":"8.6"},{"k":"cosmo","name":"코스모폴리탄","en":"The Cosmopolitan of Las Vegas","lat":36.1098,"lng":-115.174,"exec":1127164,"staff":978744,"listed":true,"score":"8.5"},{"k":"aria","name":"아리아","en":"ARIA Resort Casino","lat":36.1072,"lng":-115.1767,"exec":1135656,"staff":954102,"listed":true,"score":"8.1"},{"k":"vdara","name":"브다라","en":"Vdara Hotel Spa","lat":36.1093,"lng":-115.1773,"exec":1074593,"staff":901852,"listed":true,"score":"8.2"},{"k":"parkmgm","name":"파크MGM","en":"Park MGM Las Vegas","lat":36.103,"lng":-115.1745,"exec":null,"staff":null,"listed":true,"score":"8.4"},{"k":"mgm","name":"MGM그랜드","en":"MGM Grand Hotel Casino","lat":36.1024,"lng":-115.1695,"exec":null,"staff":null,"listed":false,"score":""},{"k":"signature","name":"시그니처 MGM","en":"The Signature at MGM Grand","lat":36.106,"lng":-115.165,"exec":639267,"staff":559509,"listed":true,"score":"8.6"},{"k":"nyny","name":"뉴욕뉴욕","en":"New York-New York Hotel","lat":36.1023,"lng":-115.1745,"exec":526278,"staff":444023,"listed":true,"score":"8.2"},{"k":"excalibur","name":"엑스칼리버","en":"Excalibur Hotel Casino","lat":36.0987,"lng":-115.1755,"exec":250569,"staff":216113,"listed":true,"score":"7.6"},{"k":"luxor","name":"룩소","en":"Luxor Hotel Casino","lat":36.0955,"lng":-115.1761,"exec":241470,"staff":209379,"listed":true,"score":"7.3"},{"k":"mandalay","name":"만달레이베이","en":"Mandalay Bay Resort","lat":36.0909,"lng":-115.1745,"exec":460052,"staff":392772,"listed":true,"score":"8.1"},{"k":"w","name":"W 라스베가스","en":"W Las Vegas","lat":36.092,"lng":-115.176,"exec":748661,"staff":627270,"listed":true,"score":"7.8"},{"k":"westin","name":"웨스틴","en":"The Westin Las Vegas Hotel","lat":36.1173,"lng":-115.168,"exec":906184,"staff":776577,"listed":true,"score":"8.4"},{"k":"goldennugget","name":"골든너겟(다운타운)","en":"Golden Nugget Las Vegas","lat":36.1707,"lng":-115.1452,"exec":170869,"staff":null,"listed":true,"score":"7.8"},{"k":"circa","name":"서카(다운타운)","en":"Circa Resort Casino","lat":36.172,"lng":-115.146,"exec":null,"staff":null,"listed":true,"score":"9.1"}];
+const SHEET_ID = '1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA';
+// ---------- 장소 ----------
+const V = { lvccTech:[36.1322,-115.1540], lvccBus:[36.1290,-115.1525], lvccW:[36.1346,-115.1585], lvccN:[36.1345,-115.1520], lvccC:[36.1317,-115.1518],
+  venExpo:[36.1218,-115.1660], venCurb:[36.1225,-115.1645], foundry:[36.1376,-115.1572], aria:[36.1072,-115.1767] };
+const VENUE_MK = [['LVCC 웨스트홀','lvccW'],['LVCC 노스홀','lvccN'],['LVCC 센트럴홀','lvccC'],['LVCC 사우스홀(셔틀 승하차)','lvccBus'],['LVCC 센트럴플라자(Tech Express)','lvccTech'],['베네시안 엑스포','venExpo'],['퐁텐블로(CES Foundry)','foundry']];
+// ---------- 숙소별 이동 수단 ----------
+// mode: shuttle(route) / tech / walk / monorail / loop / taxi
+const ROUTE = {1:{n:'1번',h:'앙코르·윈',stop:'윈 South Gate 버스구역',lvccOnly:true},2:{n:'2번',h:'트레저아일랜드',stop:'TI 투어버스 구역',lvccOnly:true},3:{n:'3번',h:'MGM·뉴욕뉴욕·시그니처',stop:'MGM Grand Garden 입구 / NYNY 발렛 입구'},4:{n:'4번',h:'만달레이베이·W',stop:'만달레이 Shark Reef 입구'},5:{n:'5번',h:'다운타운(골든너겟·서카·프리몬트·플라자)',stop:'골든너겟 Carson Tower 입구'},6:{n:'6번',h:'벨라지오·코스모폴리탄',stop:'벨라지오 투어버스 구역 / 코스모 Tiffany Lot'},7:{n:'7번(종일)',h:'아리아·파크MGM·브다라 (C Space)',stop:'아리아 투어버스 구역',allDay:true},8:{n:'8번',h:'엑스칼리버·룩소',stop:'엑스칼리버 투어버스 구역/Rotunda 입구'}};
+const ACCESS = {
+  venetian:{lvcc:{mode:'tech',walk:6,note:'Sands Ave 커브사이드 Tech Express'}, ven:{mode:'walk',walk:5}},
+  palazzo:{lvcc:{mode:'tech',walk:8,note:'Sands Ave 커브사이드 Tech Express'}, ven:{mode:'walk',walk:8}},
+  wynn:{lvcc:{mode:'shuttle',route:1,walk:5,alt:'Vegas Loop(유료, 앙코르역)'}, ven:{mode:'walk',walk:10}},
+  encore:{lvcc:{mode:'shuttle',route:1,walk:7,alt:'Vegas Loop(유료, 앙코르역)'}, ven:{mode:'walk',walk:13}},
+  ti:{lvcc:{mode:'shuttle',route:2,walk:4}, ven:{mode:'walk',walk:12}},
+  fontainebleau:{lvcc:{mode:'walk',walk:8,note:'웨스트홀까지 도보 / Vegas Loop'}, ven:{mode:'walk+tech',walk:15,note:'LVCC 센트럴플라자까지 걸어서 Tech Express'}},
+  resortsworld:{lvcc:{mode:'loop',walk:5,note:'Vegas Loop(유료) 리조트월드역'}, ven:{mode:'walk',walk:20}},
+  westgate:{lvcc:{mode:'walk',walk:7,note:'연결통로 도보 / 모노레일 / Loop'}, ven:{mode:'walk+tech',walk:10,note:'센트럴플라자에서 Tech Express'}},
+  renaissance:{lvcc:{mode:'walk',walk:8}, ven:{mode:'walk+tech',walk:10,note:'센트럴플라자에서 Tech Express'}},
+  marriottlv:{lvcc:{mode:'walk',walk:6}, ven:{mode:'walk+tech',walk:8,note:'센트럴플라자에서 Tech Express'}},
+  courtyardlvcc:{lvcc:{mode:'walk',walk:6}, ven:{mode:'walk+tech',walk:8,note:'센트럴플라자에서 Tech Express'}},
+  hgvparadise:{lvcc:{mode:'walk',walk:9}, ven:{mode:'walk+tech',walk:11,note:'센트럴플라자에서 Tech Express'}},
+  sahara:{lvcc:{mode:'monorail',walk:5,ride:5,note:'모노레일 사하라역 → LVCC역 / Vegas Loop'}, ven:{mode:'taxi'}},
+  strat:{lvcc:{mode:'taxi'}, ven:{mode:'taxi'}},
+  flamingo:{lvcc:{mode:'monorail',walk:7,ride:9,note:'모노레일 Flamingo/Caesars역'}, ven:{mode:'walk',walk:18}},
+  harrahs:{lvcc:{mode:'monorail',walk:5,ride:7,note:'모노레일 Harrah\'s/LINQ역'}, ven:{mode:'walk',walk:10}},
+  linq:{lvcc:{mode:'monorail',walk:5,ride:7,note:'모노레일 Harrah\'s/LINQ역'}, ven:{mode:'walk',walk:13}},
+  caesars:{lvcc:{mode:'monorail',walk:12,ride:9,note:'모노레일 Flamingo/Caesars역까지 도보'}, ven:{mode:'walk',walk:18}},
+  horseshoe:{lvcc:{mode:'monorail',walk:5,ride:11,note:'모노레일 Horseshoe/Paris역'}, ven:{mode:'taxi'}},
+  paris:{lvcc:{mode:'monorail',walk:6,ride:11,note:'모노레일 Horseshoe/Paris역'}, ven:{mode:'taxi'}},
+  westin:{lvcc:{mode:'monorail',walk:9,ride:11,note:'모노레일 Horseshoe/Paris역까지 도보'}, ven:{mode:'taxi'}},
+  bellagio:{lvcc:{mode:'shuttle',route:6,walk:6}, ven:{mode:'shuttle',route:6,walk:6}},
+  cosmo:{lvcc:{mode:'shuttle',route:6,walk:5,alt:'낮 시간엔 아리아 7번 이용'}, ven:{mode:'shuttle',route:6,walk:5}},
+  aria:{lvcc:{mode:'shuttle',route:7,walk:4}, ven:{mode:'shuttle',route:7,walk:4}},
+  vdara:{lvcc:{mode:'shuttle',route:7,walk:8}, ven:{mode:'shuttle',route:7,walk:8}},
+  parkmgm:{lvcc:{mode:'shuttle',route:7,walk:12}, ven:{mode:'shuttle',route:7,walk:12}},
+  mgm:{lvcc:{mode:'shuttle',route:3,walk:5,alt:'모노레일 MGM역'}, ven:{mode:'shuttle',route:3,walk:5}},
+  signature:{lvcc:{mode:'shuttle',route:3,walk:8}, ven:{mode:'shuttle',route:3,walk:8}},
+  nyny:{lvcc:{mode:'shuttle',route:3,walk:4}, ven:{mode:'shuttle',route:3,walk:4}},
+  excalibur:{lvcc:{mode:'shuttle',route:8,walk:4}, ven:{mode:'shuttle',route:8,walk:4}},
+  luxor:{lvcc:{mode:'shuttle',route:8,walk:9}, ven:{mode:'shuttle',route:8,walk:9}},
+  mandalay:{lvcc:{mode:'shuttle',route:4,walk:6}, ven:{mode:'shuttle',route:4,walk:6}},
+  w:{lvcc:{mode:'shuttle',route:4,walk:8}, ven:{mode:'shuttle',route:4,walk:8}},
+  goldennugget:{lvcc:{mode:'shuttle',route:5,walk:3}, ven:{mode:'shuttle',route:5,walk:3}},
+  circa:{lvcc:{mode:'shuttle',route:5,walk:6}, ven:{mode:'shuttle',route:5,walk:6}}
 };
-const HOTELS = {
-  venetian:{name:"베네시안 / 팔라조", pos:[36.1222,-115.1690], tier:"추천 1순위",
-    toVen:"도보 3~5분 (호텔과 전시장 연결)", toLvcc:"Tech Express(무료, 배지) — 베네시안 지하 셔틀 구역 → LVCC 센트럴 플라자, 10분 간격 상시", route:"tech", walkVen:5},
-  ti:{name:"트레저아일랜드(TI)", pos:[36.1247,-115.1722], tier:"가성비 대안",
-    toVen:"도보 10~12분 (길 건너 베네시안)", toLvcc:"2번 셔틀(무료, 배지) — LVCC 사우스/웨스트홀 하차. 수~금은 오전·오후만 운행", route:2, walkVen:12},
-  wynn:{name:"윈 / 앙코르", pos:[36.1272,-115.1655], tier:"2순위",
-    toVen:"도보 8~10분", toLvcc:"1번 셔틀(무료, 배지) 또는 Vegas Loop(유료, 앙코르역)", route:1, walkVen:9},
-  flamingo:{name:"플라밍고 (기존 안)", pos:[36.1162,-115.1708], tier:"비추천(셔틀 없음)",
-    toVen:"도보 15~20분", toLvcc:"라스베가스 모노레일 Flamingo/Caesars역 → LVCC역 (유료, 등록 시 할인권). CES 무료 셔틀 노선 없음", route:"monorail", walkVen:18},
-  westgate:{name:"웨스트게이트", pos:[36.1361,-115.1528], tier:"LVCC 위주일 때",
-    toVen:"Tech Express(LVCC 경유) 또는 택시", toLvcc:"도보 5분(연결 통로) / 모노레일 Westgate역 / Vegas Loop", route:"walkLvcc", walkVen:null},
-  fontainebleau:{name:"퐁텐블로", pos:[36.1376,-115.1572], tier:"LVCC 웨스트홀 옆",
-    toVen:"Tech Express(LVCC 경유) 또는 택시", toLvcc:"도보 5분(웨스트홀) / Vegas Loop / 셔틀 웨스트홀 정류장(CES Foundry)", route:"walkLvcc", walkVen:null}
-};
-const ROUTES = {1:"앙코르·윈",2:"트레저아일랜드",3:"MGM그랜드·뉴욕뉴욕·시그니처",4:"만달레이베이·W",5:"다운타운(서카·프리몬트·골든너겟·플라자)",6:"벨라지오·코스모폴리탄",7:"아리아·파크MGM·브다라(C Space)",8:"엑스칼리버·룩소"};
-// 운행 시간: [start,end] 분 단위 목록
-const m = s => { const [h,mm]=s.split(':').map(Number); return h*60+mm; };
-function shuttleWindows(route, dow){ // dow: 2=Tue ... 6=Sat (1/5=Tue)
-  if (route==="tech") {
-    if (dow===2) return [[m('08:00'),m('18:00')]];
-    if (dow>=3 && dow<=5) return [[m('07:30'),m('18:30')]];
-    if (dow===6) return [[m('07:30'),m('16:30')]];
-    return [];
-  }
-  if (dow===2) return [[m('08:00'),m('18:00')]];
-  if (dow>=3 && dow<=5) return route===7 ? [[m('07:30'),m('18:30')]] : [[m('07:30'),m('10:30')],[m('16:00'),m('18:30')]];
-  if (dow===6) return route===7 ? [[m('07:30'),m('16:30')]] : [[m('07:30'),m('10:30')],[m('14:00'),m('16:30')]];
+// ---------- 시간표 ----------
+const DAYS = [ {d:'1/5(화) 미디어데이·컨퍼런스', dow:2, ex:null}, {d:'1/6(수) 전시 1일차', dow:3, ex:['10:00','18:00']}, {d:'1/7(목) 전시 2일차', dow:4, ex:['09:00','18:00']}, {d:'1/8(금) 전시 3일차', dow:5, ex:['09:00','18:00']}, {d:'1/9(토) 전시 4일차', dow:6, ex:['09:00','16:00']} ];
+const M = s => { const [h,m]=s.split(':').map(Number); return h*60+m; };
+const F = n => { n=((n%1440)+1440)%1440; return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); };
+// 운행 구간 [시작, 끝, 간격(분)]
+function windows(kind, dow){
+  if (kind==='tech') return dow===2?[[M('08:00'),M('18:00'),10]] : dow<=5?[[M('07:30'),M('18:30'),10]] : [[M('07:30'),M('16:30'),10]];
+  const allDay = ROUTE[kind]?.allDay;
+  if (dow===2) return [[M('08:00'),M('18:00'),20]];
+  if (dow>=3 && dow<=5) return allDay ? [[M('07:30'),M('10:30'),20],[M('10:30'),M('16:00'),30],[M('16:00'),M('18:30'),20]] : [[M('07:30'),M('10:30'),20],[M('16:00'),M('18:30'),20]];
+  if (dow===6) return allDay ? [[M('07:30'),M('10:30'),20],[M('10:30'),M('14:00'),30],[M('14:00'),M('16:30'),20]] : [[M('07:30'),M('10:30'),20],[M('14:00'),M('16:30'),20]];
   return [];
 }
-const DAYS = [
-  {d:"2027-01-03", label:"1/3(일) 직원 도착", dow:0, exhibit:null, conf:null,
-   ev:[
-    {t:"22:45(한국시간)", who:"staff", txt:"1/3 인천 출발 직항 (같은 날 현지 16:55 도착)", at:null},
-    {t:"16:55", who:"staff", txt:"라스베가스 도착 (해리리드 공항)", at:"lasT3"},
-    {t:"17:30", who:"staff", txt:"공항 배지 수령 — 터미널1·3 수하물 찾는 곳, 1/3 정오~자정 운영. 여권+등록 QR 지참", at:"lasT3"},
-    {t:"19:00", who:"staff", txt:"숙소 체크인", at:"hotel"}]},
-  {d:"2027-01-04", label:"1/4(월) 사전 답사 · 실장님 도착", dow:1, exhibit:null, conf:null,
-   ev:[
-    {t:"10:00", who:"staff", txt:"LVCC 답사: 센트럴 플라자 Tech Express 승차장, 사우스/웨스트홀 셔틀 정류장, 노스홀 부스 위치", at:"lvccPlaza"},
-    {t:"14:00", who:"staff", txt:"베네시안 엑스포 답사: 유레카파크(Hall G), Halls A-D, 지하 셔틀 구역", at:"venExpo"},
-    {t:"21:17", who:"exec", txt:"실장님 라스베가스 도착 (시애틀 경유)", at:"lasT3"},
-    {t:"21:45", who:"exec", txt:"공항에서 바로 배지 수령 (1/4은 07:00~자정 운영)", at:"lasT3"}]},
-  {d:"2027-01-05", label:"1/5(화) 미디어데이 · 컨퍼런스", dow:2, exhibit:null, conf:["10:00","17:00"],
-   ev:[
-    {t:"10:00", who:"all", txt:"전시장은 닫힘. 컨퍼런스(10~17시)·C Space(9~18시)만 운영", at:"aria"},
-    {t:"14:00", who:"all", txt:"1·2일차 동선 최종 점검, 미팅 약속 확인 (체크리스트 시트)", at:"hotel"},
-    {t:"18:30", who:"all", txt:"Waymo 키노트 (Standard Pass 포함, 선착순)", at:null}]},
-  {d:"2027-01-06", label:"1/6(수) 1일차 — LVCC", dow:3, exhibit:["10:00","18:00"], conf:["09:00","17:00"],
-   ev:[
-    {t:"09:15", who:"all", txt:"숙소 출발 → LVCC (개장 30분 전 도착 목표)", at:"hotel"},
-    {t:"10:00", who:"all", txt:"노스홀부터: DEEPX 13719 · Mobilint 10326 · MemryX 16113 (센트럴홀 혼잡 회피)", at:"lvccN"},
-    {t:"12:30", who:"all", txt:"웨스트홀: Qualcomm 4901 · 넥스트칩 4469 · LG이노텍 3701 (모빌리티)", at:"lvccW"},
-    {t:"14:30", who:"all", txt:"(선택) CES Foundry @퐁텐블로 — AI·퀀텀, 웨스트홀 옆", at:"foundry"},
-    {t:"15:30", who:"all", txt:"센트럴홀(인파 줄어든 뒤): LG전자 21108 · MediaTek 23017", at:"lvccC"},
-    {t:"17:00", who:"all", txt:"Lenovo 키노트 @Sphere (선택)", at:"sphere"}]},
-  {d:"2027-01-07", label:"1/7(목) 2일차 — 베네시안", dow:4, exhibit:["09:00","18:00"], conf:["09:00","17:00"],
-   ev:[
-    {t:"08:45", who:"all", txt:"베네시안 엑스포 도착", at:"venExpo"},
-    {t:"09:00", who:"all", txt:"유레카파크(Hall G): 삼성 C-Lab 61300~61302 · BOS반도체 63001 · 국내 스타트업", at:"venExpo"},
-    {t:"11:30", who:"all", txt:"Halls A-D: 한국반도체산업협회 50128 · SK하이닉스(Venetian D)", at:"venExpo"},
-    {t:"14:00", who:"all", txt:"미팅룸 일정: Intel · Marvell · Quadric 등 (사전 약속 필요)", at:"venExpo"},
-    {t:"17:00", who:"all", txt:"(여유 시) Tech Express로 LVCC 보충 관람", at:"lvccPlaza"}]},
-  {d:"2027-01-08", label:"1/8(금) 귀국", dow:5, exhibit:["09:00","18:00"], conf:["09:00","17:00"],
-   ev:[
-    {t:"05:45", who:"all", txt:"숙소 출발 (CES 셔틀 운행 전 → 택시/우버)", at:"hotel"},
-    {t:"08:00", who:"all", txt:"라스베가스 → 샌프란시스코 09:41 (공항 2시간 전 도착)", at:"lasT3"},
-    {t:"11:45", who:"all", txt:"샌프란시스코 → 인천 1/9(토) 17:40 도착", at:null}]}
-];
-const VENUES = [
-  {k:"lvccW", name:"LVCC 웨스트홀", info:"모빌리티·자율주행 (부스 3000~7999). 셔틀 1~8번 승하차, 퐁텐블로/Foundry 연결", booths:"Qualcomm 4901 · 넥스트칩 4469 · LG이노텍 3701"},
-  {k:"lvccN", name:"LVCC 노스홀", info:"AI·엔터프라이즈·IoT·로보틱스 (부스 10000~16999)", booths:"DEEPX 13719 · Mobilint 10326 · MemryX 16113 · Agility 10502"},
-  {k:"lvccC", name:"LVCC 센트럴홀", info:"대형 브랜드 (부스 20000~28999) — 1일차 오전 최혼잡", booths:"LG전자 21108 · MediaTek 23017"},
-  {k:"lvccS", name:"LVCC 사우스홀", info:"액세서리·디자인&소싱·로보틱스(South 3) (부스 30000~41999). 셔틀 1~8번 승하차, 라이드셰어 승차장", booths:"뉴빌리티 36111 (South 2)"},
-  {k:"lvccPlaza", name:"LVCC 센트럴 플라자", info:"Tech Express 승차장(베네시안행, 10분 간격), 모노레일·Vegas Loop 연결", booths:""},
-  {k:"venExpo", name:"베네시안 엑스포", info:"Halls A-D(50000~56999), Hall G 유레카파크(60000~63999). 지하 셔틀 구역(3~8번, Tech Express). 모노레일 미운행", booths:"삼성 C-Lab 61300 · BOS 63001 · KSIA 50128 · SK하이닉스 Venetian D"},
-  {k:"foundry", name:"퐁텐블로 (CES Foundry)", info:"AI·퀀텀 프로그램. 1/6 10~18시, 1/7~8 9~18시", booths:""},
-  {k:"aria", name:"ARIA (C Space)", info:"마케팅·콘텐츠. 7번 셔틀(종일 운행)", booths:""},
-  {k:"sphere", name:"Sphere", info:"Lenovo 키노트 1/6 17:00", booths:""},
-  {k:"lasT3", name:"해리리드 공항", info:"배지 수령: 터미널1, 터미널3 West·International 수하물 찾는 곳. 1/3 정오~자정, 1/4~6 07~24시, 1/7 07~19시", booths:""}
-];
-// ---------- 지도 ----------
-const map = L.map('map').setView([36.123,-115.160], 14);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
-const venueLayer = L.layerGroup().addTo(map), hotelLayer = L.layerGroup().addTo(map), lineLayer = L.layerGroup().addTo(map);
-const dot = (c,s=14)=>L.divIcon({className:'', html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 0 0 1px #0004"></div>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
-VENUES.forEach(v=>{
-  const mk = L.marker(P[v.k], {icon:dot('#1f3864',16)}).addTo(venueLayer);
-  mk.bindTooltip(v.name, {permanent:true, direction:'right', className:'lbl', offset:[8,0]});
-  mk.on('click', ()=> mk.bindPopup(venuePopup(v)).openPopup());
-});
-const hotelMarkers = {};
-Object.entries(HOTELS).forEach(([k,h])=>{
-  const mk = L.marker(h.pos, {icon:dot('#e8590c',14)}).addTo(hotelLayer);
-  mk.bindTooltip(h.name, {direction:'left', className:'lbl', offset:[-8,0]});
-  mk.on('click', ()=>{ document.getElementById('hotel').value=k; render(); });
-  hotelMarkers[k]=mk;
-});
-// Tech Express 라인
-L.polyline([P.venExpo, [36.1265,-115.1600], P.lvccPlaza], {color:'#2b8a3e', weight:4, dashArray:'6 6'}).addTo(map).bindTooltip('Tech Express (무료, 10분 간격)');
+function monorailOpen(dow, t){ const end = dow===1?M('23:59'):(dow>=2&&dow<=4?M('23:59')+120:M('23:59')+180); return t>=M('07:00') || t<= (end-1440); }
+// 혼잡도 추정 (1~5)
+function crowd(mode, dow, t, dir){
+  if (dow===2) return t>=M('09:00')&&t<=M('10:30') ? 2 : 1;
+  const am = t>=M('08:30') && t<M('10:30'), amEarly = t>=M('07:30') && t<M('08:30'), pm = t>=M('16:30') && t<=M('18:30'), pmEarly = t>=M('16:00') && t<M('16:30'), mid = t>=M('10:30') && t<M('16:00');
+  const day1 = dow===3 ? 1 : 0, sat = dow===6;
+  let c = 1;
+  if (dir==='go') { if (am) c = 4+day1; else if (amEarly) c = 2+day1; else if (mid) c = 2; else if (pm||pmEarly) c = 1; }
+  else { if (pm) c = 4+day1; else if (pmEarly) c = 3; else if (mid) c = 2; else if (am) c = 1; }
+  if (mode==='tech' && mid) c = 3;
+  if (mode==='walk') c = Math.max(1, c-2);
+  if (mode==='taxi' && (am||pm)) c = Math.min(5, c+0);
+  if (sat) c = Math.max(1, c-1);
+  return Math.min(5, c);
+}
+const CROWD_TXT = ['','여유','보통','다소 혼잡','혼잡','매우 혼잡'];
+// 거리 기반 이동시간 (분)
+function dist(a,b){ const R=6371, toR=x=>x*Math.PI/180; const dLa=toR(b[0]-a[0]), dLo=toR(b[1]-a[1]); const x=Math.sin(dLa/2)**2+Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+function drive(km, level){ const sp = [0,28,24,19,15,12][level]; return Math.max(5, Math.round(km*1.4/sp*60)); }
+function nextDep(wins, t){ for (const [a,b,h] of wins){ if (t<=b){ if (t<a) return {dep:a, h}; const k=Math.ceil((t-a)/h); const d=a+k*h; if (d<=b) return {dep:d,h}; } } return null; }
+// ---------- 계산 ----------
+function plan(hk){
+  const H = HOTELS.find(x=>x.k===hk), dest = ui.dest.value, dir = ui.dir.value, D = DAYS[+ui.day.value], t = M(ui.time.value);
+  const A = ACCESS[hk][dest]; const hp=[H.lat,H.lng]; const target = dest==='lvcc' ? V.lvccBus : V.venExpo;
+  const r = {mode:A.mode, lines:[], ok:true};
+  const lvl = crowd(A.mode, D.dow, t, dir); r.crowd = lvl;
+  if (A.mode==='walk') { r.label='도보'; r.wait=0; r.ride=A.walk; r.total=A.walk; r.freq='-'; r.next=t; r.note=A.note||''; }
+  else if (A.mode==='shuttle' || A.mode==='tech' || A.mode==='walk+tech') {
+    const kind = A.mode==='shuttle' ? A.route : 'tech';
+    const wins = windows(kind, D.dow);
+    const walk = A.walk||5; const atStop = dir==='go' ? t+walk : t;
+    const nd = nextDep(wins, atStop);
+    const from = A.mode==='shuttle' ? hp : (dest==='lvcc' ? V.venCurb : V.lvccTech);
+    const to = A.mode==='shuttle' ? target : (dest==='lvcc' ? V.lvccTech : V.venCurb);
+    let rideKm = A.mode==='shuttle' ? dist(from,to) : dist(V.venCurb,V.lvccTech);
+    const ride = drive(rideKm, lvl) + (A.mode==='shuttle'?5:2);
+    const queue = [0,0,2,5,10,15][lvl];
+    r.label = A.mode==='shuttle' ? ROUTE[A.route].n+' 셔틀' : 'Tech Express' + (A.mode==='walk+tech'?' (도보 후)':'');
+    r.freq = nd ? nd.h+'분 간격' : '운행 없음';
+    if (A.mode==='shuttle' && dest==='ven' && ROUTE[A.route].lvccOnly) { r.ok=false; r.label=ROUTE[A.route].n+'(LVCC만)'; }
+    if (!nd) { r.ok=false; r.total=null; r.next=null; }
+    else { r.next=nd.dep; r.wait=nd.dep-atStop+queue; r.ride=ride; r.total=(dir==='go'?walk:0)+r.wait+ride+(dir==='back'?walk:0); }
+    r.note = (A.mode==='shuttle' ? '탑승: '+ROUTE[A.route].stop : A.note||'') + (A.alt? ' · 대안: '+A.alt : '');
+    if (nd && nd.dep - atStop > 25) r.note += ' · 다음 운행까지 대기 깁니다';
+  }
+  else if (A.mode==='monorail') {
+    const open = monorailOpen(D.dow, t); const queue = [0,0,3,8,15,20][lvl];
+    r.label='모노레일(유료)'; r.freq='약 4~8분 간격'; r.ok=open;
+    r.wait = 5+queue; r.ride = A.ride+5; r.total = A.walk + r.wait + r.ride; r.next=t+A.walk; r.note=A.note + ' · LVCC역 하차 후 홀까지 도보 5~10분';
+  }
+  else if (A.mode==='loop') { const queue=[0,0,3,8,12,15][lvl]; r.label='Vegas Loop(유료)'; r.freq='수시'; r.wait=3+queue; r.ride=5; r.total=A.walk+r.wait+r.ride; r.next=t+A.walk; r.note=A.note; }
+  else { // taxi
+    const km = dist(hp, target); const queue=[0,2,5,10,20,30][lvl]; r.label='택시/우버'; r.freq='수시'; r.wait=queue; r.ride=drive(km,lvl); r.total=r.wait+r.ride+3; r.next=t; r.note='LVCC는 사우스홀·다이아몬드랏 승하차장 이용, 피크 시 승차 대기 김';
+  }
+  if (r.total!=null) r.arrive = t + r.total;
+  // 전시장 운영 체크
+  if (D.ex && dir==='go' && r.arrive!=null && r.arrive < M(D.ex[0])) r.early = M(D.ex[0]) - r.arrive;
+  return r;
+}
 // ---------- UI ----------
-const daySel = document.getElementById('day'), hotelSel = document.getElementById('hotel'), timeIn = document.getElementById('time');
-DAYS.forEach((d,i)=>daySel.add(new Option(d.label, i)));
-Object.entries(HOTELS).forEach(([k,h])=>hotelSel.add(new Option(`${h.name} · ${h.tier}`, k)));
-daySel.value = 3; hotelSel.value = 'venetian';
-[daySel, hotelSel, timeIn].forEach(e=>e.addEventListener('change', render));
-const fmt = n => `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
-const inWin = (wins, t) => wins.some(([a,b])=>t>=a && t<=b);
-const winTxt = wins => wins.length ? wins.map(([a,b])=>`${fmt(a)}~${fmt(b)}`).join(', ') : '운행 없음';
-function venuePopup(v){
-  const D = DAYS[+daySel.value], t = m(timeIn.value);
-  let open = '';
-  if (v.k.startsWith('lvcc') || v.k==='venExpo') open = D.exhibit ? (t>=m(D.exhibit[0]) && t<=m(D.exhibit[1]) ? '<span class="pill on">전시 운영 중</span>' : '<span class="pill off">전시 시간 아님</span>') + ` ${D.exhibit[0]}~${D.exhibit[1]}` : '<span class="pill off">이날 전시 없음</span>';
-  return `<b>${v.name}</b><br>${v.info}${v.booths?`<br><b>우리 부스:</b> ${v.booths}`:''}<br>${open}`;
+const ui = { day:document.getElementById('day'), time:document.getElementById('time'), dir:document.getElementById('dir'), dest:document.getElementById('dest'), stay:document.getElementById('stay') };
+DAYS.forEach((d,i)=>ui.day.add(new Option(d.d,i))); ui.day.value=1;
+let SELECTED = new Set(['venetian','ti','wynn','flamingo','westgate','sahara','linq','bellagio']);
+let SORT = 'price';
+const map = L.map('map').setView([36.118,-115.163], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
+const dot = (c,s)=>L.divIcon({className:'', html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 0 0 1px #0005"></div>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
+VENUE_MK.forEach(([n,k])=>{ L.marker(V[k],{icon:dot('#1f3864',14)}).addTo(map).bindTooltip(n,{permanent:true,direction:'right',className:'lbl',offset:[7,0]}); });
+L.polyline([V.venCurb,[36.1268,-115.1598],V.lvccTech],{color:'#2b8a3e',weight:4,dashArray:'6 6'}).addTo(map).bindTooltip('Tech Express (무료, 10분 간격)');
+const hLayer = L.layerGroup().addTo(map), lineLayer = L.layerGroup().addTo(map);
+const won = n => n==null ? null : (n>=1e6 ? (n/1e4).toFixed(0)+'만' : (n/1e4).toFixed(0)+'만');
+function priceOf(H){ return H[ui.stay.value]; }
+function priceCell(H){ const p = priceOf(H); if (p) return '₩'+p.toLocaleString(); return H.listed ? '<span class="pill off">예약불가</span>' : '<span class="pill mid">미등록</span>'; }
+function modeColor(m){ return {walk:'#2b8a3e', shuttle:'#1971c2', tech:'#2b8a3e', 'walk+tech':'#2b8a3e', monorail:'#ae3ec9', loop:'#f08c00', taxi:'#868e96'}[m]; }
+function renderMap(){
+  hLayer.clearLayers(); lineLayer.clearLayers();
+  HOTELS.forEach(H=>{ const A = ACCESS[H.k][ui.dest.value]; const sel = SELECTED.has(H.k);
+    const mk = L.marker([H.lat,H.lng],{icon:dot(sel?'#c92a2a':modeColor(A.mode), sel?16:11)}).addTo(hLayer);
+    const p = priceOf(H);
+    mk.bindTooltip(H.name + (p?' · '+won(p)+'/박':''), {permanent:sel, direction:'left', className: sel?'plbl':'lbl', offset:[-6,0]});
+    mk.on('click', ()=>{ SELECTED.has(H.k)?SELECTED.delete(H.k):SELECTED.add(H.k); render(); });
+    if (sel) { const tgt = ui.dest.value==='lvcc'?V.lvccBus:V.venExpo; L.polyline([[H.lat,H.lng],tgt],{color:modeColor(A.mode),weight:2,opacity:.6,dashArray:A.mode==='walk'?'':'4 6'}).addTo(lineLayer); }
+  });
 }
 function render(){
-  const D = DAYS[+daySel.value], H = HOTELS[hotelSel.value], t = m(timeIn.value);
-  // 상태
-  const ex = D.exhibit ? (t>=m(D.exhibit[0]) && t<=m(D.exhibit[1])) : false;
-  const tech = shuttleWindows('tech', D.dow), tw = inWin(tech, t);
-  let st = `<div class="card ${D.dow>=3&&D.dow<=4?'warn':''}"><b>${D.label}</b> · ${timeIn.value}<br>`;
-  st += D.exhibit ? `<span class="pill ${ex?'on':'off'}">전시 ${ex?'운영 중':'닫힘'}</span> ${D.exhibit.join('~')}` : `<span class="pill off">전시 없음</span>`;
-  st += ` <span class="pill ${tw?'on':'off'}">Tech Express ${tw?'운행 중':'미운행'}</span>`;
-  if (D.dow===3||D.dow===4) st += `<br><b>1·2일차 최혼잡일</b> — 개장 30분 전 도착, 점심은 11:30 전 또는 14시 이후 권장`;
-  st += `</div>`;
-  document.getElementById('status').innerHTML = st;
-  // 이동
-  let r = `<div class="card"><b>${H.name}</b> <span class="muted">(${H.tier})</span><br>`;
-  r += `▸ 베네시안: ${H.toVen}<br>▸ LVCC: ${H.toLvcc}<br>`;
-  if (typeof H.route === 'number') {
-    const w = shuttleWindows(H.route, D.dow);
-    r += `<br><b>${H.route}번 셔틀 (${ROUTES[H.route]})</b> 이날 운행: ${winTxt(w)} <span class="pill ${inWin(w,t)?'on':'off'}">${timeIn.value} ${inWin(w,t)?'탑승 가능':'운행 안 함'}</span>`;
-    if (!inWin(w,t) && w.length) r += `<br><span class="muted">대안: 택시/우버 (LVCC 사우스홀·다이아몬드랏 승하차) 또는 베네시안까지 걸어가서 Tech Express</span>`;
-  } else if (H.route==='tech') {
-    r += `<br><b>Tech Express</b> 이날 운행: ${winTxt(tech)} <span class="pill ${tw?'on':'off'}">${timeIn.value} ${tw?'탑승 가능':'운행 안 함'}</span>`;
-  } else if (H.route==='monorail') {
-    const mono = D.dow===1 ? [[m('07:00'),m('23:59')]] : [[m('07:00'),m('23:59')]];
-    r += `<br><b>모노레일</b> 운행: 월 07~24시 / 화~목 07~02시 / 금~일 07~03시 <span class="pill ${inWin(mono,t)?'on':'off'}">${timeIn.value} ${inWin(mono,t)?'운행 중':'운행 전'}</span><br><span class="muted">베네시안 미정차. 1·2일차 아침 대기줄 길 수 있음</span>`;
-  }
-  r += `</div>`;
-  document.getElementById('route').innerHTML = r;
-  // 동선 라인
-  lineLayer.clearLayers();
-  L.polyline([H.pos, P.venExpo], {color:'#e8590c', weight:3, opacity:.8}).addTo(lineLayer).bindTooltip('숙소 → 베네시안');
-  L.polyline([H.pos, P.lvccS], {color:'#1971c2', weight:3, opacity:.6, dashArray:'2 8'}).addTo(lineLayer).bindTooltip('숙소 → LVCC');
-  Object.entries(hotelMarkers).forEach(([k,mk])=>mk.setIcon(dot(k===hotelSel.value?'#c92a2a':'#e8590c', k===hotelSel.value?20:14)));
-  // 일정
-  document.getElementById('plan').innerHTML = D.ev.map((e,i)=>`<div class="card ev" data-i="${i}"><span class="t">${e.t}</span>${e.txt}<span class="who ${e.who==='exec'?'exec':''}">${e.who==='staff'?'직원':e.who==='exec'?'실장님':'전원'}</span></div>`).join('');
-  document.querySelectorAll('.ev').forEach(el=>el.onclick=()=>{
-    const e = D.ev[+el.dataset.i]; const tt = e.t.match(/^\d\d:\d\d/); if (tt && !/KST/.test(e.t)) { timeIn.value = tt[0]; }
-    const pos = e.at==='hotel' ? H.pos : (e.at ? P[e.at] : null);
-    if (pos) { map.flyTo(pos, 16, {duration:.6}); L.popup().setLatLng(pos).setContent(`<b>${e.t}</b> ${e.txt}`).openOn(map); }
-    render();
-  });
+  const D = DAYS[+ui.day.value], t = M(ui.time.value);
+  const tech = windows('tech', D.dow); const tn = nextDep(tech, t);
+  document.getElementById('status').innerHTML = `<b>${D.d}</b> · ${ui.time.value} ${ui.dir.value==='go'?'출발':'전시장 출발'} · ${ui.dest.value==='lvcc'?'LVCC':'베네시안'} 기준<br>`+
+   (D.ex ? `전시 ${D.ex[0]}~${D.ex[1]} ` : '<span class="pill off">전시장 닫힘(컨퍼런스만)</span> ')+
+   `<span class="pill ${tn&&tn.dep-t<=10?'on':'off'}">Tech Express ${tn?'다음 '+F(tn.dep):'운행 종료'}</span> `+
+   `<span class="pill c${crowd('shuttle',D.dow,t,ui.dir.value)}">셔틀 예상 혼잡: ${CROWD_TXT[crowd('shuttle',D.dow,t,ui.dir.value)]}</span>`;
+  // 비교표
+  const rows = [...SELECTED].map(k=>({H:HOTELS.find(h=>h.k===k), r:plan(k)})).sort((a,b)=>(a.r.total??999)-(b.r.total??999));
+  let c = `<table><tr><th>숙소</th><th class="num">1박</th><th>수단 · 주기</th><th class="num">대기</th><th class="num">총 소요</th><th>${ui.dir.value==='go'?'도착':'숙소 도착'}</th><th>혼잡</th></tr>`;
+  rows.forEach(({H,r})=>{ c += `<tr><td><b>${H.name}</b><br><span class="muted">${r.note||''}</span></td><td class="num">${priceCell(H)}</td><td>${r.label}<br><span class="muted">${r.freq}${r.next!=null&&r.mode!=='walk'?' · 탑승 '+F(r.next):''}</span></td>`+
+      `<td class="num">${r.wait!=null&&r.ok?r.wait+'분':'-'}</td><td class="num"><b>${r.ok&&r.total!=null?r.total+'분':'<span class="pill off">불가</span>'}</b></td>`+
+      `<td>${r.ok&&r.arrive!=null?F(r.arrive):'-'}${r.early?'<br><span class="muted">개장 '+r.early+'분 전</span>':''}</td><td><span class="pill c${r.crowd}">${CROWD_TXT[r.crowd]}</span></td></tr>`; });
+  c += `</table>`;
+  if (!rows.length) c = '<div class="card muted">아래 목록에서 비교할 숙소를 체크해 줘.</div>';
+  document.getElementById('compare').innerHTML = `<div class="card" style="padding:0;overflow:auto">${c}</div>`;
+  // 혼잡 차트
+  const mode = window.CMODE || 'shuttle';
+  document.getElementById('crowdTabs').innerHTML = ['shuttle','tech','monorail','taxi'].map(m=>`<span class="tab ${m===mode?'act':''}" data-m="${m}">${{shuttle:'호텔 셔틀',tech:'Tech Express',monorail:'모노레일',taxi:'택시'}[m]}</span>`).join('') + `<span class="muted"> · ${ui.dir.value==='go'?'가는 길':'오는 길'}</span>`;
+  document.querySelectorAll('#crowdTabs .tab').forEach(e=>e.onclick=()=>{ window.CMODE=e.dataset.m; render(); });
+  let bars=''; for (let h=7*60; h<=19*60; h+=30){ const lv = crowd(mode, D.dow, h, ui.dir.value); const now = t>=h && t<h+30;
+    bars += `<div title="${F(h)} ${CROWD_TXT[lv]}" class="c${lv}" style="height:${lv*20}%;outline:${now?'2px solid #1f3864':'none'}">${h%120===0?'<span>'+F(h).slice(0,2)+'시</span>':''}</div>`; }
+  document.getElementById('crowd').innerHTML = bars;
   // 셔틀표
-  let tb = `<table><tr><th>노선</th><th>호텔</th><th>${D.label.split(' ')[0]} 운행</th></tr>`;
-  tb += `<tr><td><b>Tech Express</b></td><td>LVCC 센트럴플라자 ↔ 베네시안</td><td>${winTxt(tech)} (10분 간격)</td></tr>`;
-  for (const k of Object.keys(ROUTES)) tb += `<tr><td>${k}번${+k<=2?' (LVCC만)':''}</td><td>${ROUTES[k]}</td><td>${winTxt(shuttleWindows(+k, D.dow))}</td></tr>`;
-  tb += `</table><div class="muted">수~금 분할 노선: 오전 20분·오후 20분 간격, 낮 시간 미운행(7번 제외). 셔틀 운행 기간 1/5(화)~1/9(토). 탑승 시 CES 배지 필수.</div>`;
-  document.getElementById('shuttleTable').innerHTML = tb;
+  document.getElementById('shDay').textContent = D.d.split(' ')[0];
+  const wtxt = w => w.length ? w.map(([a,b,h])=>`${F(a)}~${F(b)} (${h}분)`).join('<br>') : '운행 없음';
+  let s = `<table><tr><th>노선</th><th>숙소 · 탑승 위치</th><th>운행 (간격)</th></tr>`;
+  s += `<tr><td><b>Tech Express</b></td><td>LVCC 센트럴플라자(모노레일역 근처) ↔ 베네시안 Sands Ave 커브사이드</td><td>${wtxt(tech)}</td></tr>`;
+  Object.keys(ROUTE).forEach(k=>{ const R=ROUTE[k]; s += `<tr><td><b>${R.n}</b>${R.lvccOnly?'<br><span class="muted">LVCC만</span>':''}</td><td>${R.h}<br><span class="muted">${R.stop}</span></td><td>${wtxt(windows(+k, D.dow))}</td></tr>`; });
+  s += `</table><div class="muted">LVCC: 1~8번 모두 사우스홀·웨스트홀 버스구역 승하차 (웨스트홀은 퐁텐블로·CES Foundry 연결). 베네시안: 3~8번은 베네시안 지하 셔틀구역. 수~금 분할 노선은 10:30~16:00 운행 없음. 모노레일: 월 07~24시, 화~목 07~02시, 금~일 07~03시 (베네시안 미정차). 공항 셔틀($10)은 목·금 12~19시.</div>`;
+  document.getElementById('shuttle').innerHTML = s;
+  // 전체 목록
+  const list = HOTELS.map(H=>({H, r:plan(H.k)}));
+  list.sort((a,b)=> SORT==='price' ? ((priceOf(a.H)??9e9)-(priceOf(b.H)??9e9)) : SORT==='time' ? ((a.r.ok?a.r.total:999)-(b.r.ok?b.r.total:999)) : a.H.name.localeCompare(b.H.name));
+  document.getElementById('cnt').textContent = `(${HOTELS.length}곳, 정렬: ${{price:'가격',time:'소요시간',name:'이름'}[SORT]})`;
+  let a = `<tr><th></th><th data-s="name">숙소 ⇅</th><th data-s="price" class="num">1박 ⇅</th><th>${ui.dest.value==='lvcc'?'LVCC':'베네시안'} 가는 법</th><th data-s="time" class="num">소요 ⇅</th><th>평점</th></tr>`;
+  list.forEach(({H,r})=>{ a += `<tr class="${SELECTED.has(H.k)?'sel':''}"><td><input type="checkbox" data-k="${H.k}" ${SELECTED.has(H.k)?'checked':''}></td><td>${H.name}</td><td class="num">${priceCell(H)}</td><td>${r.label}</td><td class="num">${r.ok&&r.total!=null?r.total+'분':'-'}</td><td>${H.score||''}</td></tr>`; });
+  const at = document.getElementById('all'); at.innerHTML = a;
+  at.querySelectorAll('input[data-k]').forEach(e=>e.onchange=()=>{ e.checked?SELECTED.add(e.dataset.k):SELECTED.delete(e.dataset.k); render(); });
+  at.querySelectorAll('th[data-s]').forEach(e=>e.onclick=()=>{ SORT=e.dataset.s; render(); });
+  renderMap(); renderChecked();
 }
-render();
-// ---------- 구글 시트 연동 ----------
-const SHEET_ID = '1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA';
-const AREA_POS = { 'LVCC West Hall':P.lvccW, 'LVCC North Hall':P.lvccN, 'LVCC Central Hall':P.lvccC, 'LVCC South Hall 1':P.lvccS, 'LVCC South Hall 2':P.lvccS, 'LVCC South Hall 3':P.lvccS,
-  'LVCC Central Plaza':P.lvccPlaza, 'LVCC Grand Lobby':P.lvccPlaza, 'LVCC Silver 3':P.lvccPlaza, 'LVCC Diamond Lot':P.lvccW, 'Venetian':P.venExpo, 'Palazzo Tower':P.venExpo,
-  'Fontainebleau':P.foundry, 'ARIA':P.aria, 'Wynn':[36.1265,-115.1657], 'Encore':[36.1290,-115.1640], 'Cosmopolitan':[36.1098,-115.1740], 'Bellagio':[36.1126,-115.1767],
-  'Westgate':[36.1361,-115.1528], 'Resorts World':[36.1343,-115.1665], 'Vdara':[36.1093,-115.1773], 'Beach Lot':P.lvccS };
-const ckLayer = L.layerGroup().addTo(map);
-let CHECKED = [];
-function parseCSV(t){ const rows=[]; let row=[], cur='', q=false;
-  for (let i=0;i<t.length;i++){ const c=t[i];
-    if (q){ if (c=='"'){ if (t[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=c; }
-    else if (c=='"') q=true; else if (c==','){row.push(cur);cur='';} else if (c=='\n'){row.push(cur);rows.push(row);row=[];cur='';} else if (c!='\r') cur+=c; }
-  if (cur||row.length){row.push(cur);rows.push(row);} return rows; }
-function dayOf(c){ const v=(c.day||'').replace(/\s/g,''); const mm=v.match(/1\/(\d)/); if (mm) return '2027-01-0'+mm[1];
-  if (c.area.startsWith('LVCC')||c.area==='Fontainebleau') return '2027-01-06'; if (c.area==='Venetian'||c.area==='Palazzo Tower') return '2027-01-07'; return ''; }
-async function loadChecked(){
-  try{
-    const tq = encodeURIComponent('select A,B,C,D,E,F,G,H,I,M where A = TRUE');
-    const r = await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('참가기업')+'&tq='+tq+'&_='+Date.now());
-    const rows = parseCSV(await r.text()).slice(1).filter(x=>x.length>5 && x[5]);
-    CHECKED = rows.map(x=>({pri:x[1],owner:x[2],day:x[3],memo:x[4],name:x[5],tags:x[6],area:x[7],booth:x[8],link:x[9]||''}));
-    renderChecked();
-  }catch(e){ document.getElementById('checked').innerHTML='<div class="card">시트를 불러오지 못했어요: '+e.message+'</div>'; }
-}
-function renderChecked(){
-  const D = DAYS[+daySel.value]; const only = document.getElementById('ckDayOnly').checked;
-  const list = CHECKED.filter(c=>!only || dayOf(c)===D.d);
-  document.getElementById('ckCount').textContent = '('+list.length+(only?' / 전체 '+CHECKED.length:'')+')';
-  ckLayer.clearLayers();
-  const groups = {}; list.forEach(c=>{ (groups[c.area]=groups[c.area]||[]).push(c); });
-  const order = Object.keys(groups).sort((a,b)=>(dayOf(groups[a][0])||'9').localeCompare(dayOf(groups[b][0])||'9')||a.localeCompare(b));
-  let html = '';
-  if (!list.length) html = '<div class="card muted">아직 체크한 기업이 없어요. 시트에서 \'볼 곳\'을 체크해 보세요.</div>';
-  order.forEach(a=>{
-    const g = groups[a].sort((x,y)=>(x.pri||'z').localeCompare(y.pri||'z')||x.booth.localeCompare(y.booth));
-    const pos = AREA_POS[a];
-    html += '<div class="card"><b>'+(a||'위치 미정')+'</b> <span class="muted">'+g.length+'곳 · '+(dayOf(g[0])?dayOf(g[0]).slice(5).replace('-','/'):'')+'</span>';
-    g.forEach(c=>{ html += '<div class="ckItem" data-a="'+a+'" style="cursor:pointer;padding:3px 0;border-top:1px dashed #eee">'+(c.pri?'<span class="pill on">'+c.pri+'</span>':'')+'<b>'+c.name+'</b> <span class="muted">#'+c.booth+'</span>'+(c.owner?' <span class="who">'+c.owner+'</span>':'')+(c.memo?'<br><span class="muted">'+c.memo+'</span>':'')+'</div>'; });
-    html += '</div>';
-    if (pos){ const mk = L.marker(pos,{icon:L.divIcon({className:'',html:'<div style="background:#c92a2a;color:#fff;border-radius:12px;padding:2px 7px;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 0 0 1px #0004">'+g.length+'</div>',iconSize:[26,20],iconAnchor:[-6,22]})}).addTo(ckLayer);
-      mk.bindPopup('<b>'+a+' 체크 기업</b><br>'+g.map(c=>c.name+' <span class="muted">#'+c.booth+'</span>').join('<br>')); }
-  });
-  document.getElementById('checked').innerHTML = html;
-  document.querySelectorAll('.ckItem').forEach(el=>el.onclick=()=>{ const p=AREA_POS[el.dataset.a]; if(p){ map.flyTo(p,17,{duration:.6}); } });
-}
-document.getElementById('ckRefresh').onclick = loadChecked;
-document.getElementById('ckDayOnly').onchange = renderChecked;
-daySel.addEventListener('change', renderChecked);
-loadChecked(); setInterval(loadChecked, 60000);
+Object.values(ui).forEach(e=>e.addEventListener('change', render));
+// ---------- 시트 연동 ----------
+const AREA_POS = { 'LVCC West Hall':V.lvccW, 'LVCC North Hall':V.lvccN, 'LVCC Central Hall':V.lvccC, 'LVCC South Hall 1':V.lvccBus, 'LVCC South Hall 2':V.lvccBus, 'LVCC South Hall 3':V.lvccBus, 'LVCC Central Plaza':V.lvccTech, 'LVCC Grand Lobby':V.lvccTech, 'LVCC Silver 3':V.lvccTech, 'LVCC Diamond Lot':V.lvccW, 'Venetian':V.venExpo, 'Palazzo Tower':V.venExpo, 'Fontainebleau':V.foundry, 'ARIA':V.aria };
+const ckLayer = L.layerGroup().addTo(map); let CHECKED=[];
+function parseCSV(t){ const rows=[]; let row=[],cur='',q=false; for (let i=0;i<t.length;i++){ const c=t[i]; if(q){ if(c=='"'){ if(t[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=c; } else if(c=='"') q=true; else if(c==','){row.push(cur);cur='';} else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur='';} else if(c!='\r') cur+=c; } if(cur||row.length){row.push(cur);rows.push(row);} return rows; }
+async function loadChecked(){ try{ const tq=encodeURIComponent('select A,B,C,D,E,F,G,H,I where A = TRUE'); const r=await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('참가기업')+'&tq='+tq+'&_='+Date.now()); CHECKED=parseCSV(await r.text()).slice(1).filter(x=>x.length>5&&x[5]).map(x=>({pri:x[1],owner:x[2],day:x[3],memo:x[4],name:x[5],area:x[7],booth:x[8]})); renderChecked(); }catch(e){} }
+function renderChecked(){ ckLayer.clearLayers(); document.getElementById('ckCount').textContent='('+CHECKED.length+')'; const g={}; CHECKED.forEach(c=>(g[c.area]=g[c.area]||[]).push(c));
+  document.getElementById('checked').innerHTML = Object.keys(g).sort().map(a=>{ const p=AREA_POS[a]; if(p) L.marker(p,{icon:L.divIcon({className:'',html:`<div style="background:#c92a2a;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px;font-weight:700;border:2px solid #fff">${g[a].length}</div>`,iconAnchor:[-6,20]})}).addTo(ckLayer).bindPopup('<b>'+a+'</b><br>'+g[a].map(c=>c.name+' #'+c.booth).join('<br>'));
+    return `<div class="card"><b>${a||'위치 미정'}</b> <span class="muted">${g[a].length}곳</span><br>${g[a].map(c=>c.name+' <span class="muted">#'+c.booth+'</span>').join('<br>')}</div>`; }).join('') || '<div class="card muted">체크한 기업 없음</div>'; }
+render(); loadChecked(); setInterval(loadChecked, 60000);
 </script>
 </body>
 </html>
