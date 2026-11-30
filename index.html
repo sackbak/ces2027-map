@@ -47,12 +47,16 @@
   <div class="ctrl">숙소
     <select id="hotel"></select>
   </div>
-  <a id="sheetLink" target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">▶ 참가기업 체크리스트(구글시트)</a>
+  <a id="sheetLink" title="체크·메모는 시트에서" target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">▶ 참가기업 체크리스트(구글시트)</a>
 </header>
 <div id="wrap">
   <div id="map"></div>
   <div id="side">
     <div id="status"></div>
+    <h2>체크한 기업 <span id="ckCount" class="muted"></span> <button id="ckRefresh" style="font-size:12px;margin-left:6px">새로고침</button></h2>
+    <div class="muted" style="margin-bottom:6px">구글 시트에서 '볼 곳'을 체크하면 여기와 지도에 표시돼요 (1분마다 자동 갱신). 방문일을 안 적으면 LVCC는 1/6, 베네시안은 1/7로 배정.</div>
+    <div class="ctrl" style="margin-bottom:6px"><label><input type="checkbox" id="ckDayOnly"> 선택한 날짜에 볼 기업만</label></div>
+    <div id="checked"></div>
     <h2>이동 방법 (선택한 숙소 기준)</h2>
     <div id="route"></div>
     <h2>이날 일정</h2>
@@ -230,6 +234,55 @@ function render(){
   document.getElementById('shuttleTable').innerHTML = tb;
 }
 render();
+// ---------- 구글 시트 연동 ----------
+const SHEET_ID = '1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA';
+const AREA_POS = { 'LVCC West Hall':P.lvccW, 'LVCC North Hall':P.lvccN, 'LVCC Central Hall':P.lvccC, 'LVCC South Hall 1':P.lvccS, 'LVCC South Hall 2':P.lvccS, 'LVCC South Hall 3':P.lvccS,
+  'LVCC Central Plaza':P.lvccPlaza, 'LVCC Grand Lobby':P.lvccPlaza, 'LVCC Silver 3':P.lvccPlaza, 'LVCC Diamond Lot':P.lvccW, 'Venetian':P.venExpo, 'Palazzo Tower':P.venExpo,
+  'Fontainebleau':P.foundry, 'ARIA':P.aria, 'Wynn':[36.1265,-115.1657], 'Encore':[36.1290,-115.1640], 'Cosmopolitan':[36.1098,-115.1740], 'Bellagio':[36.1126,-115.1767],
+  'Westgate':[36.1361,-115.1528], 'Resorts World':[36.1343,-115.1665], 'Vdara':[36.1093,-115.1773], 'Beach Lot':P.lvccS };
+const ckLayer = L.layerGroup().addTo(map);
+let CHECKED = [];
+function parseCSV(t){ const rows=[]; let row=[], cur='', q=false;
+  for (let i=0;i<t.length;i++){ const c=t[i];
+    if (q){ if (c=='"'){ if (t[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if (c=='"') q=true; else if (c==','){row.push(cur);cur='';} else if (c=='\n'){row.push(cur);rows.push(row);row=[];cur='';} else if (c!='\r') cur+=c; }
+  if (cur||row.length){row.push(cur);rows.push(row);} return rows; }
+function dayOf(c){ const v=(c.day||'').replace(/\s/g,''); const mm=v.match(/1\/(\d)/); if (mm) return '2027-01-0'+mm[1];
+  if (c.area.startsWith('LVCC')||c.area==='Fontainebleau') return '2027-01-06'; if (c.area==='Venetian'||c.area==='Palazzo Tower') return '2027-01-07'; return ''; }
+async function loadChecked(){
+  try{
+    const tq = encodeURIComponent('select A,B,C,D,E,F,G,H,I,M where A = TRUE');
+    const r = await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('참가기업')+'&tq='+tq+'&_='+Date.now());
+    const rows = parseCSV(await r.text()).slice(1).filter(x=>x.length>5 && x[5]);
+    CHECKED = rows.map(x=>({pri:x[1],owner:x[2],day:x[3],memo:x[4],name:x[5],tags:x[6],area:x[7],booth:x[8],link:x[9]||''}));
+    renderChecked();
+  }catch(e){ document.getElementById('checked').innerHTML='<div class="card">시트를 불러오지 못했어요: '+e.message+'</div>'; }
+}
+function renderChecked(){
+  const D = DAYS[+daySel.value]; const only = document.getElementById('ckDayOnly').checked;
+  const list = CHECKED.filter(c=>!only || dayOf(c)===D.d);
+  document.getElementById('ckCount').textContent = '('+list.length+(only?' / 전체 '+CHECKED.length:'')+')';
+  ckLayer.clearLayers();
+  const groups = {}; list.forEach(c=>{ (groups[c.area]=groups[c.area]||[]).push(c); });
+  const order = Object.keys(groups).sort((a,b)=>(dayOf(groups[a][0])||'9').localeCompare(dayOf(groups[b][0])||'9')||a.localeCompare(b));
+  let html = '';
+  if (!list.length) html = '<div class="card muted">아직 체크한 기업이 없어요. 시트에서 \'볼 곳\'을 체크해 보세요.</div>';
+  order.forEach(a=>{
+    const g = groups[a].sort((x,y)=>(x.pri||'z').localeCompare(y.pri||'z')||x.booth.localeCompare(y.booth));
+    const pos = AREA_POS[a];
+    html += '<div class="card"><b>'+(a||'위치 미정')+'</b> <span class="muted">'+g.length+'곳 · '+(dayOf(g[0])?dayOf(g[0]).slice(5).replace('-','/'):'')+'</span>';
+    g.forEach(c=>{ html += '<div class="ckItem" data-a="'+a+'" style="cursor:pointer;padding:3px 0;border-top:1px dashed #eee">'+(c.pri?'<span class="pill on">'+c.pri+'</span>':'')+'<b>'+c.name+'</b> <span class="muted">#'+c.booth+'</span>'+(c.owner?' <span class="who">'+c.owner+'</span>':'')+(c.memo?'<br><span class="muted">'+c.memo+'</span>':'')+'</div>'; });
+    html += '</div>';
+    if (pos){ const mk = L.marker(pos,{icon:L.divIcon({className:'',html:'<div style="background:#c92a2a;color:#fff;border-radius:12px;padding:2px 7px;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 0 0 1px #0004">'+g.length+'</div>',iconSize:[26,20],iconAnchor:[-6,22]})}).addTo(ckLayer);
+      mk.bindPopup('<b>'+a+' 체크 기업</b><br>'+g.map(c=>c.name+' <span class="muted">#'+c.booth+'</span>').join('<br>')); }
+  });
+  document.getElementById('checked').innerHTML = html;
+  document.querySelectorAll('.ckItem').forEach(el=>el.onclick=()=>{ const p=AREA_POS[el.dataset.a]; if(p){ map.flyTo(p,17,{duration:.6}); } });
+}
+document.getElementById('ckRefresh').onclick = loadChecked;
+document.getElementById('ckDayOnly').onchange = renderChecked;
+daySel.addEventListener('change', renderChecked);
+loadChecked(); setInterval(loadChecked, 60000);
 </script>
 </body>
 </html>
