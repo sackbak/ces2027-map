@@ -52,12 +52,20 @@
   .stop { border-radius:50%; width:22px; height:22px; color:#fff; font-weight:800; font-size:11px; display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 1px 4px #0005; }
   .dlabel { background:#fff; border:1px solid #495057; border-radius:4px; padding:0 4px; font-size:11px; font-weight:700; }
   .food { background:#fff; border:1px solid #e8590c; color:#e8590c; border-radius:10px; padding:0 5px; font-size:10px; font-weight:800; cursor:pointer; }
+  #cmp { position:absolute; inset:12px; z-index:20; background:#fff; border-radius:12px; box-shadow:0 6px 24px #0004; overflow:auto; display:none; padding:14px 16px; }
+  #cmp table { font-size:12px; } #cmp th, #cmp td { padding:7px 8px; border-bottom:1px solid #eef0f2; vertical-align:top; } #cmp th.rowh { background:#f8f9fa; text-align:left; white-space:nowrap; color:#495057; position:sticky; left:0; z-index:2; }
+  #cmp thead th { background:#1f3864; color:#fff; position:sticky; top:0; z-index:3; min-width:170px; } #cmp td.best { background:#ebfbee; font-weight:700; color:#2b8a3e; }
+  #cmpbar { position:sticky; bottom:0; z-index:6; background:#1f3864; color:#fff; padding:8px 12px; display:none; gap:6px; align-items:center; flex-wrap:wrap; }
+  #cmpbar .cc { background:#fff; color:#1f3864; border-radius:12px; padding:2px 8px; font-size:12px; font-weight:700; cursor:pointer; }
+  #cmpbar button, #cmp button { border:none; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer; }
+  .cmpbtn { font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid #1971c2; color:#1971c2; background:#fff; cursor:pointer; margin-top:4px; display:inline-block; } .cmpbtn.on { background:#1971c2; color:#fff; }
+  .bkbtn { display:inline-block; margin:4px 4px 0 0; padding:3px 8px; border-radius:6px; background:#003580; color:#fff; font-size:11px; text-decoration:none; font-weight:700; }
   .iw { font-size:12px; line-height:1.5; max-width:260px; }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div id="mapbox"><div id="map"></div><div id="chips"></div>
+  <div id="mapbox"><div id="map"></div><div id="chips"></div><div id="cmp"></div>
     <div id="legend"><b style="color:#e03131">●</b> 전시장(목적지) &nbsp; <b style="color:#1971c2">●</b> 숙소 &nbsp; <span class="lg" style="background:#2b8a3e"></span>도보 <span class="lg" style="background:#e8590c"></span>우버 <span class="lg" style="background:#1971c2"></span>셔틀 <span class="lg" style="background:#9c36b5"></span>모노레일</div>
   </div>
   <div id="side">
@@ -75,7 +83,8 @@
     <details class="sec"><summary>전체 숙소 목록 <span class="muted">(제목 누르면 정렬)</span></summary><div class="body" style="padding:0;max-height:520px;overflow:auto"><table id="all"></table></div></details>
     <details class="sec"><summary>주변 맛집 (구글 평점)</summary><div class="body" style="padding:0;max-height:380px;overflow:auto" id="foodList"></div></details>
     <details class="sec"><summary>체크한 참가기업 <span id="ckCount" class="muted"></span></summary><div class="body" id="checked"></div></details>
-    <div class="body muted" style="padding:10px 14px">가격: Booking.com 1인 1실, 세금·리조트피 포함 (2026-11-30 조회). 위치: 구글맵 좌표. 도보·차량 경로: OpenStreetMap(Valhalla). 차량 시간: Google Routes 교통 예측(1/6 기준) × 혼잡 배수. 셔틀: CES 공식 전단. 대기시간(배차·줄)은 추정치. 등급: Booking.com, *는 일반 공개 등급.</div>
+    <div id="cmpbar"></div>
+    <div class="body muted" style="padding:10px 14px">가격·예약가능 여부: Booking.com 1인 1실, 세금·리조트피 포함, 2026-11-30 한 번 수집한 값(실시간 아님). 최신 빈방은 각 숙소의 '예약 확인' 버튼으로 확인. 위치: 구글맵 좌표. 도보·차량 경로: OpenStreetMap(Valhalla). 차량 시간: Google Routes 교통 예측(1/6 기준) × 혼잡 배수. 셔틀: CES 공식 전단. 대기시간(배차·줄)은 추정치. 등급: Booking.com, *는 일반 공개 등급.</div>
   </div>
 </div>
 <script>
@@ -237,10 +246,11 @@ function renderFocus(){
   const sect = d => { const opts = options(H, d, FDIR, t).sort((a,b)=>(a.ok&&a.total!=null?a.total:999)-(b.ok&&b.total!=null?b.total:999)); return '<div style="margin-top:8px"><b style="color:#e03131">● '+DEST[d].name+'</b> <span class="muted">'+DEST[d].day+'</span>'+opts.map(o=>optCard(o,H,d)).join('')+'</div>'; };
   box.innerHTML = '<div class="sec" style="padding:10px 14px;border-left:4px solid #1971c2"><div style="display:flex;justify-content:space-between"><b style="font-size:15px">'+H.name+' '+STAR(H)+'</b><br><span class="muted">'+(H.en||'')+'</span><a href="#" id="unf" class="muted">닫기 ✕</a></div>'+
     '<div class="muted">평점 '+(H.score||'-')+(H.rcnt?' ('+H.rcnt+'개)':'')+' · '+(total(H)?'<b style="color:#212529">총 ₩'+total(H).toLocaleString()+'</b> ('+nights()+'박, 1박 '+won(priceN(H))+')':'<span class="pill c5">해당 기간 Booking 예약불가</span>')+'</div>'+
-    '<div class="muted">2일 이동 합계 <b style="color:#212529">'+td.sum+'분</b> = LVCC 왕복 '+(td.legs[0].total+td.legs[1].total)+'분 · 베네시안 왕복 '+(td.legs[2].total+td.legs[3].total)+'분</div>'+
+    '<div style="margin:4px 0"><span class="cmpbtn '+(COMPARE.includes(H.k)?'on':'')+'" id="fcmp">'+(COMPARE.includes(H.k)?'✓ 비교 담음':'비교 +')+'</span> <a class="bkbtn" target="_blank" href="'+bkLink(H)+'">예약 확인 (실시간) ↗</a></div><div class="muted">2일 이동 합계 <b style="color:#212529">'+td.sum+'분</b> = LVCC 왕복 '+(td.legs[0].total+td.legs[1].total)+'분 · 베네시안 왕복 '+(td.legs[2].total+td.legs[3].total)+'분</div>'+
     '<div class="tabs">'+[['go','숙소 → 전시장 '+ui.tGo.value],['back','전시장 → 숙소 '+ui.tBack.value]].map(([k,n])=>'<div class="tab '+(FDIR===k?'act':'')+'" data-dir="'+k+'">'+n+'</div>').join('')+'</div>'+
     DAYS_OF().map(sect).join('')+'</div>';
   document.getElementById('unf').onclick = e=>{ e.preventDefault(); FOCUS=null; clear('focus'); render(); };
+  document.getElementById('fcmp').onclick = ()=>toggleCmp(H.k);
   box.querySelectorAll('[data-dir]').forEach(x=>x.onclick=()=>{ FDIR=x.dataset.dir; renderFocus(); drawFocus(); });
   wireHover(box);
 }
@@ -255,6 +265,45 @@ function rulerClick(latLng){ RP.push(latLng); ov.ruler.push(new AM({map, positio
   if (RP.length===2) { const dm = google.maps.geometry.spherical.computeDistanceBetween(RP[0], RP[1]); const l = new google.maps.Polyline({map, path:RP, strokeColor:'#212529', strokeWeight:3}); ov.ruler.push(l); const mid = google.maps.geometry.spherical.interpolate(RP[0], RP[1], .5); ov.ruler.push(new AM({map, position:mid, content:el('lbl', (dm/1000).toFixed(2)+'km · 걸어서 약 '+Math.round(dm*1.3/80)+'분', 'border-color:#212529;color:#212529')})); RP=[]; } }
 function renderFood(){ clear('food'); if (!map || !LAYERS.food) return; RESTS.filter(f=>(f.r||0)>=4.3&&(f.c||0)>=100).forEach(f=>{ const c=el('food','★'+f.r); const m=mk([f.lat,f.lng], c, 50, ()=>{ iw.setContent(foodInfo(f)); iw.open({map, anchor:m}); }, 'food'); }); }
 function foodInfo(f){ return '<div class="iw"><b>'+f.n+'</b><br>★ '+(f.r??'-')+' ('+(f.c||0).toLocaleString()+'개) '+(f.p||'')+'<br>'+f.t+(f.h?'<br><span class="muted">수요일 '+f.h+'</span>':'')+'<br><a target="_blank" href="'+f.u+'">구글 지도 ↗</a></div>'; }
+// ---------- compare ----------
+let COMPARE = [];
+const bkLink = H => { const s = ui.stay.value==='exec' ? ['2027-01-04','2027-01-08'] : ['2027-01-03','2027-01-08']; return 'https://www.booking.com/searchresults.ko.html?ss='+encodeURIComponent((H.en||H.name)+' Las Vegas')+'&checkin='+s[0]+'&checkout='+s[1]+'&group_adults=1&no_rooms=1&group_children=0&selected_currency=KRW'; };
+function toggleCmp(k){ const i = COMPARE.indexOf(k); if (i>=0) COMPARE.splice(i,1); else { if (COMPARE.length>=4) { alert('비교는 최대 4곳까지야. 하나 빼고 담아줘.'); return; } COMPARE.push(k); } renderCmpBar(); render(); if (document.getElementById('cmp').style.display==='block') openCmp(); }
+function renderCmpBar(){ const b = document.getElementById('cmpbar'); if (!COMPARE.length) { b.style.display='none'; return; } b.style.display='flex';
+  b.innerHTML = '<b style="font-size:12px">비교함 '+COMPARE.length+'/4</b>'+COMPARE.map(k=>{ const H=HOTELS.find(h=>h.k===k); return '<span class="cc" data-ck="'+k+'">'+H.name+' ✕</span>'; }).join('')+'<span style="flex:1"></span><button id="cmpGo" style="background:#ffd43b;color:#1f3864">비교하기</button><button id="cmpClr" style="background:#495057;color:#fff">비우기</button>';
+  b.querySelectorAll('[data-ck]').forEach(x=>x.onclick=()=>toggleCmp(x.dataset.ck)); document.getElementById('cmpGo').onclick=openCmp; document.getElementById('cmpClr').onclick=()=>{ COMPARE=[]; renderCmpBar(); render(); closeCmp(); }; }
+function closeCmp(){ document.getElementById('cmp').style.display='none'; }
+function openCmp(){ const box = document.getElementById('cmp'); if (!COMPARE.length) { closeCmp(); return; } box.style.display='block'; computeParts();
+  const Hs = COMPARE.map(k=>HOTELS.find(h=>h.k===k)); const g=M(ui.tGo.value), bk=M(ui.tBack.value);
+  const leg = (H,d,dir) => bestOf(H,d,dir,dir==='go'?g:bk);
+  const modes = (H,d) => { const o = options(H,d,'go',g).filter(x=>x.ok && x.total!=null).map(x=>x.name.replace(/\(.*\)/,'')); return o.join(', '); };
+  const rows = [
+    ['등급', H=>H.star||0, H=>STAR(H)||'-', 'max'],
+    ['평점 (리뷰 수)', H=>parseFloat(H.score)||0, H=>(H.score||'-')+(H.rcnt?' ('+H.rcnt+')':''), 'max'],
+    ['총 숙박비 ('+nights()+'박)', H=>total(H)??1e12, H=>total(H)?'₩'+total(H).toLocaleString():'<span class="pill c5">예약불가</span>', 'min'],
+    ['1박 평균', H=>priceN(H)??1e12, H=>priceN(H)?'₩'+priceN(H).toLocaleString():'-', 'min'],
+    ['추천 점수', H=>PARTS[H.k].s??-1, H=>PARTS[H.k].s==null?'-':'<b>'+PARTS[H.k].s+'</b> <span class="muted">(이동 '+PARTS[H.k].move+' · 가격 '+(PARTS[H.k].price??'-')+' · 컨디션 '+PARTS[H.k].cond+')</span>', 'max'],
+    ['2일 이동 합계', H=>twoDay(H).sum, H=>twoDay(H).sum+'분', 'min'],
+    ['① LVCC 출근 '+ui.tGo.value, H=>leg(H,'lv','go').total, H=>{ const o=leg(H,'lv','go'); return '<b>'+o.name+' '+o.total+'분</b><br><span class="muted">이동 '+o.move+' + 대기 '+o.wait+'</span>'; }, 'min'],
+    ['① LVCC 퇴근 '+ui.tBack.value, H=>leg(H,'lv','back').total, H=>{ const o=leg(H,'lv','back'); return '<b>'+o.name+' '+o.total+'분</b><br><span class="muted">이동 '+o.move+' + 대기 '+o.wait+'</span>'; }, 'min'],
+    ['② 베네시안 출근 '+ui.tGo.value, H=>leg(H,'vn','go').total, H=>{ const o=leg(H,'vn','go'); return '<b>'+o.name+' '+o.total+'분</b><br><span class="muted">이동 '+o.move+' + 대기 '+o.wait+'</span>'; }, 'min'],
+    ['② 베네시안 퇴근 '+ui.tBack.value, H=>leg(H,'vn','back').total, H=>{ const o=leg(H,'vn','back'); return '<b>'+o.name+' '+o.total+'분</b><br><span class="muted">이동 '+o.move+' + 대기 '+o.wait+'</span>'; }, 'min'],
+    ['C Space 출근', H=>leg(H,'cs','go').total, H=>{ const o=leg(H,'cs','go'); return o.name+' '+o.total+'분'; }, 'min'],
+    ['LVCC까지 도보', H=>GEO[H.k].foot_lv.km, H=>GEO[H.k].foot_lv.km+'km · '+GEO[H.k].foot_lv.min+'분', 'min'],
+    ['베네시안까지 도보', H=>GEO[H.k].foot_vn.km, H=>GEO[H.k].foot_vn.km+'km · '+GEO[H.k].foot_vn.min+'분', 'min'],
+    ['LVCC 이용 가능 수단', null, H=>modes(H,'lv'), null],
+    ['베네시안 이용 가능 수단', null, H=>modes(H,'vn'), null]
+  ];
+  let h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:16px;color:#1f3864">숙소 비교</b><span class="muted">'+DEST.lv.day+' LVCC · '+DEST.vn.day+' 베네시안 · 출근 '+ui.tGo.value+' / 퇴근 '+ui.tBack.value+' · 초록 = 이 항목 최고</span><span style="flex:1"></span><button id="cmpX" style="background:#e9ecef">닫기 ✕</button></div>';
+  h += '<table><thead><tr><th class="rowh" style="background:#1f3864;color:#fff">항목</th>'+Hs.map(H=>'<th>'+H.name+'<br><span style="font-weight:400;font-size:11px;color:#ced4da">'+(H.en||'')+'</span></th>').join('')+'</tr></thead><tbody>';
+  rows.forEach(([label, val, fmt, best])=>{ let bi=-1; if (val && Hs.length>1) { const vs = Hs.map(val); const target = best==='max' ? Math.max(...vs) : Math.min(...vs); if (vs.filter(v=>v===target).length < vs.length) bi = vs.indexOf(target); }
+    h += '<tr><th class="rowh">'+label+'</th>'+Hs.map((H,i)=>'<td class="'+(i===bi?'best':'')+'">'+fmt(H)+'</td>').join('')+'</tr>'; });
+  h += '<tr><th class="rowh"></th>'+Hs.map(H=>'<td><a class="gbtn" href="#" data-cf="'+H.k+'">지도에서 경로 ↗</a><a class="bkbtn" target="_blank" href="'+bkLink(H)+'">예약 확인 ↗</a><br><a href="#" class="muted" data-cr="'+H.k+'">비교에서 빼기</a></td>').join('')+'</tr></tbody></table>';
+  box.innerHTML = h;
+  document.getElementById('cmpX').onclick = closeCmp;
+  box.querySelectorAll('[data-cf]').forEach(a=>a.onclick=e=>{ e.preventDefault(); closeCmp(); focusHotel(a.dataset.cf); });
+  box.querySelectorAll('[data-cr]').forEach(a=>a.onclick=e=>{ e.preventDefault(); toggleCmp(a.dataset.cr); });
+}
 // ---------- render ----------
 function render(){
   computeParts();
@@ -273,9 +322,10 @@ function render(){
     else { const go=bestOf(x.H,RVIEW,'go',g), b2=bestOf(x.H,RVIEW,'back',bk); detail = '출근 '+go.name+' '+go.total+'분 (이동 '+go.move+'+대기 '+go.wait+') · 퇴근 '+b2.name+' '+b2.total+'분'; }
     return '<div class="rank '+(FOCUS===x.H.k?'on':'')+'" data-fk="'+x.H.k+'"><div class="no">'+(total(x.H)?i+1:'-')+'</div><div><b>'+x.H.name+'</b>'+EN(x.H)+' '+STAR(x.H)+' <span class="muted">평점 '+(x.H.score||'-')+'</span><br>'+
       '<span class="muted">'+(tp?'<b style="color:#212529">총 '+won(tp)+'</b> ('+nights()+'박)':'<span class="pill c5">예약불가</span>')+' · '+VN[RVIEW]+' 왕복 <b style="color:#212529">'+x.p.mins+'분</b></span><br><span class="muted">'+detail+'</span>'+
-      '<div style="display:flex;gap:6px;margin-top:3px">'+bar(x.p.move,'#4dabf7','이동')+bar(x.p.price,'#f59f00','가격')+bar(x.p.cond,'#51cf66','컨디션')+'</div></div><div class="score" style="background:'+gradeColor(x.p.s)+'">'+(x.p.s??'-')+'</div></div>'; }).join('');
+      '<div style="display:flex;gap:6px;margin-top:3px">'+bar(x.p.move,'#4dabf7','이동')+bar(x.p.price,'#f59f00','가격')+bar(x.p.cond,'#51cf66','컨디션')+'</div><span class="cmpbtn '+(COMPARE.includes(x.H.k)?'on':'')+'" data-cmp="'+x.H.k+'">'+(COMPARE.includes(x.H.k)?'✓ 비교 담음':'비교 +')+'</span> <a class="bkbtn" target="_blank" href="'+bkLink(x.H)+'" onclick="event.stopPropagation()">예약 확인 ↗</a></div><div class="score" style="background:'+gradeColor(x.p.s)+'">'+(x.p.s??'-')+'</div></div>'; }).join('');
   document.querySelectorAll('#gview [data-rv]').forEach(t=>t.onclick=()=>{ RVIEW=t.dataset.rv; render(); drawFocus(); });
   document.querySelectorAll('.rank[data-fk]').forEach(r=>r.onclick=()=>focusHotel(r.dataset.fk));
+  document.querySelectorAll('[data-cmp]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); toggleCmp(b.dataset.cmp); });
   renderFocus(); if (map) { renderHotels(); renderChips(); }
   // shuttle
   const wtxt = w => w.length ? w.map(([a,b,h])=>F(a)+'~'+F(b)+' ('+h+'분)').join('<br>') : '운행 없음';
