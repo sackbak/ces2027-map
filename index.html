@@ -253,7 +253,7 @@ function render(){
   const bar = (v,c,l) => '<div style="flex:1"><div class="muted" style="display:flex;justify-content:space-between"><span>'+l+'</span><b style="color:#212529">'+(v==null?'-':v)+'</b></div><div class="tbar" style="margin:1px 0"><div style="width:'+(v||0)+'%;background:'+c+'"></div></div></div>';
   const RS = document.getElementById('rsort').value; const big=9e9;
   const sorters = { rec:(a,b)=>(b.p.s??-1)-(a.p.s??-1), price:(a,b)=>(total(a.H)??big)-(total(b.H)??big), move:(a,b)=>a.p.mins-b.p.mins || (total(a.H)??big)-(total(b.H)??big), star:(a,b)=>(b.H.star||0)-(a.H.star||0) || (parseFloat(b.H.score)||0)-(parseFloat(a.H.score)||0), rating:(a,b)=>(parseFloat(b.H.score)||0)-(parseFloat(a.H.score)||0) || (b.H.star||0)-(a.H.star||0) };
-  const ranked = HOTELS.map(H=>({H, p:PARTS[H.k], td:twoDay(H)})).sort(sorters[RS]);
+  const ranked = HOTELS.map(H=>({H, p:PARTS[H.k], td:twoDay(H)})).sort((a,b)=> ((total(a.H)?0:1)-(total(b.H)?0:1)) || sorters[RS](a,b));
   const g=M(ui.tGo.value), bk=M(ui.tBack.value);
   document.getElementById('rankTitle').textContent = '· '+VN[RVIEW]+' 기준';
   document.getElementById('gview').innerHTML = Object.entries({all:'전체 동선',lv:'LVCC',vn:'베네시안',cs:'C Space'}).map(([k,n])=>'<div class="tab '+(RVIEW===k?'act':'')+'" data-rv="'+k+'">'+n+'</div>').join('');
