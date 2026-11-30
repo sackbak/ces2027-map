@@ -35,6 +35,8 @@
   .opt { border:1px solid #e9ecef; border-radius:10px; padding:8px 10px; margin:6px 0; }
   .opt.best { border:2px solid var(--green); }
   .opt h4 { margin:0 0 4px; font-size:13px; display:flex; justify-content:space-between; }
+  .tbar2 { display:flex; height:20px; border-radius:6px; overflow:hidden; margin:6px 0 4px; font-size:11px; font-weight:700; color:#fff; } .seg { display:flex; align-items:center; justify-content:center; white-space:nowrap; overflow:hidden; cursor:default; transition:filter .15s, box-shadow .15s; } .seg.mv { background:#339af0; } .seg.wt { background:#ff922b; } .seg.on { filter:brightness(.85); box-shadow:inset 0 0 0 2px #212529; }
+  .kv { display:block; padding:2px 6px; border-radius:6px; margin:1px 0; font-size:12px; transition:background .15s; } .kv .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; } .kv.mv.on { background:#e7f5ff; } .kv.wt.on { background:#fff4e6; }
   .tbar { display:flex; height:8px; border-radius:4px; overflow:hidden; background:#f1f3f5; margin:4px 0; } .tbar .mv { background:#4dabf7; } .tbar .wt { background:#ffa94d; }
   .gbtn { display:inline-block; margin:4px 4px 0 0; padding:3px 8px; border-radius:6px; background:#fff; border:1px solid #1a73e8; color:#1a73e8; font-size:11px; text-decoration:none; font-weight:700; }
   .step { display:flex; gap:6px; margin:2px 0; font-size:12px; } .step .n { background:#1f3864; color:#fff; border-radius:9px; padding:0 6px; font-size:11px; height:16px; }
@@ -123,25 +125,25 @@ const STAR = H => H.star ? '<span class="star">'+H.star+'성'+(H.starSrc==='e'?'
 function options(H, d, dir, t){
   const dd = DEST[d], dow = dd.dow, lvl = crowd(dow, t, dir); const out = [];
   const foot = GEO[H.k]['foot_'+d];
-  if (foot) out.push({mode:'walk', name:'도보', move:foot.min, wait:0, km:foot.km, note: foot.km+'km 보행 경로', ok: foot.min<=45, lvl:Math.max(1,lvl-2)});
+  if (foot) out.push({mode:'walk', name:'도보', move:foot.min, wait:0, km:foot.km, mvN:'보행 경로 '+foot.km+'km를 걸어서 '+foot.min+'분', wtN:'대기 없음', note: foot.km+'km 보행 경로', ok: foot.min<=45, lvl:Math.max(1,lvl-2)});
   const drop = d==='lv'?5:d==='vn'?2:3; const ride = Math.round(gDrive(H,d,dir,t)*SURGE[lvl]); const pick = PICK[lvl] + (dir==='back'&&lvl>=4?8:0);
-  out.push({mode:'uber', name:'우버', move:ride+drop, wait:pick, note:'운전 '+ride+'분 + 하차 후 도보 '+drop+'분 · '+(d==='lv'?'LVCC 사우스홀/다이아몬드랏 승하차장':d==='vn'?'베네시안 정문':'아리아 정문'), ok:true, lvl});
+  out.push({mode:'uber', name:'우버', move:ride+drop, wait:pick, mvN:'차량 운전 '+ride+'분 + 하차 후 입구까지 도보 '+drop+'분', wtN:'우버 배차 대기 '+pick+'분'+(dir==='back'&&lvl>=4?' (전시 종료 직후 수요 몰림 포함)':''), note:'운전 '+ride+'분 + 하차 후 도보 '+drop+'분 · '+(d==='lv'?'LVCC 사우스홀/다이아몬드랏 승하차장':d==='vn'?'베네시안 정문':'아리아 정문'), ok:true, lvl});
   if (d!=='cs') {
     const r = SHUTTLE_OF[H.k];
     if (r && !(d==='vn' && ROUTE[r].lvOnly)) {
       const wins = windows(r, dow), walk = 4, at = dir==='go'?t+walk:t, nd = nextDep(wins, at);
       const rideS = Math.round(gDrive(H,d,dir,t)*SURGE[lvl])+5;
-      out.push({mode:'shuttle', name:ROUTE[r].n+' 셔틀(무료)', move: walk+rideS+(d==='lv'?6:3), wait: nd? (nd.dep-at)+Q[lvl] : null, ok: !!nd, freq: nd? nd.h+'분 간격':'이 시간 운행 없음', next: nd?nd.dep:null, note:'탑승: '+ROUTE[r].stop+' → '+(d==='lv'?'LVCC 사우스홀·웨스트홀 버스구역':'베네시안 지하 셔틀구역'), lvl});
+      out.push({mode:'shuttle', name:ROUTE[r].n+' 셔틀(무료)', move: walk+rideS+(d==='lv'?6:3), wait: nd? (nd.dep-at)+Q[lvl] : null, mvN:'정류장까지 도보 '+walk+'분 + 셔틀 '+rideS+'분 + 하차 후 홀까지 도보 '+(d==='lv'?6:3)+'분', wtN: nd? '다음 셔틀('+F(nd.dep)+')까지 '+(nd.dep-at)+'분 + 탑승 줄 '+Q[lvl]+'분' : '이 시간 운행 없음', ok: !!nd, freq: nd? nd.h+'분 간격':'이 시간 운행 없음', next: nd?nd.dep:null, note:'탑승: '+ROUTE[r].stop+' → '+(d==='lv'?'LVCC 사우스홀·웨스트홀 버스구역':'베네시안 지하 셔틀구역'), lvl});
     }
     if (TECH_HOTELS[H.k] && d==='lv') {
       const walk = TECH_HOTELS[H.k], wins = windows('tech', dow), at = dir==='go'?t+walk:t, nd = nextDep(wins, at);
-      out.push({mode:'tech', name:'Tech Express(무료)', move: walk+Math.round(10*SURGE[lvl])+6, wait: nd?(nd.dep-at)+Q[lvl]:null, ok:!!nd, freq:'10분 간격', next: nd?nd.dep:null, note:'Sands Ave 커브사이드 탑승 → LVCC 센트럴플라자 하차', lvl});
+      out.push({mode:'tech', name:'Tech Express(무료)', move: walk+Math.round(10*SURGE[lvl])+6, wait: nd?(nd.dep-at)+Q[lvl]:null, mvN:'정류장까지 도보 '+walk+'분 + 버스 '+Math.round(10*SURGE[lvl])+'분 + 하차 후 홀까지 도보 6분', wtN: nd? '다음 버스('+F(nd.dep)+')까지 '+(nd.dep-at)+'분 + 탑승 줄 '+Q[lvl]+'분' : '운행 없음', ok:!!nd, freq:'10분 간격', next: nd?nd.dep:null, note:'Sands Ave 커브사이드 탑승 → LVCC 센트럴플라자 하차', lvl});
     }
     if (MONO[H.k] && d==='lv') {
       const st = STOPS.mono.find(s=>s[0]===MONO[H.k]); const w1 = Math.max(3, Math.round(gd(H, st[1])*1.3/4.8*60)); const rideM = Math.max(2, Math.round(gd(st[1], PL.m_lvcc)*1.15/40*60)+2);
-      out.push({mode:'mono', name:'모노레일(유료 $6.25)', move: w1+rideM+7, wait: 4+[0,0,2,4,8,12][lvl], ok:true, freq:'약 4~8분 간격', note: MONO[H.k]+'까지 도보 '+w1+'분 → LVCC역 → 노스홀 도보 7분', lvl, station:st});
+      out.push({mode:'mono', name:'모노레일(유료 $6.25)', move: w1+rideM+7, wait: 4+[0,0,2,4,8,12][lvl], mvN:'역까지 도보 '+w1+'분 + 열차 '+rideM+'분 + LVCC역에서 노스홀까지 도보 7분', wtN:'열차 간격 대기 약 4분 + 개찰·탑승 줄 '+[0,0,2,4,8,12][lvl]+'분', ok:true, freq:'약 4~8분 간격', note: MONO[H.k]+'까지 도보 '+w1+'분 → LVCC역 → 노스홀 도보 7분', lvl, station:st});
     }
-    if (['westgate','resortsworld'].includes(H.k) && d==='lv') out.push({mode:'loop', name:'Vegas Loop(유료 $4.25)', move: (H.k==='westgate'?3:6)+3+5, wait:3+[0,0,2,4,6,8][lvl], ok:true, freq:'수시', note:(H.k==='westgate'?'웨스트게이트 정문 Loop역':'리조트월드 Loop역')+' → LVCC 센트럴역', lvl});
+    if (['westgate','resortsworld'].includes(H.k) && d==='lv') out.push({mode:'loop', name:'Vegas Loop(유료 $4.25)', move: (H.k==='westgate'?3:6)+3+5, wait:3+[0,0,2,4,6,8][lvl], mvN:'Loop역까지 도보 '+(H.k==='westgate'?3:6)+'분 + 차량 3분 + 홀까지 도보 5분', wtN:'차량 배정 대기 약 3분 + 줄 '+[0,0,2,4,6,8][lvl]+'분', ok:true, freq:'수시', note:(H.k==='westgate'?'웨스트게이트 정문 Loop역':'리조트월드 Loop역')+' → LVCC 센트럴역', lvl});
   }
   out.forEach(o=>{ o.total = o.wait==null ? null : o.move + o.wait; });
   const valid = out.filter(o=>o.ok && o.total!=null); const best = valid.sort((a,b)=>a.total-b.total)[0];
@@ -218,11 +220,13 @@ function drawFocus(){
   });
   map.fitBounds(B, 80);
 }
-function optCard(o, H, d){ const tot = o.total; const pct = tot? Math.round(o.move/tot*100):100; const gm = {walk:'walking', uber:'driving', shuttle:'driving', tech:'driving', mono:'transit', loop:'driving'}[o.mode];
-  return '<div class="opt '+(o.best?'best':'')+'"><h4><span>'+o.name+(o.best?' <span class="pill c1">가장 빠름</span>':'')+'</span><span>'+(tot!=null && o.ok ? '<b>'+tot+'분</b>' : '<span class="pill c5">'+(o.freq||'이용 어려움')+'</span>')+'</span></h4>'+
-    (tot!=null ? '<div class="tbar"><div class="mv" style="width:'+pct+'%"></div><div class="wt" style="width:'+(100-pct)+'%"></div></div><div class="muted">이동 <b>'+o.move+'분</b> · 대기 <b>'+o.wait+'분</b>'+(o.freq?' · '+o.freq:'')+(o.next!=null?' · 다음 출발 '+F(o.next):'')+' · <span class="pill c'+o.lvl+'">'+CROWD[o.lvl]+'</span></div>' : '')+
-    '<div class="muted">'+o.note+(o.mode==='walk'&&!o.ok?' (45분 넘어서 비추천)':'')+'</div>'+
+function optCard(o, H, d){ const tot = o.total; const pct = tot? Math.max(o.move?12:0, Math.min(o.wait?88:100, Math.round(o.move/tot*100))):100; const gm = {walk:'walking', uber:'driving', shuttle:'driving', tech:'driving', mono:'transit', loop:'driving'}[o.mode];
+  const bar = tot!=null ? '<div class="tbar2"><div class="seg mv" data-k="mv" style="width:'+pct+'%">이동 '+o.move+'분</div>'+(o.wait?'<div class="seg wt" data-k="wt" style="width:'+(100-pct)+'%">대기 '+o.wait+'분</div>':'')+'</div>' : '';
+  const kv = tot!=null ? '<span class="kv mv" data-k="mv"><span class="sw" style="background:#339af0"></span><b>이동 '+o.move+'분</b> · '+(o.mvN||'')+'</span><span class="kv wt" data-k="wt"><span class="sw" style="background:#ff922b"></span><b>대기 '+o.wait+'분</b> · '+(o.wtN||'')+'</span>' : '<span class="kv">'+(o.wtN||o.freq||'')+'</span>';
+  return '<div class="opt '+(o.best?'best':'')+'"><h4><span>'+o.name+(o.best?' <span class="pill c1">가장 빠름</span>':'')+'</span><span>'+(tot!=null && o.ok ? '<b>총 '+tot+'분</b>' : '<span class="pill c5">'+(o.freq||'이용 어려움')+'</span>')+'</span></h4>'+bar+kv+
+    '<div class="muted" style="margin-top:2px">'+(o.freq&&o.ok?o.freq+' · ':'')+'혼잡도 <span class="pill c'+o.lvl+'">'+CROWD[o.lvl]+'</span>'+(o.mode==='walk'&&!o.ok?' · 45분 넘어서 비추천':'')+'</div>'+
     '<a class="gbtn" target="_blank" href="'+gLink(gm, H, d)+'">구글 길찾기 ↗</a></div>'; }
+function wireHover(root){ root.querySelectorAll('.opt').forEach(card=>{ card.querySelectorAll('[data-k]').forEach(elm=>{ const k=elm.dataset.k; elm.addEventListener('mouseenter', ()=>card.querySelectorAll('[data-k="'+k+'"]').forEach(x=>x.classList.add('on'))); elm.addEventListener('mouseleave', ()=>card.querySelectorAll('[data-k="'+k+'"]').forEach(x=>x.classList.remove('on'))); }); }); }
 function renderFocus(){
   const box = document.getElementById('focus'); if (!FOCUS) { box.innerHTML=''; return; }
   const H = HOTELS.find(h=>h.k===FOCUS), t = M(FDIR==='go'?ui.tGo.value:ui.tBack.value); const td = twoDay(H);
@@ -234,6 +238,7 @@ function renderFocus(){
     DAYS_OF().map(sect).join('')+'</div>';
   document.getElementById('unf').onclick = e=>{ e.preventDefault(); FOCUS=null; clear('focus'); render(); };
   box.querySelectorAll('[data-dir]').forEach(x=>x.onclick=()=>{ FDIR=x.dataset.dir; renderFocus(); drawFocus(); });
+  wireHover(box);
 }
 // ---------- chips ----------
 function renderChips(){
