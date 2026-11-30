@@ -39,7 +39,23 @@
   details summary { cursor:pointer; font-weight:700; color:var(--navy); margin:12px 0 6px; }
   .tab { display:inline-block; padding:2px 8px; border:1px solid #ced4da; border-radius:12px; cursor:pointer; margin-right:4px; }
   .tab.act { background:var(--navy); color:#fff; border-color:var(--navy); }
-</style>
+
+  #mapbox { flex:1; position:relative; min-width:300px; }
+  #mapbox #map { position:absolute; inset:0; }
+  #chips { position:absolute; z-index:500; top:10px; left:54px; right:10px; background:rgba(255,255,255,.95); border-radius:10px; padding:6px 8px; box-shadow:0 2px 8px #0002; max-height:40%; overflow:auto; }
+  #chips .g { margin:2px 0; } #chips .gt { font-size:11px; color:#495057; font-weight:700; margin-right:4px; }
+  .chip { display:inline-block; margin:2px 3px 2px 0; padding:2px 8px; border-radius:14px; border:1px solid #ced4da; background:#fff; cursor:pointer; font-size:12px; user-select:none; }
+  .chip.act { background:#c92a2a; color:#fff; border-color:#c92a2a; }
+  .chip .sc { font-size:10px; padding:0 4px; border-radius:6px; margin-left:3px; }
+  .dest { font-weight:800; font-size:13px; color:#fff; padding:6px 10px; border-radius:8px; white-space:nowrap; box-shadow:0 2px 6px #0004; border:2px solid #fff; }
+  .dest.lv { background:#1f3864; } .dest.vn { background:#7048e8; } .dest.dim { opacity:.55; }
+  .hl { font-size:11px; font-weight:700; padding:2px 6px; border-radius:6px; white-space:nowrap; color:#fff; border:2px solid #fff; box-shadow:0 1px 4px #0005; }
+  .rank { display:grid; grid-template-columns:26px 1fr 64px; gap:6px; align-items:center; padding:7px 8px; border-bottom:1px solid #f1f3f5; background:#fff; }
+  .rank .no { font-weight:800; font-size:15px; color:#1f3864; text-align:center; }
+  .meter { height:6px; background:#f1f3f5; border-radius:3px; overflow:hidden; margin-top:3px; } .meter div { height:100%; }
+  .score { font-weight:800; font-size:16px; text-align:center; border-radius:8px; padding:4px 0; color:#fff; }
+  .tag { font-size:10px; padding:0 5px; border-radius:6px; background:#e7f5ff; color:#1864ab; margin-left:3px; }
+
 </head>
 <body>
 <header>
@@ -49,12 +65,15 @@
   <div class="ctrl">방향 <select id="dir"><option value="go">숙소 → 전시장</option><option value="back">전시장 → 숙소</option></select></div>
   <div class="ctrl">전시장 <select id="dest"><option value="lvcc">LVCC</option><option value="ven">베네시안 엑스포</option></select></div>
   <div class="ctrl">가격 기준 <select id="stay"><option value="exec">1/4~1/8 (4박)</option><option value="staff">1/3~1/8 (5박)</option></select></div>
+  <div class="ctrl">이동 중시 <input type="range" id="w" min="0" max="100" value="50" style="width:90px"> 가격 중시</div>
   <a target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit?usp=sharing">참가기업 체크리스트 ↗</a>
 </header>
 <div id="wrap">
-  <div id="map"></div>
+  <div id="mapbox"><div id="map"></div><div id="chips"></div></div>
   <div id="side">
     <div id="status" class="card"></div>
+    <h2>추천 순위 <span class="muted">(종합 점수 = 이동시간·가격·이동 안정성·평점, 상단 슬라이더로 가중치 조절)</span></h2>
+    <div class="card" style="padding:0;max-height:430px;overflow:auto" id="ranking"></div>
     <h2>선택한 숙소 비교 <span class="muted">(아래 전체 목록에서 체크해서 추가)</span></h2>
     <div id="compare"></div>
     <h2>시간대별 예상 혼잡도 <span class="muted">(추정치, 1~5)</span></h2>
@@ -195,9 +214,32 @@ DAYS.forEach((d,i)=>ui.day.add(new Option(d.d,i))); ui.day.value=1;
 let SELECTED = new Set(['venetian','ti','wynn','flamingo','westgate','sahara','linq','bellagio']);
 let SORT = 'price';
 const map = L.map('map').setView([36.118,-115.163], 14);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19, subdomains:'abcd', attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
 const dot = (c,s)=>L.divIcon({className:'', html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 0 0 1px #0005"></div>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
-VENUE_MK.forEach(([n,k])=>{ L.marker(V[k],{icon:dot('#1f3864',14)}).addTo(map).bindTooltip(n,{permanent:true,direction:'right',className:'lbl',offset:[7,0]}); });
+const LV_C=[36.1317,-115.1535];
+const lvCircle = L.circle(LV_C,{radius:520,color:'#1f3864',weight:2,fillColor:'#1f3864',fillOpacity:.08}).addTo(map);
+const vnCircle = L.circle(V.venExpo,{radius:260,color:'#7048e8',weight:2,fillColor:'#7048e8',fillOpacity:.08}).addTo(map);
+const destIcon = (txt,cls)=>L.divIcon({className:'',html:'<div class="dest '+cls+'">'+txt+'</div>',iconSize:null,iconAnchor:[60,18]});
+const lvMk = L.marker(LV_C,{icon:destIcon('LVCC · 메인 전시장','lv'),zIndexOffset:1000}).addTo(map);
+const vnMk = L.marker(V.venExpo,{icon:destIcon('베네시안 엑스포','vn'),zIndexOffset:1000}).addTo(map);
+const hallLayer = L.layerGroup();
+VENUE_MK.forEach(([n,k])=>{ if(k==='venExpo') return; L.marker(V[k],{icon:dot('#1f3864',10)}).addTo(hallLayer).bindTooltip(n,{permanent:true,direction:'right',className:'lbl',offset:[6,0]}); });
+map.on('zoomend',()=>{ map.getZoom()>=16 ? hallLayer.addTo(map) : hallLayer.remove(); });
+const GROUPS = [['LVCC 주변',['westgate','renaissance','marriottlv','courtyardlvcc','hgvparadise','fontainebleau','resortsworld','sahara','strat']],['북쪽 스트립 (베네시안 근처)',['venetian','palazzo','wynn','encore','ti']],['중앙 스트립',['harrahs','linq','flamingo','caesars','horseshoe','paris','westin','bellagio','cosmo']],['남쪽 스트립',['aria','vdara','parkmgm','mgm','signature','nyny','excalibur','luxor','mandalay','w']],['다운타운',['goldennugget','circa']]];
+const KM = (H,dest)=> dist([H.lat,H.lng], dest==='lvcc'?LV_C:V.venExpo);
+const RELI = {walk:1, tech:.95, 'walk+tech':.85, monorail:.6, loop:.65, taxi:.35};
+function scoreOf(H, r){
+  const prices = HOTELS.map(priceOf).filter(Boolean); const p = priceOf(H); if (!p || !r.ok || r.total==null) return null;
+  const pmin=Math.min(...prices), pmax=Math.max(...prices);
+  const sP = 1-(p-pmin)/(pmax-pmin);
+  const sT = Math.max(0, Math.min(1, (75-r.total)/68));
+  let rel = RELI[r.mode] ?? (ACCESS[H.k][ui.dest.value].route && ROUTE[ACCESS[H.k][ui.dest.value].route].allDay ? .7 : .45);
+  const sR = H.score ? Math.max(0,Math.min(1,(parseFloat(H.score)-7)/2.2)) : .5;
+  const w = (+document.getElementById('w').value)/100; // 0=이동중시,1=가격중시
+  const s = (1-w)*(.55*sT+.3*rel+.15*sR) + w*(.7*sP+.15*sT+.15*sR);
+  return Math.round(s*100);
+}
+const gradeColor = s => s==null?'#adb5bd': s>=75?'#2b8a3e': s>=60?'#5c940d': s>=45?'#e67700':'#c92a2a';
 L.polyline([V.venCurb,[36.1268,-115.1598],V.lvccTech],{color:'#2b8a3e',weight:4,dashArray:'6 6'}).addTo(map).bindTooltip('Tech Express (무료, 10분 간격)');
 const hLayer = L.layerGroup().addTo(map), lineLayer = L.layerGroup().addTo(map);
 const won = n => n==null ? null : (n>=1e6 ? (n/1e4).toFixed(0)+'만' : (n/1e4).toFixed(0)+'만');
@@ -206,13 +248,22 @@ function priceCell(H){ const p = priceOf(H); if (p) return '₩'+p.toLocaleStrin
 function modeColor(m){ return {walk:'#2b8a3e', shuttle:'#1971c2', tech:'#2b8a3e', 'walk+tech':'#2b8a3e', monorail:'#ae3ec9', loop:'#f08c00', taxi:'#868e96'}[m]; }
 function renderMap(){
   hLayer.clearLayers(); lineLayer.clearLayers();
-  HOTELS.forEach(H=>{ const A = ACCESS[H.k][ui.dest.value]; const sel = SELECTED.has(H.k);
-    const mk = L.marker([H.lat,H.lng],{icon:dot(sel?'#c92a2a':modeColor(A.mode), sel?16:11)}).addTo(hLayer);
-    const p = priceOf(H);
-    mk.bindTooltip(H.name + (p?' · '+won(p)+'/박':''), {permanent:sel, direction:'left', className: sel?'plbl':'lbl', offset:[-6,0]});
+  const dest = ui.dest.value; lvMk.getElement()?.firstChild?.classList.toggle('dim', dest!=='lvcc'); vnMk.getElement()?.firstChild?.classList.toggle('dim', dest!=='ven');
+  HOTELS.forEach(H=>{ const sel = SELECTED.has(H.k); const r = plan(H.k); const s = scoreOf(H,r); const p = priceOf(H);
+    let mk;
+    if (sel) { mk = L.marker([H.lat,H.lng],{icon:L.divIcon({className:'',html:'<div class="hl" style="background:'+gradeColor(s)+'">'+H.name+(p?' · '+won(p):'')+(r.ok&&r.total!=null?' · '+r.total+'분':'')+'</div>',iconSize:null,iconAnchor:[0,10]}),zIndexOffset:500}).addTo(hLayer);
+      const tgt = dest==='lvcc'?LV_C:V.venExpo; L.polyline([[H.lat,H.lng],tgt],{color:gradeColor(s),weight:3,opacity:.7,dashArray:r.mode==='walk'?'':'5 6'}).addTo(lineLayer); }
+    else { mk = L.marker([H.lat,H.lng],{icon:dot(gradeColor(s),11),opacity:.85}).addTo(hLayer); mk.bindTooltip(H.name+(p?' · '+won(p)+'/박':' · 예약불가')+' · '+KM(H,dest).toFixed(1)+'km',{direction:'top'}); }
     mk.on('click', ()=>{ SELECTED.has(H.k)?SELECTED.delete(H.k):SELECTED.add(H.k); render(); });
-    if (sel) { const tgt = ui.dest.value==='lvcc'?V.lvccBus:V.venExpo; L.polyline([[H.lat,H.lng],tgt],{color:modeColor(A.mode),weight:2,opacity:.6,dashArray:A.mode==='walk'?'':'4 6'}).addTo(lineLayer); }
   });
+  // chips
+  document.getElementById('chips').innerHTML = GROUPS.map(([g,ks])=>'<div class="g"><span class="gt">'+g+'</span>'+ks.map(k=>{ const H=HOTELS.find(h=>h.k===k); const s=scoreOf(H,plan(k)); return '<span class="chip '+(SELECTED.has(k)?'act':'')+'" data-k="'+k+'">'+H.name+'<span class="sc" style="background:'+gradeColor(s)+';color:#fff">'+(s??'-')+'</span></span>'; }).join('')+'</div>').join('') + '<div class="g"><span class="chip" data-act="top">추천 상위 5개</span><span class="chip" data-act="none">모두 해제</span><span class="chip" data-act="fit">선택 숙소로 확대</span></div>';
+  document.querySelectorAll('#chips .chip').forEach(c=>c.onclick=()=>{ const k=c.dataset.k, a=c.dataset.act;
+    if (k) { SELECTED.has(k)?SELECTED.delete(k):SELECTED.add(k); }
+    else if (a==='none') SELECTED.clear();
+    else if (a==='top') { SELECTED = new Set(window.TOP5||[]); }
+    else if (a==='fit') { const pts=[...SELECTED].map(k=>{const H=HOTELS.find(h=>h.k===k);return [H.lat,H.lng];}); pts.push(LV_C, V.venExpo); map.fitBounds(pts,{padding:[60,60]}); return; }
+    render(); });
 }
 function render(){
   const D = DAYS[+ui.day.value], t = M(ui.time.value);
@@ -223,13 +274,23 @@ function render(){
    `<span class="pill c${crowd('shuttle',D.dow,t,ui.dir.value)}">셔틀 예상 혼잡: ${CROWD_TXT[crowd('shuttle',D.dow,t,ui.dir.value)]}</span>`;
   // 비교표
   const rows = [...SELECTED].map(k=>({H:HOTELS.find(h=>h.k===k), r:plan(k)})).sort((a,b)=>(a.r.total??999)-(b.r.total??999));
-  let c = `<table><tr><th>숙소</th><th class="num">1박</th><th>수단 · 주기</th><th class="num">대기</th><th class="num">총 소요</th><th>${ui.dir.value==='go'?'도착':'숙소 도착'}</th><th>혼잡</th></tr>`;
-  rows.forEach(({H,r})=>{ c += `<tr><td><b>${H.name}</b><br><span class="muted">${r.note||''}</span></td><td class="num">${priceCell(H)}</td><td>${r.label}<br><span class="muted">${r.freq}${r.next!=null&&r.mode!=='walk'?' · 탑승 '+F(r.next):''}</span></td>`+
+  let c = `<table><tr><th>숙소</th><th class="num">1박</th><th class="num">거리</th><th>수단 · 주기</th><th class="num">대기</th><th class="num">총 소요</th><th>${ui.dir.value==='go'?'도착':'숙소 도착'}</th><th>혼잡</th></tr>`;
+  rows.forEach(({H,r})=>{ c += `<tr><td><b>${H.name}</b><br><span class="muted">${r.note||''}</span></td><td class="num">${priceCell(H)}</td><td class="num">${KM(H,ui.dest.value).toFixed(1)}km</td><td>${r.label}<br><span class="muted">${r.freq}${r.next!=null&&r.mode!=='walk'?' · 탑승 '+F(r.next):''}</span></td>`+
       `<td class="num">${r.wait!=null&&r.ok?r.wait+'분':'-'}</td><td class="num"><b>${r.ok&&r.total!=null?r.total+'분':'<span class="pill off">불가</span>'}</b></td>`+
       `<td>${r.ok&&r.arrive!=null?F(r.arrive):'-'}${r.early?'<br><span class="muted">개장 '+r.early+'분 전</span>':''}</td><td><span class="pill c${r.crowd}">${CROWD_TXT[r.crowd]}</span></td></tr>`; });
   c += `</table>`;
   if (!rows.length) c = '<div class="card muted">아래 목록에서 비교할 숙소를 체크해 줘.</div>';
   document.getElementById('compare').innerHTML = `<div class="card" style="padding:0;overflow:auto">${c}</div>`;
+  // 추천 순위
+  const ranked = HOTELS.map(H=>{ const r=plan(H.k); return {H, r, s:scoreOf(H,r)}; }).sort((a,b)=>(b.s??-1)-(a.s??-1));
+  window.TOP5 = ranked.filter(x=>x.s!=null).slice(0,5).map(x=>x.H.k);
+  const maxP = Math.max(...HOTELS.map(priceOf).filter(Boolean));
+  document.getElementById('ranking').innerHTML = ranked.map((x,i)=>{ const p=priceOf(x.H); const km=KM(x.H,ui.dest.value);
+    const tags = []; if (x.r.mode==='walk') tags.push('도보권'); if (x.r.mode==='tech') tags.push('Tech Express 상시'); if (ACCESS[x.H.k][ui.dest.value].route && !ROUTE[ACCESS[x.H.k][ui.dest.value].route].allDay) tags.push('낮 셔틀 없음'); if (!p) tags.push(x.H.listed?'예약불가':'Booking 미등록');
+    return '<div class="rank" style="'+(SELECTED.has(x.H.k)?'background:#fff9db':'')+'"><div class="no">'+(x.s!=null?i+1:'-')+'</div><div><label style="cursor:pointer"><input type="checkbox" data-rk="'+x.H.k+'" '+(SELECTED.has(x.H.k)?'checked':'')+'> <b>'+x.H.name+'</b></label> <span class="muted">'+km.toFixed(1)+'km · '+x.r.label+'</span>'+tags.map(t=>'<span class="tag">'+t+'</span>').join('')+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px"><div class="muted">1박 '+(p?'₩'+p.toLocaleString():'-')+'<div class="meter"><div style="width:'+(p?p/maxP*100:0)+'%;background:#f08c00"></div></div></div><div class="muted">소요 '+(x.r.ok&&x.r.total!=null?x.r.total+'분':'불가')+' · <span class="pill c'+x.r.crowd+'">'+CROWD_TXT[x.r.crowd]+'</span><div class="meter"><div style="width:'+(x.r.ok&&x.r.total!=null?Math.min(100,x.r.total/75*100):100)+'%;background:#1971c2"></div></div></div></div></div>'+
+      '<div class="score" style="background:'+gradeColor(x.s)+'">'+(x.s??'-')+'</div></div>'; }).join('');
+  document.querySelectorAll('[data-rk]').forEach(e=>e.onchange=()=>{ e.checked?SELECTED.add(e.dataset.rk):SELECTED.delete(e.dataset.rk); render(); });
   // 혼잡 차트
   const mode = window.CMODE || 'shuttle';
   document.getElementById('crowdTabs').innerHTML = ['shuttle','tech','monorail','taxi'].map(m=>`<span class="tab ${m===mode?'act':''}" data-m="${m}">${{shuttle:'호텔 셔틀',tech:'Tech Express',monorail:'모노레일',taxi:'택시'}[m]}</span>`).join('') + `<span class="muted"> · ${ui.dir.value==='go'?'가는 길':'오는 길'}</span>`;
@@ -249,14 +310,14 @@ function render(){
   const list = HOTELS.map(H=>({H, r:plan(H.k)}));
   list.sort((a,b)=> SORT==='price' ? ((priceOf(a.H)??9e9)-(priceOf(b.H)??9e9)) : SORT==='time' ? ((a.r.ok?a.r.total:999)-(b.r.ok?b.r.total:999)) : a.H.name.localeCompare(b.H.name));
   document.getElementById('cnt').textContent = `(${HOTELS.length}곳, 정렬: ${{price:'가격',time:'소요시간',name:'이름'}[SORT]})`;
-  let a = `<tr><th></th><th data-s="name">숙소 ⇅</th><th data-s="price" class="num">1박 ⇅</th><th>${ui.dest.value==='lvcc'?'LVCC':'베네시안'} 가는 법</th><th data-s="time" class="num">소요 ⇅</th><th>평점</th></tr>`;
-  list.forEach(({H,r})=>{ a += `<tr class="${SELECTED.has(H.k)?'sel':''}"><td><input type="checkbox" data-k="${H.k}" ${SELECTED.has(H.k)?'checked':''}></td><td>${H.name}</td><td class="num">${priceCell(H)}</td><td>${r.label}</td><td class="num">${r.ok&&r.total!=null?r.total+'분':'-'}</td><td>${H.score||''}</td></tr>`; });
+  let a = `<tr><th></th><th data-s="name">숙소 ⇅</th><th data-s="price" class="num">1박 ⇅</th><th class="num">LVCC</th><th class="num">베네시안</th><th>${ui.dest.value==='lvcc'?'LVCC':'베네시안'} 가는 법</th><th data-s="time" class="num">소요 ⇅</th><th>평점</th></tr>`;
+  list.forEach(({H,r})=>{ a += `<tr class="${SELECTED.has(H.k)?'sel':''}"><td><input type="checkbox" data-k="${H.k}" ${SELECTED.has(H.k)?'checked':''}></td><td>${H.name}</td><td class="num">${priceCell(H)}</td><td class="num">${KM(H,'lvcc').toFixed(1)}km</td><td class="num">${KM(H,'ven').toFixed(1)}km</td><td>${r.label}</td><td class="num">${r.ok&&r.total!=null?r.total+'분':'-'}</td><td>${H.score||''}</td></tr>`; });
   const at = document.getElementById('all'); at.innerHTML = a;
   at.querySelectorAll('input[data-k]').forEach(e=>e.onchange=()=>{ e.checked?SELECTED.add(e.dataset.k):SELECTED.delete(e.dataset.k); render(); });
   at.querySelectorAll('th[data-s]').forEach(e=>e.onclick=()=>{ SORT=e.dataset.s; render(); });
   renderMap(); renderChecked();
 }
-Object.values(ui).forEach(e=>e.addEventListener('change', render));
+Object.values(ui).forEach(e=>e.addEventListener('change', render)); document.getElementById('w').addEventListener('input', render);
 // ---------- 시트 연동 ----------
 const AREA_POS = { 'LVCC West Hall':V.lvccW, 'LVCC North Hall':V.lvccN, 'LVCC Central Hall':V.lvccC, 'LVCC South Hall 1':V.lvccBus, 'LVCC South Hall 2':V.lvccBus, 'LVCC South Hall 3':V.lvccBus, 'LVCC Central Plaza':V.lvccTech, 'LVCC Grand Lobby':V.lvccTech, 'LVCC Silver 3':V.lvccTech, 'LVCC Diamond Lot':V.lvccW, 'Venetian':V.venExpo, 'Palazzo Tower':V.venExpo, 'Fontainebleau':V.foundry, 'ARIA':V.aria };
 const ckLayer = L.layerGroup().addTo(map); let CHECKED=[];
