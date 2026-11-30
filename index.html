@@ -160,7 +160,7 @@ const ui = { stay:document.getElementById('stay'), tGo:document.getElementById('
 let FOCUS=null, FDAY='lv', FDIR='go', LAYERS={mono:true, loop:true, tech:true, bus:true, food:false, ruler:false}, SORTK='score', SORTD=1;
 // ---------- map ----------
 let map, iw, AM, PinEl, ov={hotel:[], focus:[], stops:[], food:[], ck:[], ruler:[]};
-const LL = a => ({lat:a[0], lng:a[1]});
+const LL = a => Array.isArray(a) ? ({lat:a[0], lng:a[1]}) : (typeof a.lat==='function' ? {lat:a.lat(), lng:a.lng()} : a);
 const el = (cls, html, style) => { const d=document.createElement('div'); d.className=cls; d.innerHTML=html; if(style) d.style.cssText=style; return d; };
 function clear(k){ ov[k].forEach(o=>{ if (o.setMap) o.setMap(null); else o.map=null; }); ov[k]=[]; }
 function mk(pos, content, z, onClick, layer){ const m = new AM({map, position:LL(pos), content, zIndex:z||1, gmpClickable:!!onClick}); if (onClick) { content.style.cursor='pointer'; content.addEventListener('click', e=>{ e.stopPropagation(); onClick(e); }); } if (layer) ov[layer].push(m); return m; }
