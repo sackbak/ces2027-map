@@ -67,7 +67,7 @@
       <div class="muted">각 항목은 35개 숙소끼리 비교한 0~100점이야. 이동 = 해당 기준 왕복 소요(각 구간 가장 빠른 수단), 가격 = 총 숙박비, 컨디션 = 등급 50% + 평점 50%.</div>
     </div></details>
     <div id="focus"></div>
-    <details class="sec" open><summary>추천 숙소 순위 <span class="muted" id="rankTitle">(누르면 지도에 경로)</span></summary><div class="body" id="ranking" style="padding:0 6px 8px"></div></details>
+    <details class="sec" open><summary><span>숙소 순위 <span class="muted" id="rankTitle"></span></span><select id="rsort" onclick="event.stopPropagation()" style="margin-left:auto;margin-right:8px"><option value="rec">추천순</option><option value="price">가격 낮은순</option><option value="move">이동시간 짧은순</option><option value="star">등급 높은순</option><option value="rating">평점 높은순</option></select></summary><div class="body" id="ranking" style="padding:0 6px 8px"></div></details>
     <details class="sec"><summary>CES 무료 셔틀 운행표</summary><div class="body" id="shuttle"></div></details>
     <details class="sec"><summary>시간대별 예상 혼잡도</summary><div class="body" id="crowdBox"></div></details>
     <details class="sec"><summary>전체 숙소 목록 <span class="muted">(제목 누르면 정렬)</span></summary><div class="body" style="padding:0;max-height:520px;overflow:auto"><table id="all"></table></div></details>
@@ -251,9 +251,11 @@ function render(){
   computeParts();
   const VN = {all:'종합 (2일)', lv:'1일차 LVCC', vn:'2일차 베네시안', cs:'C Space'};
   const bar = (v,c,l) => '<div style="flex:1"><div class="muted" style="display:flex;justify-content:space-between"><span>'+l+'</span><b style="color:#212529">'+(v==null?'-':v)+'</b></div><div class="tbar" style="margin:1px 0"><div style="width:'+(v||0)+'%;background:'+c+'"></div></div></div>';
-  const ranked = HOTELS.map(H=>({H, p:PARTS[H.k], td:twoDay(H)})).sort((a,b)=>(b.p.s??-1)-(a.p.s??-1));
+  const RS = document.getElementById('rsort').value; const big=9e9;
+  const sorters = { rec:(a,b)=>(b.p.s??-1)-(a.p.s??-1), price:(a,b)=>(total(a.H)??big)-(total(b.H)??big), move:(a,b)=>a.p.mins-b.p.mins || (total(a.H)??big)-(total(b.H)??big), star:(a,b)=>(b.H.star||0)-(a.H.star||0) || (parseFloat(b.H.score)||0)-(parseFloat(a.H.score)||0), rating:(a,b)=>(parseFloat(b.H.score)||0)-(parseFloat(a.H.score)||0) || (b.H.star||0)-(a.H.star||0) };
+  const ranked = HOTELS.map(H=>({H, p:PARTS[H.k], td:twoDay(H)})).sort(sorters[RS]);
   const g=M(ui.tGo.value), bk=M(ui.tBack.value);
-  document.getElementById('rankTitle').textContent = '· '+VN[RVIEW]+' 기준 (누르면 지도에 경로)';
+  document.getElementById('rankTitle').textContent = '· '+VN[RVIEW]+' 기준';
   document.getElementById('gview').innerHTML = Object.entries({all:'전체 동선',lv:'LVCC',vn:'베네시안',cs:'C Space'}).map(([k,n])=>'<div class="tab '+(RVIEW===k?'act':'')+'" data-rv="'+k+'">'+n+'</div>').join('');
   document.getElementById('ranking').innerHTML = 
    ranked.map((x,i)=>{ const tp = total(x.H); let detail;
@@ -288,6 +290,7 @@ function render(){
   document.getElementById('foodList').innerHTML = '<table><tr><th>식당</th><th class="num">평점</th><th class="num">리뷰</th><th>가격</th></tr>'+foods.map((f,i)=>'<tr><td><a href="#" data-f="'+i+'">'+f.n+'</a><br><span class="muted">'+f.t+(f.h?' · 수 '+f.h:'')+'</span></td><td class="num"><b>'+(f.r??'-')+'</b></td><td class="num">'+(f.c||0).toLocaleString()+'</td><td>'+(f.p||'')+'</td></tr>').join('')+'</table>';
   document.querySelectorAll('[data-f]').forEach(x=>x.onclick=e=>{ e.preventDefault(); const f=foods[+x.dataset.f]; if(!map) return; map.panTo({lat:f.lat,lng:f.lng}); map.setZoom(17); iw.setContent(foodInfo(f)); iw.setPosition({lat:f.lat,lng:f.lng}); iw.open(map); });
 }
+document.getElementById('rsort').addEventListener('change', ()=>render());
 Object.values(ui).forEach(e=>{ e.addEventListener('input', ()=>{ render(); drawFocus(); }); e.addEventListener('change', ()=>{ render(); drawFocus(); }); });
 // ---------- sheet ----------
 const AREA_POS = {'LVCC West Hall':PL.t_lvcc_west,'LVCC North Hall':PL.t_lvcc_north,'LVCC Central Hall':PL.t_lvcc_central,'LVCC South Hall 1':PL.t_lvcc_south,'LVCC South Hall 2':PL.t_lvcc_south,'LVCC South Hall 3':PL.t_lvcc_south,'Venetian':PL.t_ven_expo,'Fontainebleau':PL.t_foundry,'ARIA':PL.t_cspace};
