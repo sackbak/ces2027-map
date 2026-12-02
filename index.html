@@ -54,7 +54,7 @@ h3{margin:14px 0 4px;font-size:15px} details.sec2{background:#fff;border-radius:
  <div class="muted" id="syncState">불러오는 중...</div>
  <div id="favList"></div>
  <h3>＋ 추가하기</h3>
- <div class="row"><input id="q" placeholder="가게 이름 검색 (영문 추천) 또는 구글맵 긴 링크 붙여넣기"><button class="plain" id="goSearch" style="flex:0 0 64px">검색</button></div>
+ <div class="row"><input id="q" placeholder="가게 이름만 영문으로 (예: Benihana) · 구글맵 긴 링크도 OK"><button class="plain" id="goSearch" style="flex:0 0 64px">검색</button></div>
  <div class="row"><button class="plain" id="pickBtn">🗺 지도에서 위치 찍기</button><button class="plain" id="hereBtn">📍 지금 여기</button></div>
  <div id="results"></div>
  <div id="addForm"><b>즐겨찾기에 추가</b>
@@ -92,7 +92,7 @@ const DEST = {
 };
 const OPTS = {
   lv:[
-    {m:'도보', t:'14분', d:'숙소에서 남쪽으로 1.2km. 노스홀 입구까지 거의 직선', tag:'추천'},
+    {m:'도보', t:'14분', d:'Paradise Rd 따라 남쪽으로 1.2km. 웨스트게이트 지나서 바로 노스홀', tag:'추천'},
     {m:'모노레일', t:'약 12분', d:'웨스트게이트역(도보 5분) → LVCC역 1정거장. 웨스트·센트럴·사우스홀 갈 때 편해. 유료($6.25, CES 등록 시 할인 패스)'},
     {m:'Vegas Loop', t:'약 10분', d:'웨스트게이트 Loop역 → LVCC 센트럴역. 유료(소액). LVCC 안 홀 간 이동은 무료'},
     {m:'우버', t:'2분 + 대기', d:'출근 시간 픽업 대기 5~15분. 걷는 게 더 빠를 때가 많아'}
@@ -129,7 +129,7 @@ function wins(kind, dow){
   if (kind==='air'){ if (dow===4||dow===5) return [[M('12:00'),M('19:00'),30]]; if (dow===6) return [[M('12:00'),M('17:00'),30]]; return []; }
   return []; }
 function status(kind, s){ const w = wins(kind, s.dow); let t = s.t; if (kind==='mono' && t<M('04:00')) t+=1440;
-  for (const [a,b,h] of w){ if (t>=a && t<=b){ const nx = a+Math.ceil((t-a)/h)*h; return {on:true, txt: kind==='mono'?'운행 중 · 4~8분 간격 · '+F(b)+'까지':'운행 중 · '+h+'분 간격 · 다음 약 '+F(Math.min(nx,b))+' · '+F(b)+'까지'}; } }
+  const last = w.length? w[w.length-1][1] : 0; for (const [a,b,h] of w){ if (t>=a && t<=b){ const nx = a+Math.ceil((t-a)/h)*h; return {on:true, txt: kind==='mono'?'운행 중 · 4~8분 간격 · '+F(b)+'까지':'운행 중 · 지금 '+h+'분 간격 · 다음 약 '+F(Math.min(nx,b))+' · 오늘 '+F(last)+'까지'}; } }
   const nxt = w.find(([a])=>a>t); return {on:false, txt: nxt? '운행 전/쉬는 시간 · 다음 운행 '+F(nxt[0])+'부터' : (w.length?'오늘 운행 종료':'이 날은 운행 안 함')}; }
 function renderLive(){ const s = sim(); const n = lvNow();
   document.getElementById('clock').textContent = '라스베가스 '+String(n.mo)+'/'+n.d+' '+F(n.t);
@@ -224,7 +224,7 @@ async function search(){ const q = document.getElementById('q').value.trim(); if
   box.innerHTML='<div class="muted">검색 중...</div>';
   try{ const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&bounded=1&viewbox=-115.32,36.25,-115.05,36.02&accept-language=ko,en&q='+encodeURIComponent(q)); const js = await r.json();
     const ref = me? [me.lat,me.lng] : D.HOTEL.pos;
-    box.innerHTML = js.length ? js.map((x,i)=>'<div class="res"><div><b>'+esc(x.name||x.display_name.split(',')[0])+'</b><div class="muted">'+esc(x.display_name.split(',').slice(1,3).join(','))+' · '+distKm(ref,[+x.lat,+x.lon]).toFixed(1)+'km</div></div><button data-pick="'+i+'">선택</button></div>').join('') : '<div class="warn">검색 결과 없음. 영어 가게 이름으로 다시 해보거나, 지도에서 위치를 직접 찍어줘.</div>';
+    js.sort((a,b)=>distKm(ref,[+a.lat,+a.lon])-distKm(ref,[+b.lat,+b.lon])); box.innerHTML = js.length ? js.map((x,i)=>'<div class="res"><div><b>'+esc(x.name||x.display_name.split(',')[0])+'</b><div class="muted">'+esc(x.display_name.split(',').slice(1,3).join(','))+' · '+distKm(ref,[+x.lat,+x.lon]).toFixed(1)+'km</div></div><button data-pick="'+i+'">선택</button></div>').join('') : '<div class="warn">검색 결과 없음. 영어 가게 이름으로 다시 해보거나, 지도에서 위치를 직접 찍어줘.</div>';
     box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ const x=js[+b.dataset.pick]; setPicked([+x.lat,+x.lon], x.name||x.display_name.split(',')[0]); box.innerHTML=''; });
   }catch(e){ box.innerHTML='<div class="warn">검색 서버 연결 실패. 지도에서 위치를 직접 찍어줘.</div>'; } }
 let PICK=null;
