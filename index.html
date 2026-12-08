@@ -68,7 +68,7 @@ h3{margin:14px 0 4px;font-size:15px} details.sec2{background:#fff;border-radius:
 </div>
 <div class="pane" id="pane-booth" style="display:none">
  <h3 style="margin-top:4px">📋 체크한 부스 <span id="boothCount"></span></h3>
- <div class="muted">체크리스트 시트에서 "볼 곳" 체크했거나 우선순위·담당·방문일·미팅을 적은 기업. 2분마다 자동 갱신. <a target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit">시트 열기 ↗</a> · <a target="_blank" href="https://www.ces.tech/media/nc4b3iqn/venetian-map-ces2027.pdf">베네시안 배치도 ↗</a></div>
+ <div class="muted">체크리스트 시트에서 "볼 곳" 체크했거나 우선순위·담당·방문일·미팅을 적은 기업. 2분마다 자동 갱신. <a target="_blank" href="https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/edit">시트 열기 ↗</a> · <a target="_blank" href="https://exhibitors.ces.tech/floorplan">CES 공식 평면도 ↗</a> · <a target="_blank" href="https://www.ces.tech/media/1kqatmqa/lvcc-map-ces-2027.pdf">LVCC 지도 ↗</a> · <a target="_blank" href="https://www.ces.tech/media/nc4b3iqn/venetian-map-ces2027.pdf">베네시안 지도 ↗</a></div>
  <div id="booths"></div>
 </div>
 <script>
@@ -249,7 +249,7 @@ async function loadBooths(){ try{ const tq=encodeURIComponent('select A,B,C,D,E,
   const rows = parseCSV(await r.text()).slice(1).filter(x=>x.length>6&&x[6]).map(x=>({pri:x[1],owner:x[2],day:x[3],meet:x[4],memo:x[5],name:x[6],cat:x[7],area:x[8],booth:x[9]}));
   const g={}; rows.forEach(c=>(g[c.area||'기타']=g[c.area||'기타']||[]).push(c));
   document.getElementById('boothCount').textContent='('+rows.length+')';
-  document.getElementById('booths').innerHTML = rows.length ? Object.keys(g).sort().map(a=>'<details class="sec2"><summary><b>'+esc(a)+'</b> · '+g[a].length+'곳</summary>'+g[a].sort((x,y)=>(x.booth||'').localeCompare(y.booth||'')).map(c=>'<div class="res"><div><b>'+esc(c.name)+'</b> <span class="muted">'+esc(c.booth||'')+'</span><div class="muted">'+[c.pri,c.owner,c.day,c.meet==='Y'?'미팅':''].filter(Boolean).map(esc).join(' · ')+'</div>'+(c.memo?'<div>'+esc(c.memo)+'</div>':'')+'</div></div>').join('')+'</details>').join('') : '<div class="muted">체크리스트 시트에서 "볼 곳" 체크하거나 담당·방문일을 적은 기업이 여기 홀별로 떠.</div>';
+  document.getElementById('booths').innerHTML = rows.length ? Object.keys(g).sort().map(a=>'<details class="sec2"><summary><b>'+esc(a)+'</b> · '+g[a].length+'곳</summary>'+g[a].sort((x,y)=>(x.booth||'').localeCompare(y.booth||'')).map(c=>'<div class="res"><div><b>'+esc(c.name)+'</b> <span class="muted">'+esc(c.booth||'')+'</span><div class="muted">'+[c.pri,c.owner,c.day,c.meet==='Y'?'미팅':''].filter(Boolean).map(esc).join(' · ')+'</div>'+(c.memo?'<div>'+esc(c.memo)+'</div>':'')+'</div><a class="mini" target="_blank" href="https://exhibitors.ces.tech/8_0/floorplan/index.cfm?st=exhibitor&sv='+encodeURIComponent(c.name)+'">공식 평면도 ↗</a></div>').join('')+'</details>').join('') : '<div class="muted">체크리스트 시트에서 "볼 곳" 체크하거나 담당·방문일을 적은 기업이 여기 홀별로 떠.</div>';
   if (map){ ckMarkers.forEach(m=>m.map=null); ckMarkers=[]; Object.entries(g).forEach(([a,arr])=>{ const p=AREA_POS[a]; if (p) ckMarkers.push(mk(p, lbl('✔ '+arr.length+'곳','#c92a2a'), 1800)); }); }
  }catch(e){} }
 // ---------- UI wiring ----------
