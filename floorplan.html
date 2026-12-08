@@ -90,8 +90,8 @@ let IDX=[];
 function buildIndex(){ IDX=[]; D.h.forEach(h=>h.b.forEach(b=>{ const [bn,ei]=b; if(ei>=0) IDX.push({n:D.ex[ei][0], h:h.id, hn:h.n, b:bn}); else if(D.uxByBooth[bn]) D.uxByBooth[bn].forEach(u=>IDX.push({n:u[0],h:h.id,hn:h.n,b:bn})); IDX.push({n:'부스 '+bn, h:h.id, hn:h.n, b:bn, booth:true}); })); }
 const q=document.getElementById('q'), sg=document.getElementById('sugg');
 q.addEventListener('input', ()=>{ const s=norm(q.value); if(s.length<2){ sg.style.display='none'; return; }
-  const seen=new Set(); const res=IDX.filter(x=>{ const hit = x.booth ? norm(x.b).startsWith(s) || norm(x.b)===s : norm(x.n).includes(s); if(!hit) return false; const k=x.n+'|'+x.b; if(seen.has(k)) return false; seen.add(k); return true; }).slice(0,30);
-  sg.innerHTML = res.length? res.map((x,i)=>'<div data-k="'+i+'">'+esc(x.n)+' <small>· '+esc(x.hn)+' · '+esc(x.b)+'</small></div>').join('') : '<div class="muted">결과 없음</div>'; sg.style.display='block';
+  const grp=new Map(); IDX.forEach(x=>{ const hit = x.booth ? norm(x.b).startsWith(s) : norm(x.n).includes(s); if(!hit) return; const k=x.n+'|'+x.h; if(!grp.has(k)) grp.set(k,{...x, cnt:1}); else grp.get(k).cnt++; }); const res=[...grp.values()].sort((a,b)=>(norm(a.n).startsWith(s)?0:1)-(norm(b.n).startsWith(s)?0:1)).slice(0,30);
+  sg.innerHTML = res.length? res.map((x,i)=>'<div data-k="'+i+'">'+esc(x.n)+' <small>· '+esc(x.hn)+' · '+esc(x.b)+(x.cnt>1?' 외 '+(x.cnt-1)+'개 부스':'')+'</small></div>').join('') : '<div class="muted">결과 없음</div>'; sg.style.display='block';
   sg.querySelectorAll('[data-k]').forEach(d=>d.onclick=()=>{ const x=res[+d.dataset.k]; sg.style.display='none'; q.blur(); draw(x.h, x.b); }); });
 document.addEventListener('click', e=>{ if(!document.getElementById('qwrap').contains(e.target)) sg.style.display='none'; });
 (async()=>{ const [r]=await Promise.all([fetch('floorplan-data.json?v=20261203'), loadCK()]); D=await r.json();
