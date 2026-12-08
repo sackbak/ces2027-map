@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CES 2027 참가기업 체크리스트</title><meta name="theme-color" content="#1f3864">
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#212529;background:#f1f3f5;font-size:14px}
+header{position:sticky;top:0;z-index:20;background:#1f3864;color:#fff;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header b{font-size:15px} header a{color:#ffd43b;font-size:12px;text-decoration:none} #who{margin-left:auto;font-size:12px;color:#dee2e6;cursor:pointer}
+nav{position:sticky;top:41px;z-index:19;display:flex;background:#fff;border-bottom:1px solid #dee2e6}
+nav button{flex:1;border:none;background:none;padding:11px 4px;font-size:14px;font-weight:700;color:#868e96;border-bottom:3px solid transparent}
+nav button.sel{color:#1f3864;border-bottom-color:#1f3864}
+main{max-width:1200px;margin:0 auto;padding:10px 12px 60px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 2px #0001} .kpi .v{font-size:22px;font-weight:800;color:#1f3864} .kpi .l{color:#868e96;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px}
+.card{background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 2px #0001;overflow:auto}
+.card h3{margin:2px 0 8px;font-size:14px;color:#1f3864}
+table{border-collapse:collapse;width:100%;font-size:12.5px} th,td{padding:5px 6px;border-bottom:1px solid #f1f3f5;text-align:left;white-space:nowrap} th{background:#f8f9fa;color:#495057;position:sticky;top:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.barc{position:relative} .bar{position:absolute;left:0;top:3px;bottom:3px;background:#e7f5ff;border-radius:3px;z-index:0} .barc span{position:relative;z-index:1}
+.hm{text-align:center} .muted{color:#868e96;font-size:12px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;background:#fff9db;border-radius:10px;padding:10px;margin-bottom:8px}
+.filters label{font-size:11px;color:#868e96;display:block;margin-bottom:2px} select,input,textarea{font-size:14px;padding:7px;border:1px solid #ced4da;border-radius:8px;width:100%;background:#fff}
+.res{background:#fff;border-radius:10px;padding:9px 11px;margin:6px 0;box-shadow:0 1px 2px #0001;display:flex;gap:10px;align-items:flex-start}
+.res .body{flex:1;min-width:0} .res b{font-size:14px} .tag{display:inline-block;background:#fff4e6;color:#d9480f;border-radius:8px;padding:1px 6px;font-size:11px;margin:2px 3px 0 0} .cat{color:#495057;font-size:12px}
+.intro{color:#868e96;font-size:12px;margin-top:3px;white-space:normal}
+.acts{display:flex;flex-direction:column;gap:4px} .btn{border:1px solid #1971c2;color:#1971c2;background:#fff;border-radius:8px;padding:5px 9px;font-weight:700;font-size:12px;white-space:nowrap;text-decoration:none;text-align:center;cursor:pointer}
+.btn.on{background:#2b8a3e;border-color:#2b8a3e;color:#fff} .btn.add{border-color:#f08c00;color:#f08c00} .btn.del{border-color:#e03131;color:#e03131}
+.cart{background:#fff;border-radius:10px;padding:10px 12px;margin:8px 0;box-shadow:0 1px 2px #0001}
+.cart .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:6px}
+.pill{display:inline-block;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;background:#e7f5ff;color:#1971c2;margin-right:3px}
+.pill.y{background:#ffe3e3;color:#c92a2a}
+#more{display:block;margin:10px auto;padding:10px 20px}
+.sync{font-size:12px;color:#868e96;margin:4px 0 8px}
+@media (max-width:600px){ .res{flex-direction:column} .acts{flex-direction:row;flex-wrap:wrap} }
+</style></head><body>
+<header><b>CES 2027 참가기업</b><a href="./">현장 지도</a><a href="floorplan.html">평면도</a><span id="who"></span></header>
+<nav><button data-t="sum" class="sel">📊 요약</button><button data-t="find">🔍 기업 찾기</button><button data-t="cart">🛒 장바구니 <span id="cartN"></span></button></nav>
+<main>
+<section id="t-sum"><div class="muted" id="sumNote"></div><div class="kpis" id="kpis"></div><div class="grid" id="sumGrid"></div></section>
+<section id="t-find" style="display:none">
+ <div class="filters"><div><label>국가</label><select id="fC"></select></div><div><label>구역</label><select id="fA"></select></div><div><label>카테고리</label><select id="fK"></select></div><div><label>관심분류</label><select id="fT"></select></div><div style="grid-column:span 2"><label>키워드 (기업명·소개)</label><input id="fQ" placeholder="예: robot, logistics, Hyundai"></div><div><label>보기</label><select id="fOnly"><option value="">전체</option><option value="cart">장바구니에 담은 것만</option><option value="no">안 담은 것만</option></select></div><div style="align-self:end"><button class="btn" id="fReset" style="width:100%">조건 초기화</button></div></div>
+ <div class="muted" id="fCount"></div><div id="fList"></div><button class="btn" id="more">더 보기</button>
+</section>
+<section id="t-cart" style="display:none">
+ <div class="kpis" id="cartKpis"></div>
+ <div class="filters"><div><label>담당</label><select id="cO"><option value="">전체</option></select></div><div><label>방문일</label><select id="cD"><option value="">전체</option></select></div><div><label>미팅</label><select id="cM"><option value="">전체</option><option>Y</option><option>N</option></select></div><div style="align-self:end"><button class="btn" id="cExport" style="width:100%">엑셀(CSV) 내려받기</button></div></div>
+ <div class="sync" id="sync"></div><div id="cList"></div>
+</section>
+</main>
+<script>
+const META = {"countryKR":{"United States":"미국","China":"중국","South Korea":"한국","Taiwan":"대만","France":"프랑스","Hong Kong SAR":"홍콩","Japan":"일본","Canada":"캐나다","Turkey":"튀르키예","Germany":"독일","Netherlands":"네덜란드","Singapore":"싱가포르","United Kingdom":"영국","Switzerland":"스위스","Belgium":"벨기에","Israel":"이스라엘","India":"인도","Australia":"호주","Austria":"오스트리아","Poland":"폴란드"},"catKR":{"Artificial Intelligence":"인공지능(AI)","IoT/Sensors":"IoT·센서","Smart Home & Appliances":"스마트홈·가전","Robotics":"로보틱스","Startups":"스타트업","Vehicle Tech & Advanced Mobility":"차량기술·모빌리티","Lifestyle":"라이프스타일","Accessories":"액세서리","Health":"헬스케어","Sourcing & Manufacturing":"소싱·제조","Home Entertainment & Office Hardware":"홈엔터·오피스 기기","Audio":"오디오","Enterprise":"엔터프라이즈","Video & Display":"비디오·디스플레이","Retail/E-Commerce":"리테일·이커머스","Sustainability":"지속가능성","Gaming & Esports":"게임·e스포츠","Energy Future":"에너지","Smart Communities":"스마트시티","Construction & Industrial Tech":"건설·산업기술","Content & Entertainment":"콘텐츠·엔터테인먼트","XR & Spatial Computing":"XR·공간컴퓨팅","Computing":"컴퓨팅","Fitness":"피트니스","Cloud Computing":"클라우드","Imaging":"이미징","Marketing & Advertising":"마케팅·광고","Drones":"드론","Next G & Wireless":"차세대 통신·무선","EdTech":"에듀테크","Sports":"스포츠","Supply & Logistics":"공급망·물류","Cybersecurity":"사이버보안","Longevity":"장수·노화","Accessibility":"접근성","Streaming":"스트리밍","Travel & Tourism":"여행·관광","Fashion Tech":"패션테크","Beauty Tech":"뷰티테크","AgTech":"애그테크","Biotech":"바이오","Food Tech":"푸드테크","Space Tech":"우주기술","Pet & Animal Tech":"펫테크","Additive Manufacturing & 3D Printing":"3D프린팅·적층제조","Fintech":"핀테크","Quantum":"양자","Blockchain & Digital Assets":"블록체인·디지털자산","Investment & Venture Capital":"투자·VC"},"areas":[["LVCC","LVCC Central Hall"],["LVCC","LVCC North Hall"],["LVCC","LVCC South Hall 1"],["LVCC","LVCC South Hall 2"],["LVCC","LVCC South Hall 3"],["LVCC","LVCC West Hall"],["LVCC","LVCC 기타 구역"],["Venetian","Venetian"],["호텔·기타","ARIA"],["호텔·기타","Fontainebleau"],["호텔·기타","Westgate"],["호텔·기타","Encore"],["호텔·기타","Wynn"],["호텔·기타","Cosmopolitan"],["호텔·기타","Resorts World"],["호텔·기타","Bellagio"],["호텔·기타","Vdara"],["호텔·기타","Beach Lot"]],"tags":["한국","로보틱스","혁신상","물류","AI반도체/NPU","투자/VC"]};
+const SHEET_ID='1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA', LOG_GID='385290737';
+const FORM_POST='https://docs.google.com/forms/d/e/1FAIpQLSerdWUIUF29blKJQDkCvIIvKr4gK0RgFZbRBgrQ9_OiVCZtjw/formResponse', FORM_ENTRY='entry.1635719893';
+const OWNERS=['윤동욱님','강석빈님(전략)','차민정님(투자)','강석빈님(전략)+차민정님(투자)','전원'], DAYS=['1일차 (1/6 수)','2일차 (1/7 목)','3일차 (1/8 금)'], PRI=['상','중','하'];
+let EX=[], CART={}, WHO=localStorage.getItem('who')||'';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9가-힣]/g,'');
+const cKR=c=>META.countryKR[c]||c, kKR=k=>META.catKR[k]||k;
+const cats=e=>e.k? e.k.split(';').map(s=>s.trim()).filter(Boolean):[];
+const tagsOf=e=>e.t? e.t.split(',').map(s=>s.trim()).filter(Boolean):[];
+const areaKey=a=>{ for (const [g,h] of META.areas){ if (h && a.startsWith(h)) return h; } return a.startsWith('LVCC')?'LVCC 기타 구역':(a||'(미기재)'); };
+function parseCSV(t){ const rows=[]; let row=[],c='',q=false; for(let i=0;i<t.length;i++){const ch=t[i]; if(q){ if(ch=='"'){ if(t[i+1]=='"'){c+='"';i++;} else q=false;} else c+=ch;} else if(ch=='"') q=true; else if(ch==','){row.push(c);c='';} else if(ch=='\n'){row.push(c);rows.push(row);row=[];c='';} else if(ch!='\r') c+=ch;} if(c||row.length){row.push(c);rows.push(row);} return rows; }
+// ---------- tabs ----------
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('sel',x===b)); ['sum','find','cart'].forEach(t=>document.getElementById('t-'+t).style.display=t===b.dataset.t?'block':'none'); if(b.dataset.t==='cart') renderCart(); if(b.dataset.t==='sum') renderSum(); });
+function renderWho(){ document.getElementById('who').textContent = WHO? WHO+' (바꾸기)' : '이름 설정'; }
+document.getElementById('who').onclick=()=>{ const w=prompt('이름 (예: 강석빈 / 차민정 / 윤동욱)', WHO||''); if(w){ WHO=w.trim(); localStorage.setItem('who',WHO); renderWho(); } };
+function needWho(){ if (WHO) return true; const w=prompt('누가 담는지 이름을 적어줘 (예: 강석빈)'); if(!w) return false; WHO=w.trim(); localStorage.setItem('who',WHO); renderWho(); return true; }
+// ---------- cart storage (shared, Google Form log) ----------
+function applyLog(rows){ const f={}; rows.forEach(r=>{ let o; try{o=JSON.parse(r[1]);}catch(e){return;} if(!o||o.kind!=='cart'||!o.id) return; if(o.act==='add') f[o.id]={...o}; else if(o.act==='upd'&&f[o.id]) Object.assign(f[o.id], o, {act:'add'}); else if(o.act==='del') delete f[o.id]; }); return f; }
+async function loadCart(){ try{ const r=await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+LOG_GID+'&_='+Date.now()); const rows=parseCSV(await r.text()).slice(1).filter(x=>x.length>=2&&x[1]); CART=applyLog(rows); localStorage.setItem('cartCache',JSON.stringify(CART)); document.getElementById('sync').textContent='셋이 공유 중 · 동기화 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}); }catch(e){ CART=JSON.parse(localStorage.getItem('cartCache')||'{}'); document.getElementById('sync').textContent='오프라인 · 저장된 목록 표시 중'; }
+  document.getElementById('cartN').textContent='('+Object.keys(CART).length+')'; if(document.getElementById('t-cart').style.display!=='none') renderCart(); if(document.getElementById('t-find').style.display!=='none') renderFind(false); }
+async function send(o){ const body=new URLSearchParams(); body.set(FORM_ENTRY, JSON.stringify(o)); try{ await fetch(FORM_POST,{method:'POST',mode:'no-cors',body}); }catch(e){ alert('저장 실패. 인터넷 연결 확인'); } setTimeout(loadCart,2500); setTimeout(loadCart,8000); }
+const inCart=n=>Object.values(CART).find(c=>norm(c.n)===norm(n));
+function addCart(e){ if(!needWho()) return; if(inCart(e.n)) return; const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); const rec={kind:'cart',act:'add',id,n:e.n,owner:'',pri:'',day:'',meet:'',memo:'',by:WHO}; CART[id]=rec; send(rec); document.getElementById('cartN').textContent='('+Object.keys(CART).length+')'; renderFind(false); }
+function updCart(id, patch){ Object.assign(CART[id], patch); send({kind:'cart',act:'upd',id,...patch,by:WHO}); }
+function delCart(id){ const c=CART[id]; if(!confirm('"'+c.n+'" 장바구니에서 뺄까? (셋 다한테서 빠져)')) return; send({kind:'cart',act:'del',id,by:WHO}); delete CART[id]; renderCart(); document.getElementById('cartN').textContent='('+Object.keys(CART).length+')'; }
+// ---------- summary ----------
+function countBy(arr, fn){ const m=new Map(); arr.forEach(e=>{ const ks=fn(e); (Array.isArray(ks)?ks:[ks]).forEach(k=>{ if(k===undefined) return; m.set(k,(m.get(k)||0)+1); }); }); return m; }
+function barTable(title, rows, total, cols){ const mx=Math.max(1,...rows.map(r=>r[1])); return '<div class="card"><h3>'+title+'</h3><table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td class="n barc"><div class="bar" style="width:'+(r[1]/mx*100)+'%"></div><span>'+r[1].toLocaleString()+'</span></td><td class="n">'+(r[1]/total*100).toFixed(1)+'%</td></tr>').join('')+'</table></div>'; }
+function heat(title, rowsK, colsK, getRow, getCol, labelRow){ const m={}; EX.forEach(e=>{ const rs=getRow(e), cs=getCol(e); (Array.isArray(rs)?rs:[rs]).forEach(r=>{ if(!rowsK.includes(r)) return; const c=colsK.includes(cs)?cs:'기타'; m[r+'|'+c]=(m[r+'|'+c]||0)+1; }); }); const allC=[...colsK,'기타']; const mx=Math.max(1,...Object.values(m));
+  return '<div class="card" style="grid-column:1/-1"><h3>'+title+'</h3><table><tr><th></th>'+allC.map(c=>'<th class="hm">'+esc(c.replace('LVCC ',''))+'</th>').join('')+'</tr>'+rowsK.map(r=>'<tr><td>'+esc(labelRow(r))+'</td>'+allC.map(c=>{ const v=m[r+'|'+c]||0; return '<td class="hm" style="background:rgba(25,113,194,'+(v/mx*0.75).toFixed(2)+');color:'+(v/mx>0.5?'#fff':'#212529')+'">'+(v||'')+'</td>'; }).join('')+'</tr>').join('')+'</table></div>'; }
+function renderSum(){ const T=EX.length; const ctry=countBy(EX,e=>e.c||'(미기재)'); const area=countBy(EX,e=>areaKey(e.a)); const cat=countBy(EX,cats); const tag=countBy(EX,tagsOf);
+  const carts=Object.values(CART);
+  document.getElementById('kpis').innerHTML=[['전체 기업',T],['참가 국가',[...ctry.keys()].filter(k=>k!=='(미기재)').length],['전시 장소(구역)',area.size],['카테고리',cat.size],['한국 기업',ctry.get('South Korea')||0],['혁신상 기업',tag.get('혁신상')||0],['🛒 장바구니',carts.length],['미팅 Y',carts.filter(c=>c.meet==='Y').length]].map(([l,v])=>'<div class="kpi"><div class="v">'+v.toLocaleString()+'</div><div class="l">'+l+'</div></div>').join('');
+  const top=(m,n)=>[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n);
+  const ct=top(ctry,20); const rest=T-ct.reduce((s,x)=>s+x[1],0);
+  let h=barTable('① 국가별 참가기업 (상위 20)', ct.map(([k,v])=>[cKR(k)+(cKR(k)!==k?' · '+k:''),v]).concat([['기타 국가',rest]]), T, ['국가','기업 수','비중']);
+  const aRows=META.areas.map(([g,hh])=>[hh,area.get(hh)||0]).filter(r=>r[1]>0); h+=barTable('② 전시 구역별 참가기업', aRows.map(([k,v])=>[k,v]), T, ['구역','기업 수','비중']);
+  h+=barTable('③ 카테고리별 참가기업 (기업당 복수)', top(cat,49).map(([k,v])=>[kKR(k),v]), T, ['카테고리','기업 수','전체 대비']);
+  h+=barTable('⑥ 관심분류(우리 팀 태그)별', META.tags.map(t=>[t,tag.get(t)||0]), T, ['관심분류','기업 수','전체 대비']);
+  const byO=o=>carts.filter(c=>(c.owner||'').includes(o.replace('님(전략)','').replace('님(투자)','').replace('님',''))||c.owner==='전원').length;
+  h+='<div class="card"><h3>⑦ 우리 장바구니 현황</h3><table><tr><th>항목</th><th>기업 수</th></tr>'+[['담긴 기업',carts.length],['윤동욱님',byO('윤동욱님')],['강석빈님',byO('강석빈님')],['차민정님',byO('차민정님')],['우선순위 상',carts.filter(c=>c.pri==='상').length],['1일차',carts.filter(c=>(c.day||'').startsWith('1일차')).length],['2일차',carts.filter(c=>(c.day||'').startsWith('2일차')).length],['3일차',carts.filter(c=>(c.day||'').startsWith('3일차')).length],['미팅 Y',carts.filter(c=>c.meet==='Y').length]].map(r=>'<tr><td>'+r[0]+'</td><td class="n">'+r[1]+'</td></tr>').join('')+'</table></div>';
+  const mainAreas=['LVCC Central Hall','LVCC North Hall','LVCC South Hall 1','LVCC South Hall 2','LVCC South Hall 3','LVCC West Hall','Venetian'];
+  h+=heat('④ 어느 구역에 어떤 카테고리가 많나? (상위 12개 카테고리 × 구역)', top(cat,12).map(x=>x[0]), mainAreas, cats, e=>areaKey(e.a), kKR);
+  h+=heat('⑤ 주요 국가 기업은 어디에 있나? (상위 8개국 × 구역)', top(ctry,8).map(x=>x[0]), mainAreas, e=>e.c||'(미기재)', e=>areaKey(e.a), cKR);
+  document.getElementById('sumGrid').innerHTML=h; }
+// ---------- find ----------
+let FIND=[], SHOWN=60;
+function fillFilters(){ const opt=(arr,lab)=>'<option value="">(전체)</option>'+arr.map(v=>'<option value="'+esc(v)+'">'+esc(lab?lab(v):v)+'</option>').join('');
+  const ctry=[...countBy(EX,e=>e.c).entries()].filter(x=>x[0]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  document.getElementById('fC').innerHTML=opt(ctry, c=>cKR(c)+(cKR(c)!==c?' ('+c+')':''));
+  document.getElementById('fA').innerHTML=opt(META.areas.map(x=>x[1]));
+  document.getElementById('fK').innerHTML=opt([...countBy(EX,cats).entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]), kKR);
+  document.getElementById('fT').innerHTML=opt(META.tags); }
+function renderFind(reset){ if(reset) SHOWN=60; const c=fC.value, a=fA.value, k=fK.value, t=fT.value, q=norm(fQ.value), only=fOnly.value;
+  FIND=EX.filter(e=>(!c||e.c===c)&&(!a||areaKey(e.a)===a)&&(!k||cats(e).includes(k))&&(!t||tagsOf(e).includes(t))&&(!q||norm(e.n+' '+e.i).includes(q))&&(!only||(only==='cart'?!!inCart(e.n):!inCart(e.n))));
+  document.getElementById('fCount').textContent='검색 결과 '+FIND.length.toLocaleString()+'개';
+  document.getElementById('fList').innerHTML=FIND.slice(0,SHOWN).map((e,i)=>{ const ic=inCart(e.n); return '<div class="res"><div class="body"><b>'+esc(e.n)+'</b> <span class="muted">'+esc(cKR(e.c))+' · '+esc(e.a)+(e.b?' · '+esc(e.b):'')+'</span><div>'+tagsOf(e).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</div><div class="cat">'+cats(e).slice(0,4).map(kKR).map(esc).join(' · ')+'</div><div class="intro">'+esc(e.i)+'</div></div><div class="acts">'+(ic?'<span class="btn on">✓ 담김</span>':'<button class="btn add" data-add="'+i+'">🛒 담기</button>')+'<a class="btn" href="floorplan.html?q='+encodeURIComponent(e.n)+'">평면도</a></div></div>'; }).join('');
+  document.getElementById('more').style.display = FIND.length>SHOWN?'block':'none';
+  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addCart(FIND[+b.dataset.add])); }
+['fC','fA','fK','fT','fOnly'].forEach(id=>document.getElementById(id).onchange=()=>renderFind(true));
+let qT; fQ.oninput=()=>{ clearTimeout(qT); qT=setTimeout(()=>renderFind(true),200); };
+document.getElementById('more').onclick=()=>{ SHOWN+=60; renderFind(false); };
+document.getElementById('fReset').onclick=()=>{ ['fC','fA','fK','fT','fOnly'].forEach(id=>document.getElementById(id).value=''); fQ.value=''; renderFind(true); };
+// ---------- cart ----------
+const sel=(id,f,vals,v)=>'<select data-u="'+id+'" data-f="'+f+'"><option value="">-</option>'+vals.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
+function renderCart(){ const all=Object.values(CART); const o=cO.value, d=cD.value, m=cM.value;
+  const list=all.filter(c=>(!o||(c.owner||'')===o)&&(!d||c.day===d)&&(!m||(c.meet||'N')===m)).sort((a,b)=>(PRI.indexOf(a.pri)+9*(a.pri?0:1))-(PRI.indexOf(b.pri)+9*(b.pri?0:1)) || (a.day||'z').localeCompare(b.day||'z'));
+  const cnt=f=>all.filter(f).length; const has=n=>c=>(c.owner||'').includes(n)||c.owner==='전원';
+  document.getElementById('cartKpis').innerHTML=[['담긴 기업',all.length],['윤동욱님',cnt(has('윤동욱'))],['강석빈님',cnt(has('강석빈'))],['차민정님',cnt(has('차민정'))],['1일차',cnt(c=>(c.day||'').startsWith('1일차'))],['2일차',cnt(c=>(c.day||'').startsWith('2일차'))],['3일차',cnt(c=>(c.day||'').startsWith('3일차'))],['미팅 Y',cnt(c=>c.meet==='Y')]].map(([l,v])=>'<div class="kpi"><div class="v">'+v+'</div><div class="l">'+l+'</div></div>').join('');
+  const exOf=n=>EX.find(e=>norm(e.n)===norm(n))||{};
+  document.getElementById('cList').innerHTML = list.length? list.map(c=>{ const e=exOf(c.n); return '<div class="cart"><div style="display:flex;justify-content:space-between;gap:8px"><div><b>'+esc(c.n)+'</b> <span class="muted">'+esc(cKR(e.c||''))+' · '+esc(e.a||'')+(e.b?' · '+esc(e.b):'')+'</span><div>'+tagsOf(e).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</div></div><div class="acts"><a class="btn" href="floorplan.html?q='+encodeURIComponent(c.n)+'">평면도</a><button class="btn del" data-del="'+c.id+'">빼기</button></div></div>'+
+   '<div class="row"><div><span class="muted">담당</span>'+sel(c.id,'owner',OWNERS,c.owner)+'</div><div><span class="muted">우선순위</span>'+sel(c.id,'pri',PRI,c.pri)+'</div><div><span class="muted">방문일</span>'+sel(c.id,'day',DAYS,c.day)+'</div><div><span class="muted">비즈니스 미팅</span>'+sel(c.id,'meet',['Y','N'],c.meet)+'</div></div>'+
+   '<div style="margin-top:6px"><input data-memo="'+c.id+'" value="'+esc(c.memo||'')+'" placeholder="메모 (입력 후 다른 곳 누르면 저장)"></div><div class="muted" style="margin-top:4px">'+esc(c.by||'')+' 담음</div></div>'; }).join('') : '<div class="muted" style="padding:20px;text-align:center">비어 있어. 🔍 기업 찾기에서 🛒 담기를 눌러줘.</div>';
+  document.querySelectorAll('[data-u]').forEach(s=>s.onchange=()=>updCart(s.dataset.u,{[s.dataset.f]:s.value}));
+  document.querySelectorAll('[data-memo]').forEach(i=>i.onchange=()=>updCart(i.dataset.memo,{memo:i.value}));
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delCart(b.dataset.del)); }
+['cO','cD','cM'].forEach(id=>document.getElementById(id).onchange=renderCart);
+document.getElementById('cO').innerHTML+=OWNERS.map(o=>'<option>'+o+'</option>').join(''); document.getElementById('cD').innerHTML+=DAYS.map(o=>'<option>'+o+'</option>').join('');
+document.getElementById('cExport').onclick=()=>{ const exOf=n=>EX.find(e=>norm(e.n)===norm(n))||{}; const rows=[['기업명','담당','우선순위','방문일','비즈니스 미팅','메모','국가','구역','부스번호','관심분류','카테고리']].concat(Object.values(CART).map(c=>{ const e=exOf(c.n); return [c.n,c.owner,c.pri,c.day,c.meet,c.memo,e.c,e.a,e.b,e.t,e.k]; }));
+  const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='CES2027_장바구니.csv'; a.click(); };
+// ---------- boot ----------
+(async()=>{ renderWho(); CART=JSON.parse(localStorage.getItem('cartCache')||'{}');
+  const j=await (await fetch('exhibitors.json?v=20261203')).json(); EX=j.d.map(r=>({n:r[0],c:r[1],a:r[2],b:r[3],t:r[4],k:r[5],i:r[6]}));
+  document.getElementById('sumNote').textContent='CES 공식 참가기업 '+EX.length.toLocaleString()+'개 ('+j.v+' 기준) · 장바구니는 셋이 실시간 공유';
+  fillFilters(); renderSum(); renderFind(true); await loadCart(); renderSum(); setInterval(loadCart, 30000); })();
+</script></body></html>

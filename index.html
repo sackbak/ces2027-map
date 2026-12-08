@@ -39,7 +39,7 @@ h3{margin:14px 0 4px;font-size:15px} details.sec2{background:#fff;border-radius:
 <header><b>CES 2027 현장</b><span id="clock"></span></header>
 <div id="mapwrap"><div id="map"></div><button id="locBtn" title="내 위치">📍</button>
 <div class="legend">🔵 숙소 · 🔴 전시장 · ★ 즐겨찾기 · <span style="color:#7048e8">M</span> 모노레일 · <span style="color:#0c8599">L</span> Loop · <span style="color:#f76707">T</span> Tech Express · <span style="color:#2b8a3e">B</span> 셔틀</div></div>
-<div class="tabs"><button data-tab="route" class="sel">🧭 경로</button><button data-tab="live">🚌 교통</button><button data-tab="food">🍽 맛집</button><button data-tab="booth">📋 부스</button><a class="tablink" href="floorplan.html">🗺 평면도</a></div>
+<div class="tabs"><button data-tab="route" class="sel">🧭 경로</button><button data-tab="live">🚌 교통</button><button data-tab="food">🍽 맛집</button><button data-tab="booth">📋 부스</button><a class="tablink" href="floorplan.html">🗺 평면도</a><a class="tablink" href="checklist.html" style="color:#2b8a3e">📋 기업</a></div>
 <div class="pane" id="pane-route">
  <div class="seg"><button id="fromHotel" class="sel">🏨 숙소에서</button><button id="fromMe">📍 내 위치에서</button></div>
  <div class="seg"><button data-dest="lv" class="sel">LVCC</button><button data-dest="vn">베네시안</button><button data-dest="cs">C Space</button><button data-dest="las">공항</button></div>
@@ -194,7 +194,7 @@ function locate(){ if (!navigator.geolocation){ alert('이 브라우저는 위�
 // ---------- favorites (shared via Google Form → Sheet) ----------
 let FAV = {}, WHO = localStorage.getItem('who')||'', FAVLOG_N=0;
 function parseCSV(t){ const rows=[]; let row=[],cur='',q=false; for (let i=0;i<t.length;i++){ const c=t[i]; if(q){ if(c=='"'){ if(t[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=c; } else if(c=='"') q=true; else if(c==','){row.push(cur);cur='';} else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur='';} else if(c!='\r') cur+=c; } if(cur||row.length){row.push(cur);rows.push(row);} return rows; }
-function applyLog(rows){ const f={}; rows.forEach(r=>{ let o; try{ o=JSON.parse(r[1]); }catch(e){ return; } if(!o||!o.id) return; if (o.act==='add') f[o.id]={...o, ts:r[0]}; else if (o.act==='upd' && f[o.id]) f[o.id]={...f[o.id], ...o, act:'add'}; else if (o.act==='del') delete f[o.id]; }); return f; }
+function applyLog(rows){ const f={}; rows.forEach(r=>{ let o; try{ o=JSON.parse(r[1]); }catch(e){ return; } if(!o||!o.id||o.kind==='cart') return; if (o.act==='add') f[o.id]={...o, ts:r[0]}; else if (o.act==='upd' && f[o.id]) f[o.id]={...f[o.id], ...o, act:'add'}; else if (o.act==='del') delete f[o.id]; }); return f; }
 async function loadFav(){ try{ const r = await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+FAV_GID+'&_='+Date.now()); const rows = parseCSV(await r.text()).slice(1).filter(x=>x.length>=2 && x[1]);
     FAV = applyLog(rows); localStorage.setItem('favCache', JSON.stringify(FAV)); document.getElementById('syncState').textContent='동기화 '+F(lvNow().t)+' (LV)'; } catch(e){ FAV = JSON.parse(localStorage.getItem('favCache')||'{}'); document.getElementById('syncState').textContent='오프라인 · 저장된 목록 표시 중'; }
   renderFav(); drawFavs(); }
