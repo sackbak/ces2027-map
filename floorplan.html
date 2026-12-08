@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>CES 2027 평면도</title><meta name="theme-color" content="#1f3864">
+<style>
+*{box-sizing:border-box} html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#212529}
+body{display:flex;flex-direction:column}
+header{background:#1f3864;color:#fff;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+header b{font-size:15px;margin-right:4px} header a{color:#ffd43b;font-size:12px}
+select,input{font-size:14px;padding:7px 8px;border-radius:8px;border:1px solid #ced4da}
+#hall{flex:1 1 200px;min-width:0} #qwrap{position:relative;flex:1 1 220px}
+#q{width:100%} #sugg{position:absolute;top:100%;left:0;right:0;background:#fff;color:#212529;border-radius:8px;box-shadow:0 4px 14px #0003;z-index:30;max-height:50vh;overflow:auto;display:none}
+#sugg div{padding:8px 10px;border-bottom:1px solid #f1f3f5;font-size:13px;cursor:pointer} #sugg div:hover{background:#e7f5ff} #sugg small{color:#868e96}
+#bar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:#f8f9fa;border-bottom:1px solid #dee2e6;font-size:12px;flex-wrap:wrap}
+#bar label{display:flex;gap:4px;align-items:center} .lg{display:inline-block;width:11px;height:11px;border:1px solid #868e96;vertical-align:middle;margin-right:2px}
+#wrap{flex:1;position:relative;overflow:hidden;background:#eef1f4;touch-action:none}
+svg{width:100%;height:100%;display:block;cursor:grab}
+.bt{stroke:#adb5bd;stroke-width:.6;vector-effect:non-scaling-stroke;fill:#f8f9fa}
+.bt.as{fill:#fff;stroke:#748ffc}
+.bt.ck{fill:#ffd8a8;stroke:#f76707;stroke-width:1.5}
+.bt.mt{fill:#ffa8a8;stroke:#e03131;stroke-width:1.5}
+.bt.hi{fill:#ffe066;stroke:#f08c00;stroke-width:3}
+.bt:hover{fill:#d0ebff}
+.lb{font-size:10px;fill:#343a40;pointer-events:none;text-anchor:middle;dominant-baseline:middle}
+#zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
+#zoom button{width:40px;height:40px;border-radius:50%;border:none;background:#fff;box-shadow:0 2px 6px #0003;font-size:18px}
+#info{position:absolute;left:8px;right:8px;bottom:8px;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0004;padding:10px 12px;display:none;z-index:6;max-height:45%;overflow:auto;font-size:13px}
+#info b{font-size:15px} #info .x{float:right;border:none;background:#f1f3f5;border-radius:8px;padding:4px 8px}
+.muted{color:#868e96;font-size:12px} .tag{display:inline-block;background:#fff4e6;color:#d9480f;border-radius:8px;padding:1px 6px;font-size:11px;margin:2px 2px 0 0}
+#load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#495057;font-size:14px}
+</style></head><body>
+<header><b>CES 2027 평면도</b><select id="hall"></select><div id="qwrap"><input id="q" placeholder="기업명 또는 부스번호 검색 (전체 홀)" autocomplete="off"><div id="sugg"></div></div><a href="./">← 현장 지도</a></header>
+<div id="bar"><label><input type="checkbox" id="onlyCk"> 우리 체크 기업만 이름 표시</label>
+<span><span class="lg" style="background:#ffd8a8;border-color:#f76707"></span>체크(볼 곳·담당·방문일)</span><span><span class="lg" style="background:#ffa8a8;border-color:#e03131"></span>미팅</span><span><span class="lg" style="background:#fff;border-color:#748ffc"></span>참가기업</span><span><span class="lg"></span>미배정</span>
+<span class="muted" id="stat"></span></div>
+<div id="wrap"><div id="load">평면도 불러오는 중...</div><svg id="svg"><g id="g"></g></svg>
+<div id="zoom"><button id="zin">＋</button><button id="zout">－</button><button id="zfit">⤢</button></div>
+<div id="info"></div></div>
+<script>
+const SHEET='1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA';
+let D=null, CK={}, cur=null, vb=null, full=null;
+const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9가-힣]/g,'');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const svg=document.getElementById('svg'), g=document.getElementById('g');
+function parseCSV(t){ const rows=[]; let row=[],c='',q=false; for(let i=0;i<t.length;i++){const ch=t[i]; if(q){ if(ch=='"'){ if(t[i+1]=='"'){c+='"';i++;} else q=false;} else c+=ch;} else if(ch=='"') q=true; else if(ch==','){row.push(c);c='';} else if(ch=='\n'){row.push(c);rows.push(row);row=[];c='';} else if(ch!='\r') c+=ch;} if(c||row.length){row.push(c);rows.push(row);} return rows; }
+async function loadCK(){ try{ const tq=encodeURIComponent("select A,B,C,D,E,F,G,J where A = TRUE or B <> '' or C <> '' or D <> '' or E = 'Y'"); const r=await fetch('https://docs.google.com/spreadsheets/d/'+SHEET+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('참가기업')+'&tq='+tq+'&_='+Date.now()); const rows=parseCSV(await r.text()).slice(1); CK={}; rows.forEach(x=>{ if(x[6]) CK[norm(x[6])]={pri:x[1],owner:x[2],day:x[3],meet:x[4],memo:x[5],booth:x[7]}; }); }catch(e){} }
+function ckFor(name, booth){ const c=CK[norm(name)]; if(c) return c; if(booth){ for (const k in CK){ const bl=(CK[k].booth||'').split(/,\s*/); if (bl.includes(booth)) return CK[k]; } } return null; }
+function bbox(p){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<p.length;i+=2){ x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1]); } return [x0,y0,x1,y1]; }
+function setVB(v){ vb=v; svg.setAttribute('viewBox', v.join(' ')); }
+function draw(hid, hiBooth){ const h=D.h.find(x=>x.id===hid); if(!h) return; cur=h; document.getElementById('hall').value=hid; const only=document.getElementById('onlyCk').checked;
+  let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9, html='', lab='', nCk=0, nEx=0; const ckIdx=[];
+  h.b.forEach((b,i)=>{ const [bn,ei,p]=b; const bb=bbox(p); X0=Math.min(X0,bb[0]);Y0=Math.min(Y0,bb[1]);X1=Math.max(X1,bb[2]);Y1=Math.max(Y1,bb[3]);
+    const ex = ei>=0? D.ex[ei] : null; let name = ex? ex[0] : ''; let uxn = null; if(!ex){ uxn = D.uxByBooth[bn]; if (uxn) name = uxn.map(u=>u[0]).join(', '); }
+    const ck = name ? (ex? ckFor(name,bn) : (uxn||[]).map(u=>ckFor(u[0],bn)).find(Boolean)) : null;
+    const cls = 'bt'+(name?' as':'')+(ck?(ck.meet==='Y'?' mt':' ck'):'')+(hiBooth&&hiBooth===bn?' hi':'');
+    if(name) nEx++; if(ck) nCk++;
+    html+='<polygon class="'+cls+'" data-i="'+i+'" points="'+p.join(',')+'"/>';
+    const w=bb[2]-bb[0], hh=bb[3]-bb[1];
+    if(name && (!only || ck)){ const fs=Math.max(1.2, Math.min(hh*0.28, w/Math.max(4,Math.min(name.length,22))*1.6)); const t=name.length>22? name.slice(0,21)+'…' : name; lab+='<text class="lb" x="'+((bb[0]+bb[2])/2)+'" y="'+((bb[1]+bb[3])/2)+'" style="font-size:'+fs.toFixed(1)+'px">'+esc(t)+'</text>'; }
+  });
+  g.innerHTML = html + lab; const pad=Math.max(X1-X0,Y1-Y0)*0.03; full=[X0-pad,Y0-pad,(X1-X0)+pad*2,(Y1-Y0)+pad*2];
+  document.getElementById('stat').textContent = h.n+' · 부스 '+h.b.length+' · 참가 '+nEx+' · 우리 체크 '+nCk;
+  if (hiBooth){ const b=h.b.find(x=>x[0]===hiBooth); const bb=bbox(b[2]); const s=Math.max(bb[2]-bb[0],bb[3]-bb[1])*8; setVB([ (bb[0]+bb[2])/2-s/2, (bb[1]+bb[3])/2-s/2*0.8, s, s*0.8 ]); showInfo(h.b.indexOf(b)); } else setVB(full.slice());
+  const u=new URL(location); u.searchParams.set('hall',hid); if(hiBooth) u.searchParams.set('booth',hiBooth); else u.searchParams.delete('booth'); history.replaceState(null,'',u);
+}
+function showInfo(i){ const b=cur.b[i]; const [bn,ei]=b; const box=document.getElementById('info'); let items=[];
+  if(ei>=0) items=[D.ex[ei]]; else if(D.uxByBooth[bn]) items=D.uxByBooth[bn].map(u=>[u[0],u[3],'',u[4],'']);
+  box.innerHTML='<button class="x" onclick="this.parentElement.style.display=\'none\'">닫기</button><div class="muted">'+esc(cur.n)+' · 부스 <b style="font-size:13px">'+esc(bn)+'</b></div>'+
+   (items.length? items.map(e=>{ const ck=ckFor(e[0],bn); return '<div style="margin-top:6px"><b>'+esc(e[0])+'</b>'+(e[4]?' <span class="muted">'+esc(e[4])+'</span>':'')+'<div>'+(e[1]? e[1].split(',').map(t=>'<span class="tag">'+esc(t.trim())+'</span>').join(''):'')+'</div>'+(e[2]?'<div class="muted">'+esc(e[2])+'</div>':'')+
+     (ck?'<div style="margin-top:4px;color:#d9480f">✔ '+[ck.pri&&('우선 '+ck.pri),ck.owner,ck.day,ck.meet==='Y'?'미팅':'' ,ck.memo].filter(Boolean).map(esc).join(' · ')+'</div>':'')+
+     (e[3]?'<div style="margin-top:4px"><a target="_blank" href="'+esc(e[3])+'">CES 공식 상세 ↗</a></div>':'')+'</div>'; }).join('') : '<div class="muted" style="margin-top:6px">미배정 또는 공용 공간</div>');
+  box.style.display='block'; }
+g.addEventListener('click', e=>{ const t=e.target.closest('polygon'); if(t && !moved) showInfo(+t.dataset.i); });
+// pan & zoom
+let drag=null, moved=false, pts=new Map(), pinch=null;
+function toSvg(cx,cy){ const r=svg.getBoundingClientRect(); const s=Math.max(vb[2]/r.width, vb[3]/r.height); const ox=vb[0]+(vb[2]-r.width*s)/2, oy=vb[1]+(vb[3]-r.height*s)/2; return [ox+(cx-r.left)*s, oy+(cy-r.top)*s, s]; }
+function zoomAt(cx,cy,f){ const [x,y]=toSvg(cx,cy); setVB([x-(x-vb[0])/f, y-(y-vb[1])/f, vb[2]/f, vb[3]/f]); }
+svg.addEventListener('wheel', e=>{ e.preventDefault(); zoomAt(e.clientX,e.clientY, e.deltaY<0?1.25:0.8); }, {passive:false});
+svg.addEventListener('pointerdown', e=>{ svg.setPointerCapture(e.pointerId); pts.set(e.pointerId,[e.clientX,e.clientY]); moved=false; if(pts.size===1) drag={x:e.clientX,y:e.clientY,vb:vb.slice()}; if(pts.size===2){ const [a,b]=[...pts.values()]; pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]), vb:vb.slice(), c:[(a[0]+b[0])/2,(a[1]+b[1])/2]}; drag=null; } });
+svg.addEventListener('pointermove', e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch && pts.size===2){ const [a,b]=[...pts.values()]; const d=Math.hypot(a[0]-b[0],a[1]-b[1]); const f=d/pinch.d; setVB(pinch.vb.slice()); zoomAt(pinch.c[0],pinch.c[1],f); moved=true; return; }
+  if(drag){ const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>4) moved=true; const r=svg.getBoundingClientRect(); const s=Math.max(drag.vb[2]/r.width, drag.vb[3]/r.height); setVB([drag.vb[0]-dx*s, drag.vb[1]-dy*s, drag.vb[2], drag.vb[3]]); } });
+['pointerup','pointercancel'].forEach(ev=>svg.addEventListener(ev, e=>{ pts.delete(e.pointerId); if(pts.size<2) pinch=null; if(pts.size===0) drag=null; }));
+document.getElementById('zin').onclick=()=>{ const r=svg.getBoundingClientRect(); zoomAt(r.left+r.width/2, r.top+r.height/2, 1.5); };
+document.getElementById('zout').onclick=()=>{ const r=svg.getBoundingClientRect(); zoomAt(r.left+r.width/2, r.top+r.height/2, 1/1.5); };
+document.getElementById('zfit').onclick=()=>setVB(full.slice());
+document.getElementById('onlyCk').onchange=()=>{ const v=vb.slice(); draw(cur.id); setVB(v); };
+document.getElementById('hall').onchange=e=>{ document.getElementById('info').style.display='none'; draw(e.target.value); };
+// search
+let IDX=[];
+function buildIndex(){ IDX=[]; D.h.forEach(h=>h.b.forEach(b=>{ const [bn,ei]=b; if(ei>=0) IDX.push({n:D.ex[ei][0], h:h.id, hn:h.n, b:bn}); else if(D.uxByBooth[bn]) D.uxByBooth[bn].forEach(u=>IDX.push({n:u[0],h:h.id,hn:h.n,b:bn})); IDX.push({n:'부스 '+bn, h:h.id, hn:h.n, b:bn, booth:true}); })); }
+const q=document.getElementById('q'), sg=document.getElementById('sugg');
+q.addEventListener('input', ()=>{ const s=norm(q.value); if(s.length<2){ sg.style.display='none'; return; }
+  const seen=new Set(); const res=IDX.filter(x=>{ const hit = x.booth ? norm(x.b).startsWith(s) || norm(x.b)===s : norm(x.n).includes(s); if(!hit) return false; const k=x.n+'|'+x.b; if(seen.has(k)) return false; seen.add(k); return true; }).slice(0,30);
+  sg.innerHTML = res.length? res.map((x,i)=>'<div data-k="'+i+'">'+esc(x.n)+' <small>· '+esc(x.hn)+' · '+esc(x.b)+'</small></div>').join('') : '<div class="muted">결과 없음</div>'; sg.style.display='block';
+  sg.querySelectorAll('[data-k]').forEach(d=>d.onclick=()=>{ const x=res[+d.dataset.k]; sg.style.display='none'; q.blur(); draw(x.h, x.b); }); });
+document.addEventListener('click', e=>{ if(!document.getElementById('qwrap').contains(e.target)) sg.style.display='none'; });
+(async()=>{ const [r]=await Promise.all([fetch('floorplan-data.json?v=20261203'), loadCK()]); D=await r.json();
+  D.uxByBooth={}; D.ux.forEach(u=>(u[1]||'').split(/,\s*/).forEach(b=>{ b=b.trim(); if(b) (D.uxByBooth[b]=D.uxByBooth[b]||[]).push(u); }));
+  document.getElementById('hall').innerHTML = D.h.map(h=>'<option value="'+h.id+'">'+esc(h.n)+' ('+h.b.length+')</option>').join('');
+  buildIndex(); document.getElementById('load').remove();
+  const P=new URLSearchParams(location.search); const qn=P.get('q');
+  if(qn){ const s=norm(qn); const x=IDX.find(x=>!x.booth && norm(x.n)===s) || IDX.find(x=>!x.booth && norm(x.n).includes(s)); if(x){ draw(x.h,x.b); return; } }
+  draw(P.get('hall')||'NN', P.get('booth')||null);
+})();
+</script></body></html>
