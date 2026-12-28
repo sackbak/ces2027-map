@@ -421,7 +421,7 @@ function buildTimeline(d){ const items=R.days[d]||[]; const evs=(R.ev||[]).filte
 const VENUES=[{k:'LV',l:'LVCC',h:['NN','A','B','D','C','L'],sub:[['all','전체'],['NN','웨스트홀'],['A','노스홀'],['B','센트럴홀',['B','L']],['D','사우스 1·2'],['C','사우스 3']]},{k:'VE',l:'베네시안',h:['X','M'],sub:[['X','2층 Hall A–D'],['M','1층 유레카파크']]},{k:'FO',l:'퐁텐블로',h:['AAA'],sub:null}];
 const HLAB={NN:'웨스트홀',A:'노스홀',B:'센트럴홀',D:'사우스홀 1·2',C:'사우스홀 3',L:'센트럴 플라자',X:'베네시안 엑스포 2층',M:'유레카파크',AAA:'CES Foundry'};
 const HZ={NN:'LW',EE:'LW',RR:'LW',B:'LC',L:'LC',A:'LN',E:'LN',D:'LS',C:'LS',X:'VE',M:'VE',H:'VE',Y:'VE',J:'VE',K:'VE',U:'VE',AAA:'FO',F:'FO',FF:'FO',FFF:'FO',G:'FO',O:'FO',PP:'WY',QQ:'WY',P:'WY',N:'WG',TT:'RW'};
-let HALL='all';
+let HALL='all', MAPINIT=0;
 const vObj=()=>VENUES.find(x=>x.k===VEN)||VENUES[0], subH=s=>s[2]||[s[0]];
 function curHalls(){ const v=vObj(); if(!v.sub) return v.h; const s=v.sub.find(x=>x[0]===HALL)||v.sub[0]; return s[0]==='all'? v.h : subH(s); }
 const shown=h=>curHalls().includes(h), VK=()=>VEN+':'+curHalls().join('');
@@ -495,7 +495,7 @@ function snapSheet(i){ DETI=i; $('#msheet').style.transform='translateY('+DET()[
   $('#pins').addEventListener('click',ev=>{ const p=ev.target.closest('[data-sj]'); if(!p) return; const o=STOPS[+p.dataset.sj]; HL=null; paintRoute(); showPlace(o.e); }); })();
 async function renderMapTab(){ await ensureFP(); if(!EX.length) return; computeStops();
   const cnt=k=>STOPS.filter(o=>!o.faint&&o.loc&&venOfH(o.loc.h)===k).length;
-  if(!BUILT){ const nx=nextStop()||STOPS.find(o=>!o.faint&&!isSeen(o.it.n)&&o.loc&&venOfH(o.loc.h)); if(nx&&nx.loc) setView(nx.loc.h); }
+  if(!MAPINIT){ MAPINIT=1; const nx=nextStop()||STOPS.find(o=>!o.faint&&!isSeen(o.it.n)&&o.loc&&venOfH(o.loc.h)); if(nx&&nx.loc) setView(nx.loc.h); }
   $('#venue').innerHTML=VENUES.map(v=>'<button data-ven="'+v.k+'" class="'+(v.k===VEN?'on':'')+'">'+v.l+(cnt(v.k)?'<span class="c">'+cnt(v.k)+'</span>':'')+'</button>').join('');
   const vv=vObj(), hc=hs=>STOPS.filter(o=>!o.faint&&o.loc&&hs.includes(o.loc.h)).length;
   $('#hallbar').innerHTML= vv.sub? vv.sub.map(s=>{ const hs=s[0]==='all'?vv.h:subH(s), n=hc(hs); return '<button data-hall="'+s[0]+'" class="'+(s[0]===HALL?'on':'')+'">'+s[1]+(n&&s[0]!=='all'?'<span class="c">'+n+'</span>':'')+'</button>'; }).join('') : '';
