@@ -44,13 +44,19 @@ jobs:
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           APP=dd/Build/Products/Debug-iphonesimulator/CESRoute.app
           xcrun simctl install $ID $APP
+          xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -tab sum -AppleLanguages "(ko)"
+          sleep 90
           for t in sum find big cal map; do
             xcrun simctl terminate $ID com.sackbak.cesroute || true
             xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -tab $t -AppleLanguages "(ko)"
-            sleep 15
-            xcrun simctl io $ID screenshot out/$t.png
+            for k in 1 2 3 4 5 6 7 8 9; do
+              sleep 8
+              xcrun simctl io $ID screenshot out/$t.png > /dev/null 2>&1
+              if [ $(stat -f%z out/$t.png) -gt 200000 ]; then sleep 8; xcrun simctl io $ID screenshot out/$t.png; echo "$t shown after $((k*8))s"; break; fi
+            done
+            xcrun simctl spawn $ID launchctl list | grep cesroute || echo "$t NOT RUNNING"
           done
-          xcrun simctl spawn $ID launchctl list | grep cesroute && echo RUNNING
+          cp ~/Library/Logs/DiagnosticReports/CESRoute* out/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: out, path: ios/out }
