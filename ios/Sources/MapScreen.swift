@@ -9,21 +9,21 @@ let hallNames = ["NN": "웨스트홀", "A": "노스홀", "B": "센트럴홀", "D
 
 struct MapScreen: View {
     @EnvironmentObject var store: Store
-    @State private var venue = 0
-    @State private var hall = 0
-    @State private var day = "d6"
-    @State private var scale: CGFloat = 0
-    @State private var offset = CGSize.zero
-    @State private var size = CGSize.zero
-    @State private var lastDrag = CGSize.zero
-    @State private var lastMag: CGFloat = 1
-    @State private var sel: String?
-    @State private var panel: CGFloat = 0.46
-    @State private var panelStart: CGFloat?
-    @State private var query = ""
-    @State private var selecting = false
-    @State private var picked = Set<String>()
-    @State private var detail: Exhibitor?
+    @State var venue = 0
+    @State var hall = 0
+    @State var day = "d6"
+    @State var scale: CGFloat = 0
+    @State var offset = CGSize.zero
+    @State var size = CGSize.zero
+    @State var lastDrag = CGSize.zero
+    @State var lastMag: CGFloat = 1
+    @State var sel: String?
+    @State var panel: CGFloat = 0.46
+    @State var panelStart: CGFloat?
+    @State var query = ""
+    @State var selecting = false
+    @State var picked = Set<String>()
+    @State var detail: Exhibitor?
 
     private var halls: [String] { venues[venue].halls[hall].1 }
     private var stops: [Stop] { day == "pool" ? store.route.pool : store.route.days[day] ?? [] }

@@ -9,7 +9,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject var store: Store
-    @Environment(\.scenePhase) private var phase
+    @Environment(\.scenePhase) var phase
     var body: some View {
         TabView(selection: $store.tab) {
             SummaryView().tabItem { Label("요약", systemImage: "square.grid.2x2") }.tag(Tab.sum)
@@ -33,7 +33,7 @@ struct RootView: View {
 
 struct WhoView: View {
     @EnvironmentObject var store: Store
-    @State private var name = ""
+    @State var name = ""
     var body: some View {
         NavigationStack {
             Form {
@@ -67,7 +67,7 @@ struct BulkBar: View {
     @EnvironmentObject var store: Store
     @Binding var picked: Set<String>
     var visible: [String]
-    @State private var confirm = false
+    @State var confirm = false
     var body: some View {
         VStack(spacing: 10) {
             HStack {

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SummaryView: View {
     @EnvironmentObject var store: Store
-    @State private var settings = false
+    @State var settings = false
     private func bar(_ label: String, _ n: Int, _ total: Int, _ c: Color) -> some View {
         HStack(spacing: 10) {
             Text(label).frame(width: 104, alignment: .leading).lineLimit(1)
@@ -57,8 +57,8 @@ struct SummaryView: View {
 
 struct SettingsView: View {
     @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
-    @State private var target: RouteSnapshot?
+    @Environment(\.dismiss) var dismiss
+    @State var target: RouteSnapshot?
     private func when(_ t: Double) -> String { Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.month().day().hour().minute()) }
     private func counts(_ r: RouteState) -> String { dayKeys.map { "\(dayLabel($0)) \(r.days[$0]?.count ?? 0)" }.joined(separator: " · ") + " · 미정 \(r.pool.count)" }
     var body: some View {
@@ -89,12 +89,12 @@ struct SettingsView: View {
 
 struct ScheduleView: View {
     @EnvironmentObject var store: Store
-    @State private var day = "d6"
-    @State private var show = 0
-    @State private var selecting = false
-    @State private var picked = Set<String>()
-    @State private var detail: Exhibitor?
-    @State private var meeting: Meeting?
+    @State var day = "d6"
+    @State var show = 0
+    @State var selecting = false
+    @State var picked = Set<String>()
+    @State var detail: Exhibitor?
+    @State var meeting: Meeting?
     var body: some View {
         let rows = store.timeline(day)
         let stops = store.route.days[day] ?? []
@@ -145,9 +145,9 @@ struct ScheduleView: View {
 
 struct MeetingEditor: View {
     @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) var dismiss
     @State var m: Meeting
-    @State private var confirm = false
+    @State var confirm = false
     private func time(_ k: WritableKeyPath<Meeting, String>) -> Binding<Date> {
         Binding(get: { let v = Int(minutes(m[keyPath: k])); return Calendar.current.date(bySettingHour: v / 60, minute: v % 60, second: 0, of: Date()) ?? Date() },
                 set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); m[keyPath: k] = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) })

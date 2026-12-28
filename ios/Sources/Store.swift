@@ -158,7 +158,8 @@ enum Tab: String { case sum, find, big, cal, map }
     private func send(_ o: [String: Any]) {
         var x = o; x["by"] = who.isEmpty ? "?" : who; x["ts"] = max(nowMS(), (pending.map(ts).max() ?? 0) + 1)
         pending.append(x); Self.write("pending", pending); rebuild()
-        Task { if !(await post(x)) { say("오프라인이야. 연결되면 자동으로 공유돼") } }
+        let msg = x
+        Task { if !(await post(msg)) { say("오프라인이야. 연결되면 자동으로 공유돼") } }
     }
     private func saveRoute() {
         localTS = nowMS(); dirty = true

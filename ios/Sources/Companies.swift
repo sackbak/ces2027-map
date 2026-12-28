@@ -18,11 +18,11 @@ struct CompanyList: View {
     let title: String
     let big: Bool
     var initial: Filter = .all
-    @State private var filter: Filter?
-    @State private var query = ""
-    @State private var selecting = false
-    @State private var picked = Set<String>()
-    @State private var detail: Exhibitor?
+    @State var filter: Filter?
+    @State var query = ""
+    @State var selecting = false
+    @State var picked = Set<String>()
+    @State var detail: Exhibitor?
 
     private var chips: [Filter] {
         big ? [.all] + fieldOrder.map(Filter.field) + [.mine]
@@ -113,10 +113,10 @@ struct DayMenu: View {
 
 struct CompanyDetail: View {
     @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) var dismiss
     let e: Exhibitor
-    @State private var meeting: Meeting?
-    @State private var removing: String?
+    @State var meeting: Meeting?
+    @State var removing: String?
     var body: some View {
         let t = store.info(e), d = store.dayOf(e.id)
         NavigationStack {
