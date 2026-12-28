@@ -5,6 +5,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="CES 2027">
 <meta name="theme-color" content="#f2f2f7">
 <title>CES 2027</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
 <style>
 :root{--bg:#f2f2f7;--card:#fff;--fill:#e9e9ee;--fill2:rgba(118,118,128,.12);--tx:#1c1c1e;--sub:#8a8a8e;--sep:rgba(60,60,67,.14);--acc:#0a7aff;--grn:#30b158;--red:#ff3b30;--org:#ff9500;--bar:rgba(250,250,252,.82);--mapbg:#e8eaee;--floor:#f6f6f8;--booth:#fff;--bstroke:#d3d5da}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -492,6 +493,7 @@ window.addEventListener('resize',()=>{ if(TAB==='map'&&VB){ snapSheet(DETI); dra
 // ---------- boot ----------
 function whoSheet(){ openSheet('<div class="shd"><span></span><h3>누가 쓰는 거야?</h3><span></span></div><p class="fn" style="margin:0 4px 12px">내 리스트·동선은 이름별로 따로 저장돼. 다른 폰에서도 같은 이름을 고르면 이어서 써.</p><div class="form">'+['강석빈','차민정'].map(n=>'<div class="fr"><button data-who="'+n+'" style="color:var(--tx);width:100%;text-align:left;padding:13px 0">'+n+'</button></div>').join('')+'<div class="fr"><input id="whoNew" class="l" placeholder="다른 이름 입력"><button id="whoGo">확인</button></div></div>',
   s=>{ const set=n=>{ if(!n) return; WHO=n; localStorage.setItem('who',n); R=loadLocalR(); closeSheet(); render(); loadRoute(); toast(n+' 리스트로 시작',true); }; s.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>set(b.dataset.who)); s.querySelector('#whoGo').onclick=()=>set(s.querySelector('#whoNew').value.trim()); }); }
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{ renderSum(); ensureFP(); if(!WHO) setTimeout(whoSheet,400);
   const j=await (await fetch('exhibitors.json?v=20261214')).json(); const m=new Map(); j.d.forEach(r=>{ const e={n:r[0],c:r[1],a:r[2],b:r[3],t:r[4],k:r[5],i:r[6]}; const k=norm(e.n), o=m.get(k); if(!o) m.set(k,e); else for(const f of ['c','a','b','t','k','i']) if(!o[f]&&e[f]) o[f]=e[f]; }); EX=[...m.values()]; EXM=null;
   await ensureFP(); render(); await loadRoute(); setInterval(loadRoute,30000); })();
