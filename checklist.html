@@ -215,7 +215,7 @@ function parseCSV(t){ const rows=[]; let row=[],c='',q=false; for(let i=0;i<t.le
 // ---------- state ----------
 let EX=[], EXM=null, TEAM=JSON.parse(localStorage.getItem('team2')||'null'), WHO=localStorage.getItem('who')||'';
 const RKEY=()=>'r3_'+(WHO||'me');
-function freshR(){ return {days:{d5:[],d6:[],d7:[]},pool:[],ev:[{id:'e1',d:'d5',n:'기아 미팅',s:'17:00',e:'18:00',z:'X'}],t:{}}; }
+function freshR(){ return {days:{d5:[],d6:[],d7:[]},pool:[],ev:[],t:{}}; }
 function loadLocalR(){ const r=JSON.parse(localStorage.getItem(RKEY())||'null')||freshR(); r.days=r.days||{}; ['d5','d6','d7'].forEach(d=>r.days[d]=r.days[d]||[]); delete r.days.d8; r.pool=r.pool||[]; r.ev=r.ev||[]; r.t=r.t||{}; return r; }
 let R=loadLocalR(), RMETA={by:'',ts:0};
 const DCOL={d5:'#af52de',d6:'#0a7aff',d7:'#ff9500',pool:'#8e8e93'};
