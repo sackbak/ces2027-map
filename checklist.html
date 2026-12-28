@@ -200,7 +200,7 @@ body.selon #v-find .pad,body.selon #findBody{padding-bottom:150px}body.selon .mb
 </style></head><body>
 <section class="view on" id="v-sum"><div class="pad" id="sumBody"></div></section>
 <section class="view" id="v-find"><div class="pad">
- <div class="lt"><h1>기업</h1></div>
+ <div class="lt"><h1>기업</h1><button id="selBtn" data-act="selm" style="font-size:17px;color:var(--acc);font-weight:500;padding:6px 2px">선택</button></div>
  <div class="search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="기업, 분야, 메모" autocomplete="off"></div>
  <div class="fchips" id="fchips"></div>
  <div id="findBody"></div><div id="sentinel" style="height:30px"></div>
@@ -424,7 +424,7 @@ function renderFind(keep){ if(!keep) SHOWN=60; const any=F.q||Object.keys(FLAB).
   const opts=F.mj? MJO.map(f=>['mj',f,f]) : [['w','s','전략'],['w','i','투자'],['p','상','상'],['c','South Korea','한국'],['c','United States','미국'],['st','unseen','안 가본 곳'],['st','in','내 리스트']];
   $('#fchips').innerHTML=(any? Object.keys(FLAB).filter(k=>F[k]).map(k=>'<button class="fchip on" data-clr="'+k+'">'+esc(FLAB[k](F[k]))+' '+IC.x+'</button>').join(''):'')+
    opts.filter(([k,v])=>F[k]!==v&&!(F[k]&&k==='c')&&!(k==='mj'&&F.mj&&F.mj!=='1')).map(([k,v,l])=>'<button class="fchip" data-quick="'+k+':'+v+'">'+l+'</button>').join('')+'<button class="fchip" data-act="filter">필터 더보기</button>';
-  $('#fchips').insertAdjacentHTML('afterbegin','<button class="fchip'+(SELM?' on':'')+'" data-act="selm">'+(SELM?'선택 중':'여러 개 선택')+'</button>');
+  { const sb=$('#selBtn'); if(sb){ sb.textContent=SELM?'완료':'선택'; sb.style.fontWeight=SELM?'600':'500'; } }
   const fb=$('#findBody');
   if(!any){ const cnt=s=>{ const i=s.indexOf(':'), k=s.slice(0,i), v=s.slice(i+1); return EX.filter(e=>{ const t=tOf(e); if(k==='all') return true; if(k==='st') return !!whereIs(e.n); if(k==='w') return listHas(v,e); if(k==='mj') return !!(t&&t.f); if(k==='v') return t&&t.v; if(k==='p') return matchPr(t,'',v); if(k==='c') return e.c===v; if(k==='tg') return tagsOf(e).includes(v); }).length; };
     fb.innerHTML='<div class="tiles">'+TILES.map(([s,l,c,ic])=>'<button class="tile" data-f="'+s+'"><span class="ic" style="background:'+c+'">'+ic+'</span><span><div class="tt">'+l+'</div><div class="tc">'+cnt(s).toLocaleString()+'개</div></span></button>').join('')+'</div>'+histRow()+
