@@ -93,7 +93,7 @@ input,select{font:inherit;color:inherit}
 .venue button{height:32px;padding:0 12px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub);white-space:nowrap}
 .venue button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .venue button .c{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:var(--acc);color:#fff;font-size:11px;line-height:16px;margin-left:4px;padding:0 4px}
-.fabs{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 62px);display:flex;flex-direction:column;background:var(--bar);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.12);overflow:hidden}
+.fabs{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 104px);display:flex;flex-direction:column;background:var(--bar);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.12);overflow:hidden}
 .fabs button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--acc)}.fabs button+button{border-top:.5px solid var(--sep)}
 /* map sheet */
 #msheet{position:absolute;left:0;right:0;bottom:0;height:calc(100% - env(safe-area-inset-top) - 24px);max-width:680px;margin:0 auto;background:var(--bar);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-radius:14px 14px 0 0;box-shadow:0 -1px 16px rgba(0,0,0,.14);transition:transform .38s cubic-bezier(.2,.9,.25,1);display:flex;flex-direction:column}
@@ -161,6 +161,26 @@ input,select{font:inherit;color:inherit}
 .tabbar button.on{color:var(--acc)}
 #toast{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-90px);background:var(--card);box-shadow:0 8px 30px rgba(0,0,0,.16);padding:11px 18px;border-radius:24px;font-size:15px;font-weight:600;z-index:60;transition:transform .35s cubic-bezier(.2,.9,.25,1);white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px}
 #toast.on{transform:translate(-50%,0)}
+.venue:empty{display:none}
+.venue.sub{border-radius:10px}.venue.sub button{height:28px;font-size:13px;padding:0 10px;border-radius:8px}
+.cseg{display:flex;background:var(--fill2);border-radius:10px;padding:2px;margin-top:14px}
+.cseg button{flex:1;height:46px;border-radius:8px;font-size:15px;font-weight:600;color:var(--tx);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.cseg button small{font-size:11px;font-weight:500;color:var(--sub);margin-top:2px}
+.cseg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.cseg.sm{margin-top:12px}.cseg.sm button{height:30px;font-size:13px}
+.csum{background:var(--card);border-radius:14px;padding:14px 16px;margin-top:12px}
+.csum .h{font-size:20px;font-weight:700}.csum .h2{font-size:13px;color:var(--sub);margin-top:3px}
+.csum .st{display:flex;gap:22px;margin-top:12px}.csum .st div{font-size:12px;color:var(--sub)}.csum .st b{display:block;font-size:21px;color:var(--tx);font-variant-numeric:tabular-nums}
+.tl{background:var(--card);border-radius:14px;margin-top:10px;overflow:hidden}
+.tr{display:flex;align-items:center;gap:10px;padding:11px 14px;position:relative}
+.tr+.tr::before,.mv+.tr::before{content:"";position:absolute;top:0;left:68px;right:0;height:.5px;background:var(--sep)}
+.tr .tt{width:44px;flex:none;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.tr .tt small{display:block;font-size:11px;color:var(--sub);font-weight:500}
+.tr .m{flex:1;min-width:0}.tr .m .t{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr .m .s{font-size:13px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr.mt{background:rgba(255,149,0,.08)}.tr .bar{width:4px;align-self:stretch;border-radius:2px;flex:none;margin:0 10px}
+.tr.dn .m .t{color:var(--sub)}
+.bdg{display:inline-block;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;margin-right:6px;vertical-align:2px;color:#fff}
+.mv{padding:3px 14px 3px 68px;font-size:12px;color:var(--sub);position:relative}
+.ckx{width:24px;margin:0 0px;flex:none}
 </style></head><body>
 <section class="view on" id="v-sum"><div class="pad" id="sumBody"></div></section>
 <section class="view" id="v-find"><div class="pad">
@@ -172,7 +192,7 @@ input,select{font:inherit;color:inherit}
 <section class="view" id="v-cal"><div class="pad" id="calBody"></div></section>
 <section class="view" id="v-map">
  <svg id="msvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="pins"></div>
- <div class="top"><div class="venue" id="venue"></div></div>
+ <div class="top"><div class="venue" id="venue"></div><div class="venue sub" id="hallbar"></div></div>
  <div class="fabs"><button data-act="fit" aria-label="전체"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button data-act="toNext" aria-label="다음 장소"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.5 21z"/></svg></button></div>
  <div id="msheet"><div class="mhead" id="mhead"><div class="grab"></div><div id="mtop"></div></div><div class="mbody" id="mbody"></div></div>
 </section>
@@ -257,19 +277,37 @@ function saveRoute(){ localStorage.setItem(RKEY(),JSON.stringify(R)); const ts=D
   clearTimeout(saveT); saveT=setTimeout(async()=>{ if(!WHO) return;
    const body=new URLSearchParams(); body.set(FORM_ENTRY, JSON.stringify({kind:'route3',state:R,by:WHO,ts})); try{ await fetch(FORM_POST,{method:'POST',mode:'no-cors',body}); }catch(e){} }, 1500); }
 function setDay(e, d){ const k=norm(e.n); for(const dd in R.days) R.days[dd]=R.days[dd].filter(x=>norm(x.n)!==k); R.pool=R.pool.filter(x=>norm(x.n)!==k);
-  if(d){ const p=bestPr(tOf(e)); const it={n:e.n,dur:p===0?25:p===2?10:15}; if(d==='pool') R.pool.push(it); else R.days[d].push(it); } saveRoute(); }
+  if(d){ const p=bestPr(tOf(e)); const it={n:e.n,dur:p===0?25:p===2?10:15}; if(d==='pool') R.pool.push(it); else { R.days[d].push(it); autoOpt(d); } } saveRoute(); }
+let AOPT=new Set(), AOT=null;
+function autoOpt(d){ AOPT.add(d); clearTimeout(AOT); AOT=setTimeout(async()=>{ const ds=[...AOPT]; AOPT.clear(); for(const x of ds) await optimizeDay(x); render(); toast(ds.map(dayL).join('·')+' 동선을 추천 순서로 다시 짰어',true); },500); }
 // ---------- nav ----------
 document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 function go(t){ TAB=t; document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t)); render(); }
 function render(){ if(TAB==='sum') renderSum(); else if(TAB==='find') renderFind(); else if(TAB==='cal') renderCal(); else renderMapTab(); }
-function renderCal(){ let h='<div class="lt"><div><div class="d">1월 4일 – 7일</div><h1>일정</h1></div><button class="round" data-act="newMtg" aria-label="미팅 추가">'+IC.plus+'</button></div>';
-  MDAYS.forEach(d=>{ const ms=meetingsOf(d.k), evs=(R.ev||[]).filter(x=>x.d===d.k), L=R.days[d.k]||[];
-    const items=ms.map(m=>({t:m.s,html:'<button class="row" data-mtg="'+m.id+'" style="align-items:flex-start"><span style="width:46px;flex:none;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;padding-top:1px">'+m.s+'</span><span style="width:4px;align-self:stretch;border-radius:2px;background:var(--org);flex:none"></span><div class="m"><div class="t">'+esc(m.title||'미팅')+'</div><div class="s">'+esc([m.place,m.who].filter(Boolean).join(' · '))+'</div></div>'+IC.chev+'</button>'}))
-     .concat(evs.map(x=>({t:x.s,html:'<div class="row" style="align-items:flex-start"><span style="width:46px;flex:none;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;padding-top:1px">'+x.s+'</span><span style="width:4px;align-self:stretch;border-radius:2px;background:#8e8e93;flex:none"></span><div class="m"><div class="t">'+esc(x.n)+'</div><div class="s">'+x.s+'–'+x.e+' · 내 일정</div></div></div>'}))).sort((a,b)=>a.t.localeCompare(b.t));
-    h+='<div class="sh" style="font-size:20px;margin-top:22px"><span>'+d.l+' <span style="color:var(--sub);font-weight:600">'+d.w+'요일</span></span>'+(DCOL[d.k]&&L.length?'<button data-calday="'+d.k+'" style="font-size:15px;color:'+DCOL[d.k]+'">부스 '+L.length+'곳 '+IC.chev+'</button>':'')+'</div>';
-    h+= items.length? '<div class="res" style="margin-top:0">'+items.map(i=>i.html).join('')+'</div>' : '<div class="muted" style="margin:0 4px">일정 없음</div>'; });
-  h+='<div class="sh" style="font-size:20px;margin-top:28px">참고 일정</div><div class="res" style="margin-top:0">'+[['1/4','19:00','Samsung The First Look (초청)'],['1/5','18:30','Waymo 키노트 · 베네시안'],['1/6','08:30','CTA·Warner Music 키노트 · 베네시안'],['1/6','10:40','Qualcomm 키노트 · 퐁텐블로'],['1/6','17:00','Lenovo Tech World · Sphere (별도 티켓)'],['1/7','10:00','Take-Two 키노트 · ARIA']].map(x=>'<div class="row"><span style="width:76px;flex:none;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums">'+x[0]+' '+x[1]+'</span><div class="m"><div class="t" style="font-size:15px">'+esc(x[2])+'</div></div></div>').join('')+'</div><p class="muted" style="margin:10px 4px">미팅은 팀 전체가 같이 봐. 키노트는 지도 탭 일정 추가에서 내 동선에 넣을 수 있어.</p>';
+let CALD=null, CALF='all';
+const KEYN=[['1/4','19:00','Samsung The First Look (초청)'],['1/5','18:30','Waymo 키노트 · 베네시안'],['1/6','08:30','CTA·Warner Music 키노트 · 베네시안'],['1/6','10:40','Qualcomm 키노트 · 퐁텐블로'],['1/6','17:00','Lenovo Tech World · Sphere (별도 티켓)'],['1/7','10:00','Take-Two 키노트 · ARIA']];
+function renderCal(){ if(!CALD||!MDAYS.find(x=>x.k===CALD)) CALD=['d5','d6','d7'].includes(DAY)?DAY:'d6';
+  const d=MDAYS.find(x=>x.k===CALD), col=DCOL[d.k]||'#8e8e93', L=R.days[d.k]||[], ms=meetingsOf(d.k), T=buildTimeline(d.k);
+  const nB=L.length, nS=L.filter(x=>isSeen(x.n)).length, hasB=!!R.days[d.k];
+  let h='<div class="lt"><div><div class="d">1월 4일 – 7일</div><h1>일정</h1></div><button class="round" data-act="newMtg" aria-label="미팅 추가">'+IC.plus+'</button></div>';
+  h+='<div class="cseg">'+MDAYS.map(x=>{ const m=meetingsOf(x.k).length, b=(R.days[x.k]||[]).length; return '<button data-cald="'+x.k+'" class="'+(x.k===CALD?'on':'')+'">'+x.l+' '+x.w+'<small>'+[m?'미팅 '+m:'',b?'부스 '+b:''].filter(Boolean).join(' · ')+(m||b?'':'—')+'</small></button>'; }).join('')+'</div>';
+  const DD=DAYS.find(x=>x.k===d.k);
+  h+='<div class="csum"><div class="h">1월 '+d.l.split('/')[1]+'일 '+d.w+'요일</div><div class="h2">'+(hasB&&nB? dayStart(d.k)+' 출발 · 예상 '+fm(T.end)+' 종료 · 이동 '+T.moveT+'분 (추정)' : DD&&DD.closed? '전시장 안 여는 날 · 미팅 위주' : d.k==='d4'? '도착일 · 미팅 위주' : '아직 볼 곳이 없어')+'</div>'+
+     '<div class="st"><div><b style="color:var(--org)">'+ms.length+'</b>미팅</div>'+(hasB?'<div><b style="color:'+col+'">'+nB+'</b>볼 곳</div><div><b>'+nS+'<span style="font-size:14px;color:var(--sub)">/'+nB+'</span></b>방문</div>':'')+'</div></div>';
+  if(hasB&&nB&&ms.length) h+='<div class="cseg sm">'+[['all','전체'],['mtg','미팅 '+ms.length],['booth','볼 곳 '+nB]].map(x=>'<button data-calf="'+x[0]+'" class="'+(CALF===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</div>';
+  let rows='', pz=null;
+  T.out.forEach(o=>{ if(o.ev){ if(CALF==='booth') return; const m=o.ev.mtg? MT.get(o.ev.id) : null;
+      rows+='<div class="tr'+(o.ev.mtg?' mt':'')+'"'+(o.ev.mtg?' data-mtg="'+o.ev.id+'" style="cursor:pointer"':'')+'><div class="tt">'+o.ev.s+'<small>'+o.ev.e+'</small></div><span class="bar" style="background:'+(o.ev.mtg?'var(--org)':'#8e8e93')+'"></span><div class="m"><div class="t"><span class="bdg" style="background:'+(o.ev.mtg?'var(--org)':'#8e8e93')+'">'+(o.ev.mtg?'미팅':'일정')+'</span>'+esc(o.ev.n)+'</div><div class="s">'+esc([o.ev.place||ZN[o.ev.z||'X'], m&&m.who].filter(Boolean).join(' · '))+'</div></div>'+(o.ev.mtg?IC.chev:'')+'</div>'; pz=o.ev.z||'X'; return; }
+    if(CALF==='mtg') return; const dn=isSeen(o.it.n);
+    if(CALF==='all'&&pz&&o.z!==pz&&o.move>=5) rows+='<div class="mv">이동 약 '+o.move+'분 · '+esc(ZN[o.z]||'')+'</div>';
+    rows+='<div class="tr'+(dn?' dn':'')+'"><div class="tt">'+fm(o.t)+'</div><button class="ck'+(dn?' on':'')+'" data-seen="'+esc(o.it.n)+'" aria-label="방문 체크"></button><div class="m" data-open="'+esc(o.it.n)+'" style="cursor:pointer"><div class="t"><span style="color:'+(dn?'var(--sub)':col)+';font-weight:700;margin-right:6px;font-variant-numeric:tabular-nums">'+(o.idx+1)+'</span>'+esc(o.it.n)+'</div><div class="s">'+esc(where1(o.e))+' · '+(o.it.dur||15)+'분</div></div></div>'; pz=o.z; });
+  h+= rows? '<div class="tl">'+rows+'</div>' : '<div class="muted" style="margin:14px 4px">'+(CALF==='mtg'?'이 날 미팅 없음':'일정 없음')+'</div>';
+  if(hasB&&!DD.closed){ h+= nB? '<div class="tbtns"><button data-calopt="'+d.k+'">'+(nS?'남은 곳 추천 순서로':'추천 순서로 다시 짜기')+'</button><button data-calday="'+d.k+'">지도에서 보기</button></div>' : '<p class="muted" style="margin:12px 4px">기업 탭에서 <b>담기</b>로 이 날짜에 넣으면 미팅 시간까지 고려해서 추천 순서로 자동 정렬돼.</p>'; }
+  const kn=KEYN.filter(x=>x[0]===d.l);
+  if(kn.length) h+='<div class="sh" style="font-size:17px;margin-top:22px">참고 일정</div><div class="res" style="margin-top:0">'+kn.map(x=>'<div class="row"><span style="width:52px;flex:none;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums">'+x[1]+'</span><div class="m"><div class="t" style="font-size:15px">'+esc(x[2])+'</div></div></div>').join('')+'</div>';
+  h+='<p class="muted" style="margin:12px 4px">주황색은 미팅(팀 전체 공유), 숫자는 내가 볼 곳 순서야. 담을 때마다 미팅 시간·위치에 맞춰 순서가 자동으로 다시 짜져. 이동시간은 추정치.</p>';
   $('#calBody').innerHTML=h; }
+$('#calBody').addEventListener('click',e=>{ const b=e.target.closest('[data-cald],[data-calf],[data-calopt]'); if(!b) return; e.stopPropagation(); const d=b.dataset; if(d.calopt){ optimizeDay(d.calopt).then(()=>{ render(); toast('추천 순서로 다시 짰어',true); }); return; } if(d.cald){ CALD=d.cald; CALF='all'; } if(d.calf) CALF=d.calf; renderCal(); });
 // ---------- modal sheet & action sheet ----------
 function openSheet(html,bind){ const s=$('#sheet'); s.innerHTML=html; s.scrollTop=0; $('#bd').classList.add('on'); s.classList.add('on'); bind&&bind(s); }
 function closeSheet(){ $('#bd').classList.remove('on'); $('#sheet').classList.remove('on'); }
@@ -380,29 +418,36 @@ function buildTimeline(d){ const items=R.days[d]||[]; const evs=(R.ev||[]).filte
     t+=m; moveT+=m; const st=t; t+=(+it.dur||15); out.push({it,e,idx,move:m,t:st,end:t,z:zz}); z=zz; });
   while(ei<evs.length) placeEv(evs[ei++]); return {out,moveT,end:t}; }
 // ---------- map ----------
-const VENUES=[{k:'LV',l:'LVCC',h:['NN','A','B','D','C','L']},{k:'V2',l:'베네시안 2F',h:['X']},{k:'V1',l:'유레카 1F',h:['M']},{k:'FO',l:'Foundry',h:['AAA']}];
+const VENUES=[{k:'LV',l:'LVCC',h:['NN','A','B','D','C','L'],sub:[['all','전체'],['NN','웨스트홀'],['A','노스홀'],['B','센트럴홀',['B','L']],['D','사우스 1·2'],['C','사우스 3']]},{k:'VE',l:'베네시안',h:['X','M'],sub:[['X','2층 Hall A–D'],['M','1층 유레카파크']]},{k:'FO',l:'퐁텐블로',h:['AAA'],sub:null}];
 const HLAB={NN:'웨스트홀',A:'노스홀',B:'센트럴홀',D:'사우스홀 1·2',C:'사우스홀 3',L:'센트럴 플라자',X:'베네시안 엑스포 2층',M:'유레카파크',AAA:'CES Foundry'};
 const HZ={NN:'LW',EE:'LW',RR:'LW',B:'LC',L:'LC',A:'LN',E:'LN',D:'LS',C:'LS',X:'VE',M:'VE',H:'VE',Y:'VE',J:'VE',K:'VE',U:'VE',AAA:'FO',F:'FO',FF:'FO',FFF:'FO',G:'FO',O:'FO',PP:'WY',QQ:'WY',P:'WY',N:'WG',TT:'RW'};
+let HALL='all';
+const vObj=()=>VENUES.find(x=>x.k===VEN)||VENUES[0], subH=s=>s[2]||[s[0]];
+function curHalls(){ const v=vObj(); if(!v.sub) return v.h; const s=v.sub.find(x=>x[0]===HALL)||v.sub[0]; return s[0]==='all'? v.h : subH(s); }
+const shown=h=>curHalls().includes(h), VK=()=>VEN+':'+curHalls().join('');
+function defHall(){ const v=vObj(); HALL=v.sub? v.sub[0][0] : 'all'; }
+function setView(h,zoom){ const ven=venOfH(h); if(!ven) return; if(VEN!==ven){ VEN=ven; defHall(); } const v=vObj(); if(!v.sub) return; const s=v.sub.find(x=>x[0]!=='all'&&subH(x).includes(h)); if(zoom&&s) HALL=s[0]; else if(!shown(h)) HALL=v.sub[0][0]==='all'?'all':(s?s[0]:HALL); }
+function hallTap(h){ if(HALL!=='all') return; const v=vObj(); const s=v.sub&&v.sub.find(x=>x[0]!=='all'&&subH(x).includes(h)); if(!s) return; HALL=s[0]; HL=null; BUILT=null; VB=null; renderMapTab(); }
 let FPD=null, BIX=null, FPP=null, VEN='LV', VB=null, FULL=null, BUILT=null, STOPS=[], PLACE=null, HL=null, SNAP=1;
 const bb4=p=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1]);} return [x0,y0,x1,y1]; };
 function ensureFP(){ if(FPP) return FPP; FPP=(async()=>{ FPD=await (await fetch('floorplan-data.json?v=20261228')).json(); BIX={}; FPD.h.forEach(h=>h.b.forEach((b,i)=>{ const q=bb4(b[2]); (BIX[b[0]]=BIX[b[0]]||[]).push({h:h.id,i,x:(q[0]+q[2])/2,y:(q[1]+q[3])/2,w:q[2]-q[0],hh:q[3]-q[1]}); })); })(); return FPP; }
 function locSync(e){ if(!BIX) return null; const z=zoneOf(e.a); for(const tok of String(e.b||'').split(/[,;]\s*/)){ const c=BIX[tok.trim()]; if(!c) continue; return c.find(v=>(HZ[v.h]||'AR')===z)||c[0]; } return null; }
 const venOfH=h=>(VENUES.find(v=>v.h.includes(h))||{}).k;
-function buildVenue(){ const v=VENUES.find(x=>x.k===VEN); let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9, halls='', booths='', labs='', hl='';
-  v.h.forEach(hid=>{ const h=FPD.h.find(x=>x.id===hid); if(!h) return; let a=1e9,b=1e9,c=-1e9,d=-1e9;
+function buildVenue(){ const HS=curHalls(); let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9, halls='', booths='', labs='', hl='';
+  HS.forEach(hid=>{ const h=FPD.h.find(x=>x.id===hid); if(!h) return; let a=1e9,b=1e9,c=-1e9,d=-1e9;
     h.b.forEach((bt,i)=>{ const q=bb4(bt[2]); a=Math.min(a,q[0]);b=Math.min(b,q[1]);c=Math.max(c,q[2]);d=Math.max(d,q[3]); const nm=bt[1]>=0&&FPD.ex[bt[1]]? FPD.ex[bt[1]][0] : '';
       booths+='<polygon class="bt" id="b_'+hid+'_'+i+'" data-h="'+hid+'" data-i="'+i+'" points="'+bt[2].join(',')+'"/>';
       if(nm){ const w=q[2]-q[0], hh=q[3]-q[1]; const fs=Math.max(1.4,Math.min(hh*0.26,w/Math.max(5,Math.min(nm.length,18))*1.5)); labs+='<text class="bl" x="'+((q[0]+q[2])/2)+'" y="'+((q[1]+q[3])/2)+'" style="font-size:'+fs.toFixed(1)+'px">'+esc(nm.length>18?nm.slice(0,17)+'…':nm)+'</text>'; } });
-    const p=Math.max(c-a,d-b)*0.012; halls+='<rect class="hall" x="'+(a-p)+'" y="'+(b-p)+'" width="'+(c-a+2*p)+'" height="'+(d-b+2*p)+'" rx="'+p*2+'"/>';
-    hl+='<text class="hlab" x="'+((a+c)/2)+'" y="'+((b+d)/2)+'" style="font-size:'+Math.min((c-a)/10,(d-b)/3.5).toFixed(0)+'px">'+esc(HLAB[hid]||h.n)+'</text>';
+    const p=Math.max(c-a,d-b)*0.012; halls+='<rect class="hall" data-hall="'+hid+'" x="'+(a-p)+'" y="'+(b-p)+'" width="'+(c-a+2*p)+'" height="'+(d-b+2*p)+'" rx="'+p*2+'"/>';
+    if(HS.length>1) hl+='<text class="hlab" x="'+((a+c)/2)+'" y="'+((b+d)/2)+'" style="font-size:'+Math.min((c-a)/10,(d-b)/3.5).toFixed(0)+'px">'+esc(HLAB[hid]||h.n)+'</text>';
     X0=Math.min(X0,a);Y0=Math.min(Y0,b);X1=Math.max(X1,c);Y1=Math.max(Y1,d); });
   const pad=Math.max(X1-X0,Y1-Y0)*0.06; FULL=[X0-pad,Y0-pad,X1-X0+2*pad,Y1-Y0+2*pad];
-  $('#msvg').innerHTML='<g>'+halls+'</g><g>'+booths+'</g><g>'+labs+'</g><g>'+hl+'</g><g id="rl"></g>'; BUILT=VEN; VB=null; }
+  $('#msvg').innerHTML='<g>'+halls+'</g><g>'+booths+'</g><g>'+labs+'</g><g>'+hl+'</g><g id="rl"></g>'; BUILT=VK(); VB=null; }
 function sheetH(){ return $('#msheet').getBoundingClientRect().height; }
 function visibleRect(){ const r=$('#v-map').getBoundingClientRect(); const top=(window.visualViewport?0:0)+60; const sh=sheetH(); const shown=sh-sheetY(); return {x:0,y:top,w:r.width,h:Math.max(120,r.height-top-shown)}; }
 function fitTo(box){ const r=$('#v-map').getBoundingClientRect(), vr=visibleRect(); const s=Math.max(box[2]/vr.w, box[3]/vr.h); const cx=box[0]+box[2]/2, cy=box[1]+box[3]/2; // map screen center of visible rect to world center
   setVB([cx-(vr.x+vr.w/2)*s, cy-(vr.y+vr.h/2)*s, r.width*s, r.height*s]); }
-function fitRoute(){ const pts=STOPS.filter(o=>!o.faint&&o.loc&&venOfH(o.loc.h)===VEN).map(o=>o.loc); if(!pts.length){ fitTo(FULL); return; } let a=1e9,b=1e9,c=-1e9,d=-1e9; pts.forEach(p=>{ a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y); }); const m=Math.max(c-a,d-b,400)*0.25; fitTo([a-m,b-m,c-a+2*m,d-b+2*m]); }
+function fitRoute(){ const pts=STOPS.filter(o=>!o.faint&&o.loc&&shown(o.loc.h)).map(o=>o.loc); if(!pts.length||(vObj().sub&&HALL!=='all')){ fitTo(FULL); return; } let a=1e9,b=1e9,c=-1e9,d=-1e9; pts.forEach(p=>{ a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y); }); const m=Math.max(c-a,d-b,400)*0.25; fitTo([a-m,b-m,c-a+2*m,d-b+2*m]); }
 $('#v-map').addEventListener('scroll',e=>{ e.target.scrollTop=0; e.target.scrollLeft=0; });
 function setVB(v){ VB=v; const s=$('#msvg'); s.setAttribute('viewBox',v.join(' ')); s.setAttribute('preserveAspectRatio','xMinYMin slice'); const r=$('#v-map').getBoundingClientRect(); const px=v[2]/r.width; s.classList.toggle('z2', px<1.6); s.classList.toggle('z1', px<4); drawPins(); }
 function w2s(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.width; return [(x-VB[0])/s,(y-VB[1])/s]; }
@@ -410,13 +455,13 @@ function s2w(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.
 function computeStops(){ const ds=['d5','d6','d7','pool']; STOPS=[]; ds.forEach(d=>{ const L=d==='pool'?R.pool:(R.days[d]||[]); L.forEach((it,k)=>{ const e=exOf(it.n); STOPS.push({it,e,k,d,loc:locSync(e),faint:!(DAY==='all'||DAY===d)}); }); }); }
 const nextStop=()=>DAY==='all'||DAY==='pool'? null : STOPS.find(o=>o.d===DAY&&!isSeen(o.it.n));
 function drawPins(){ if(!VB) return; const nx=nextStop(); const zoomed=(VB[2]/$('#v-map').getBoundingClientRect().width)<1.6; let h='';
-  STOPS.forEach((o,j)=>{ if(!o.loc||venOfH(o.loc.h)!==VEN||o===nx) return; if(zoomed||o.faint) return; const [x,y]=w2s(o.loc.x,o.loc.y); const dn=isSeen(o.it.n);
+  STOPS.forEach((o,j)=>{ if(!o.loc||!shown(o.loc.h)||o===nx) return; if(zoomed||o.faint) return; const [x,y]=w2s(o.loc.x,o.loc.y); const dn=isSeen(o.it.n);
     h+='<div class="dot2" style="left:'+x+'px;top:'+y+'px;background:'+(dn?'#aeaeb2':DCOL[o.d])+'" data-sj="'+j+'"></div>'; });
-  if(nx&&nx.loc&&venOfH(nx.loc.h)===VEN){ const [x,y]=w2s(nx.loc.x,nx.loc.y); h+='<div class="pin nx" style="left:'+x+'px;top:'+y+'px;background:'+DCOL[nx.d]+';width:18px;height:18px" data-sj="'+STOPS.indexOf(nx)+'"><span class="nm">다음 · '+esc(nx.it.n.length>20?nx.it.n.slice(0,19)+'…':nx.it.n)+'</span></div>'; }
+  if(nx&&nx.loc&&shown(nx.loc.h)){ const [x,y]=w2s(nx.loc.x,nx.loc.y); h+='<div class="pin nx" style="left:'+x+'px;top:'+y+'px;background:'+DCOL[nx.d]+';width:18px;height:18px" data-sj="'+STOPS.indexOf(nx)+'"><span class="nm">다음 · '+esc(nx.it.n.length>20?nx.it.n.slice(0,19)+'…':nx.it.n)+'</span></div>'; }
   if(HL){ const [x,y]=w2s(HL.x,HL.y); h+='<div class="selpin" style="left:'+x+'px;top:'+y+'px"><svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-13.5 13-23.5A13 13 0 0 0 2 15.5C2 25.5 15 39 15 39z" fill="#ff3b30" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#fff"/></svg></div>'; }
   $('#pins').innerHTML=h; }
 function paintRoute(){ document.querySelectorAll('#msvg .bt[style]').forEach(p=>p.removeAttribute('style')); document.querySelectorAll('#msvg .bt.hl').forEach(p=>p.classList.remove('hl'));
-  STOPS.forEach(o=>{ if(!o.loc||venOfH(o.loc.h)!==VEN) return; const el=document.getElementById('b_'+o.loc.h+'_'+o.loc.i); if(!el) return; const c=DCOL[o.d];
+  STOPS.forEach(o=>{ if(!o.loc||!shown(o.loc.h)) return; const el=document.getElementById('b_'+o.loc.h+'_'+o.loc.i); if(!el) return; const c=DCOL[o.d];
     if(isSeen(o.it.n)) el.setAttribute('style','fill:#d1d1d6;stroke:#aeaeb2;stroke-width:1.2');
     else if(o.faint) el.setAttribute('style','fill:'+c+'22;stroke:'+c+'66;stroke-width:1');
     else el.setAttribute('style','fill:'+c+'b3;stroke:'+c+';stroke-width:1.6'); });
@@ -443,20 +488,23 @@ function snapSheet(i){ DETI=i; $('#msheet').style.transform='translateY('+DET()[
     if(pinch&&P.size===2){ const [a,b]=[...P.values()]; const f=pinch.d/Math.max(10,Math.hypot(a[0]-b[0],a[1]-b[1])); const r=$('#v-map').getBoundingClientRect(); const s0=pinch.v[2]/r.width; const wx=pinch.v[0]+pinch.c[0]*s0, wy=pinch.v[1]+pinch.c[1]*s0; const c2=[(a[0]+b[0])/2,(a[1]+b[1])/2]; const nw=pinch.v[2]*f, nh=pinch.v[3]*f, s1=nw/r.width; setVB([wx-c2[0]*s1, wy-c2[1]*s1, nw, nh]); return; }
     if(!drag) return; const [x,y]=pt(ev); const dx=x-drag.p[0], dy=y-drag.p[1]; if(Math.abs(dx)+Math.abs(dy)>6) moved=true; if(!moved) return; const r=$('#v-map').getBoundingClientRect(); const s=drag.v[2]/r.width; setVB([drag.v[0]-dx*s, drag.v[1]-dy*s, drag.v[2], drag.v[3]]); });
   const up=ev=>{ P.delete(ev.pointerId); if(P.size<2) pinch=null;
-    if(drag&&!moved&&P.size===0){ const now=Date.now(); const [x,y]=pt(ev); if(now-lastTap<300){ zoomAt(0.5,x,y); lastTap=0; } else { lastTap=now; const el=document.elementFromPoint(ev.clientX,ev.clientY); if(el&&el.classList&&el.classList.contains('bt')){ const hid=el.dataset.h, i=+el.dataset.i; const bt=FPD.h.find(h=>h.id===hid).b[i]; const nm=bt[1]>=0&&FPD.ex[bt[1]]? FPD.ex[bt[1]][0] : ''; if(nm){ const e=exOf(nm); const ee=e.a? e : {n:nm,a:'',b:bt[0],c:'',i:''}; const q=bb4(bt[2]); HL={h:hid,i,x:(q[0]+q[2])/2,y:(q[1]+q[3])/2}; paintRoute(); drawPins(); showPlace(ee); } } } }
+    if(drag&&!moved&&P.size===0){ const now=Date.now(); const [x,y]=pt(ev); if(now-lastTap<300){ zoomAt(0.5,x,y); lastTap=0; } else { lastTap=now; const el=document.elementFromPoint(ev.clientX,ev.clientY); if(el&&el.classList&&el.classList.contains('bt')){ const hid=el.dataset.h, i=+el.dataset.i; const bt=FPD.h.find(h=>h.id===hid).b[i]; const nm=bt[1]>=0&&FPD.ex[bt[1]]? FPD.ex[bt[1]][0] : ''; if(nm){ const e=exOf(nm); const ee=e.a? e : {n:nm,a:'',b:bt[0],c:'',i:''}; const q=bb4(bt[2]); HL={h:hid,i,x:(q[0]+q[2])/2,y:(q[1]+q[3])/2}; paintRoute(); drawPins(); showPlace(ee); } } else if(el&&el.dataset&&el.dataset.hall) hallTap(el.dataset.hall); } }
     if(P.size===0) drag=null; };
   svg.addEventListener('pointerup',up); svg.addEventListener('pointercancel',up);
   svg.addEventListener('wheel',ev=>{ ev.preventDefault(); const [x,y]=pt(ev); zoomAt(ev.deltaY>0?1.15:1/1.15,x,y); },{passive:false});
   $('#pins').addEventListener('click',ev=>{ const p=ev.target.closest('[data-sj]'); if(!p) return; const o=STOPS[+p.dataset.sj]; HL=null; paintRoute(); showPlace(o.e); }); })();
 async function renderMapTab(){ await ensureFP(); if(!EX.length) return; computeStops();
   const cnt=k=>STOPS.filter(o=>!o.faint&&o.loc&&venOfH(o.loc.h)===k).length;
-  if(!BUILT){ const nx=nextStop()||STOPS.find(o=>!o.faint&&!isSeen(o.it.n)&&o.loc&&venOfH(o.loc.h)); if(nx&&nx.loc) VEN=venOfH(nx.loc.h)||'LV'; }
+  if(!BUILT){ const nx=nextStop()||STOPS.find(o=>!o.faint&&!isSeen(o.it.n)&&o.loc&&venOfH(o.loc.h)); if(nx&&nx.loc) setView(nx.loc.h); }
   $('#venue').innerHTML=VENUES.map(v=>'<button data-ven="'+v.k+'" class="'+(v.k===VEN?'on':'')+'">'+v.l+(cnt(v.k)?'<span class="c">'+cnt(v.k)+'</span>':'')+'</button>').join('');
-  if(BUILT!==VEN){ buildVenue(); }
+  const vv=vObj(), hc=hs=>STOPS.filter(o=>!o.faint&&o.loc&&hs.includes(o.loc.h)).length;
+  $('#hallbar').innerHTML= vv.sub? vv.sub.map(s=>{ const hs=s[0]==='all'?vv.h:subH(s), n=hc(hs); return '<button data-hall="'+s[0]+'" class="'+(s[0]===HALL?'on':'')+'">'+s[1]+(n&&s[0]!=='all'?'<span class="c">'+n+'</span>':'')+'</button>'; }).join('') : '';
+  if(BUILT!==VK()){ buildVenue(); }
   if(!$('#msheet').style.transform) snapSheet(DETI);
   if(!VB) fitRoute(); paintRoute(); drawPins();
   if(PLACE) showPlace(PLACE); else renderSheet(); }
-$('#venue').onclick=e=>{ const b=e.target.closest('[data-ven]'); if(!b) return; VEN=b.dataset.ven; HL=null; BUILT=null; renderMapTab(); };
+$('#venue').onclick=e=>{ const b=e.target.closest('[data-ven]'); if(!b) return; VEN=b.dataset.ven; defHall(); HL=null; BUILT=null; renderMapTab(); };
+$('#hallbar').onclick=e=>{ const b=e.target.closest('[data-hall]'); if(!b) return; HALL=b.dataset.hall; HL=null; BUILT=null; VB=null; renderMapTab(); };
 function renderSheet(){ const L=R.days[DAY]||[], T=buildTimeline(DAY), endD=tm(dayEnd(DAY)); const nS=L.filter(x=>isSeen(x.n)).length; const nx=T.out.find(o=>!o.ev&&!isSeen(o.it.n));
   const chip=(k,l,n)=>'<button data-day="'+k+'" class="'+(k===DAY?'on':'')+'" style="'+(k===DAY&&DCOL[k]?'background:'+DCOL[k]:'')+'">'+(DCOL[k]&&k!==DAY?'<i style="display:inline-block;width:7px;height:7px;border-radius:4px;background:'+DCOL[k]+';margin-right:5px;vertical-align:1px"></i>':'')+l+(n?' '+n:'')+'</button>';
   $('#mtop').innerHTML='<div class="daychips">'+chip('all','전체',allStops().length)+DAYS.map(d=>chip(d.k,d.l,R.days[d.k].length)).join('')+chip('pool','미정',R.pool.length)+'<span class="sp"></span>'+(DAY!=='pool'&&DAY!=='all'&&L.length?'<button data-act="edit" style="background:none;color:var(--acc);font-weight:'+(EDIT?700:500)+';padding:0">'+(EDIT?'완료':'편집')+'</button>':'')+'</div>'+
@@ -477,17 +525,23 @@ function renderSheet(){ const L=R.days[DAY]||[], T=buildTimeline(DAY), endD=tm(d
 function showPlace(e){ PLACE=e; $('#mtop').innerHTML=''; $('#mbody').innerHTML=placeHTML(e,true); bindPlace($('#mbody'),e,true); if(DETI===0) snapSheet(1); }
 function closePlace(){ PLACE=null; HL=null; paintRoute(); drawPins(); renderSheet(); }
 async function locate(e){ await ensureFP(); const l=locSync(e); if(!l){ toast('지도 위치 정보가 없는 곳이야 (호텔 스위트 등)'); return; } const ven=venOfH(l.h); if(!ven){ toast('지도에 없는 장소야 · '+(e.a||'')); return; }
-  VEN=ven; HL={h:l.h,i:l.i,x:l.x,y:l.y}; go('map'); await new Promise(r=>setTimeout(r,30)); if(BUILT!==VEN){ buildVenue(); } paintRoute(); PLACE=e; showPlace(e); snapSheet(1); const s=Math.max(l.w,l.hh)*10; fitTo([l.x-s/2,l.y-s/2,s,s]); }
+  setView(l.h,true); HL={h:l.h,i:l.i,x:l.x,y:l.y}; go('map'); await new Promise(r=>setTimeout(r,30)); if(BUILT!==VK()){ buildVenue(); } paintRoute(); PLACE=e; showPlace(e); snapSheet(1); const s=Math.max(l.w,l.hh)*10; fitTo([l.x-s/2,l.y-s/2,s,s]); }
 async function optimize(){ await optimizeDay(DAY); render(); toast(R.days[DAY].some(x=>isSeen(x.n))?'남은 곳을 가까운 순으로 정렬':'가까운 부스 순으로 정렬',true); }
 async function optimizeDay(DAY){ const L=R.days[DAY]; if(!L||L.length<2) return; await ensureFP(); const info=L.map(it=>{ const e=exOf(it.n); return {it, z:zoneOf(e.a), loc:locSync(e), bn:boothNum(e.b)}; });
   const done=info.filter(o=>isSeen(o.it.n)), todo=info.filter(o=>!isSeen(o.it.n)); const start=done.length? done[done.length-1] : null;
-  const zs=[]; if(start) zs.push(start.z); const ZSEQ=['LW','LN','LC','LS','VE','FO','WG','WY','RW','AR','MB','X']; todo.slice().sort((a,b)=>ZSEQ.indexOf(a.z)-ZSEQ.indexOf(b.z)).forEach(o=>{ if(!zs.includes(o.z)) zs.push(o.z); });
-  const out=[...done]; let cur=start;
-  zs.forEach(z=>{ const grp=todo.filter(o=>o.z===z); if(!grp.length) return; let rest=grp.filter(o=>o.loc), noloc=grp.filter(o=>!o.loc).sort((a,b)=>a.bn-b.bn);
-    if(rest.length){ if(!(cur&&cur.loc&&venOfH(cur.loc.h)===venOfH(rest[0].loc.h))){ let f0=0; if(!start){ let bx=-1e18; rest.forEach((o,i)=>{ const v=-o.loc.y*0.2-o.loc.x; if(v>bx){bx=v;f0=i;} }); } cur=rest.splice(f0,1)[0]; out.push(cur); }
+  const ZSEQ=['LW','LN','LC','LS','VE','FO','WG','WY','RW','AR','MB','X']; const zs=[...new Set(todo.map(o=>o.z))].sort((a,b)=>ZSEQ.indexOf(a)-ZSEQ.indexOf(b));
+  const orderZone=z=>{ const grp=todo.filter(o=>o.z===z); const rest=grp.filter(o=>o.loc), noloc=grp.filter(o=>!o.loc).sort((a,b)=>a.bn-b.bn); const out=[]; let cur=start&&start.loc&&start.z===z? start : null;
+    if(rest.length){ if(!cur){ let f0=0,bx=-1e18; rest.forEach((o,i)=>{ const v=-o.loc.y*0.2-o.loc.x; if(v>bx){bx=v;f0=i;} }); cur=rest.splice(f0,1)[0]; out.push(cur); }
       while(rest.length){ let bi=0,bd=1e18; rest.forEach((o,i)=>{ const d=(o.loc.x-cur.loc.x)**2+(o.loc.y-cur.loc.y)**2; if(d<bd){bd=d;bi=i;} }); cur=rest.splice(bi,1)[0]; out.push(cur); } }
-    out.push(...noloc); });
-  R.days[DAY]=out.map(o=>o.it); saveRoute(); }
+    return out.concat(noloc); };
+  const ZO={}; zs.forEach(z=>ZO[z]=orderZone(z));
+  const first=start&&zs.includes(start.z)? [start.z] : [], restZ=zs.filter(z=>!first.includes(z));
+  const perms=a=>a.length<=1?[a]:a.flatMap((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).map(p=>[x,...p]));
+  const hasEv=meetingsOf(DAY).length+(R.ev||[]).filter(e=>e.d===DAY).length>0;
+  const cands= hasEv&&restZ.length<=6 ? perms(restZ).map(p=>first.concat(p)) : [first.concat(restZ)];
+  let best=null, bs=1e18;
+  for(const zo of cands){ R.days[DAY]=done.concat(zo.flatMap(z=>ZO[z])).map(o=>o.it); const T=buildTimeline(DAY); const sc=T.end+T.moveT*0.5; if(sc<bs-0.01){ bs=sc; best=R.days[DAY]; } }
+  R.days[DAY]=best; saveRoute(); }
 // ---------- recommended route ----------
 async function recommend(keys){ await ensureFP(); const pr=e=>{ const t=tOf(e)||{}; let b=9; keys.forEach(k=>{ const v=t[k]; const s=v==='상'?0:v==='중'?1:v==='하'?2:(listHas(k,e)?1.5:9); b=Math.min(b,s); }); return b; };
   const have=new Set(allStops().map(x=>norm(x.n)));
@@ -536,9 +590,9 @@ document.addEventListener('click',e=>{ const el=e.target.closest('[data-mtg],[da
   if(d.act){ const a=d.act; ({close:closeSheet, closePlace, settings:settingsSheet, filter:filterSheet, fReset:()=>{ applyF(''); closeSheet(); }, team:()=>$('#teamFile').click(),
      teamClr:()=>{ if(confirm('이 기기의 팀 메모를 지울까?')){ TEAM=null; localStorage.removeItem('team2'); closeSheet(); render(); } }, seenClr:()=>{ if(confirm('방문 기록을 모두 지울까?')){ SEEN={}; localStorage.setItem('seen','{}'); closeSheet(); render(); } },
      newMtg:()=>mtgSheet({}), rec:recSheet, csv, edit:()=>{ EDIT=!EDIT; renderSheet(); }, addEv:evSheet, optimize, times:timesSheet, allCountry:()=>{ go('find'); filterSheet(); }, openMap:()=>go('map'),
-     fit:()=>{ HL=null; if(fitRoute.t){ fitTo(FULL); fitRoute.t=0; } else { fitRoute(); fitRoute.t=1; } paintRoute(); }, toNext:()=>{ const nx=(nextStop()&&nextStop().loc? nextStop() : STOPS.find(o=>!o.faint&&!isSeen(o.it.n)&&o.loc&&venOfH(o.loc.h))); if(!nx){ toast('다음 갈 곳이 없어'); return; } if(venOfH(nx.loc.h)!==VEN){ VEN=venOfH(nx.loc.h); BUILT=null; renderMapTab().then(()=>{ const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); }); return; } const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); } })[a]?.(); return; }
+     fit:()=>{ HL=null; if(fitRoute.t){ fitTo(FULL); fitRoute.t=0; } else { fitRoute(); fitRoute.t=1; } paintRoute(); }, toNext:()=>{ const nx=(nextStop()&&nextStop().loc? nextStop() : STOPS.find(o=>!o.faint&&!isSeen(o.it.n)&&o.loc&&venOfH(o.loc.h))); if(!nx){ toast('다음 갈 곳이 없어'); return; } if(!shown(nx.loc.h)){ setView(nx.loc.h,true); BUILT=null; renderMapTab().then(()=>{ const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); }); return; } const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); } })[a]?.(); return; }
   if(d.f!==undefined) return applyF(d.f);
-  if(d.day){ DAY=d.day; EDIT=false; if(TAB==='map'){ computeStops(); const v=STOPS.find(o=>!o.faint&&o.loc&&venOfH(o.loc.h)); if(v&&venOfH(v.loc.h)!==VEN){ VEN=venOfH(v.loc.h); BUILT=null; } VB=null; } return render(); }
+  if(d.day){ DAY=d.day; EDIT=false; if(TAB==='map'){ computeStops(); const v=STOPS.find(o=>!o.faint&&o.loc&&venOfH(o.loc.h)); if(v&&!shown(v.loc.h)){ setView(v.loc.h); BUILT=null; } VB=null; } return render(); }
   if(d.clr){ F[d.clr]=''; return renderFind(); } if(d.quick){ const i=d.quick.indexOf(':'); F[d.quick.slice(0,i)]=d.quick.slice(i+1); return renderFind(); }
   if(d.i!==undefined && el.closest('#findBody')) return detail(FIND[+d.i]);
   if(d.open){ const x=exOf(d.open); if(TAB==='map'){ const l=locSync(x); if(l&&venOfH(l.h)){ return locate(x); } return showPlace(x); } return detail(x); }

@@ -1,4 +1,4 @@
-const C='ces2027-v4';
+const C='ces2027-v5';
 const CORE=['checklist.html','exhibitors.json?v=20261228','floorplan-data.json?v=20261228','manifest.webmanifest','icon-192.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
