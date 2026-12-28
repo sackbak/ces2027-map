@@ -482,10 +482,9 @@ async function optimize(){ await optimizeDay(DAY); render(); toast(R.days[DAY].s
 async function optimizeDay(DAY){ const L=R.days[DAY]; if(!L||L.length<2) return; await ensureFP(); const info=L.map(it=>{ const e=exOf(it.n); return {it, z:zoneOf(e.a), loc:locSync(e), bn:boothNum(e.b)}; });
   const done=info.filter(o=>isSeen(o.it.n)), todo=info.filter(o=>!isSeen(o.it.n)); const start=done.length? done[done.length-1] : null;
   const zs=[]; if(start) zs.push(start.z); const ZSEQ=['LW','LN','LC','LS','VE','FO','WG','WY','RW','AR','MB','X']; todo.slice().sort((a,b)=>ZSEQ.indexOf(a.z)-ZSEQ.indexOf(b.z)).forEach(o=>{ if(!zs.includes(o.z)) zs.push(o.z); });
-  if(!start&&todo.length){ zs.splice(zs.indexOf(todo[0].z),1); zs.unshift(todo[0].z); }
   const out=[...done]; let cur=start;
   zs.forEach(z=>{ const grp=todo.filter(o=>o.z===z); if(!grp.length) return; let rest=grp.filter(o=>o.loc), noloc=grp.filter(o=>!o.loc).sort((a,b)=>a.bn-b.bn);
-    if(rest.length){ if(!(cur&&cur.loc&&venOfH(cur.loc.h)===venOfH(rest[0].loc.h))){ const f0=todo[0].z===z&&!start? rest.indexOf(todo[0])>=0? rest.indexOf(todo[0]) : 0 : 0; cur=rest.splice(f0,1)[0]; out.push(cur); }
+    if(rest.length){ if(!(cur&&cur.loc&&venOfH(cur.loc.h)===venOfH(rest[0].loc.h))){ let f0=0; if(!start){ let bx=-1e18; rest.forEach((o,i)=>{ const v=-o.loc.y*0.2-o.loc.x; if(v>bx){bx=v;f0=i;} }); } cur=rest.splice(f0,1)[0]; out.push(cur); }
       while(rest.length){ let bi=0,bd=1e18; rest.forEach((o,i)=>{ const d=(o.loc.x-cur.loc.x)**2+(o.loc.y-cur.loc.y)**2; if(d<bd){bd=d;bi=i;} }); cur=rest.splice(bi,1)[0]; out.push(cur); } }
     out.push(...noloc); });
   R.days[DAY]=out.map(o=>o.it); saveRoute(); }
@@ -496,7 +495,8 @@ async function recommend(keys){ await ensureFP(); const pr=e=>{ const t=tOf(e)||
   const D1=['LW','LN','LC','LS'], D2=['VE','FO'], cap={d6:30,d7:30}; let n6=R.days.d6.length, n7=R.days.d7.length, np=0, add6=0, add7=0;
   cand.forEach(o=>{ const dur=o.p===0?20:o.p<=1.5?12:8; const it={n:o.e.n,dur};
     if(D1.includes(o.z)&&n6<cap.d6){ R.days.d6.push(it); n6++; add6++; } else if((D2.includes(o.z)||D1.includes(o.z))&&n7<cap.d7&&o.p<=1.5){ R.days.d7.push(it); n7++; add7++; } else { R.pool.push(it); np++; } });
-  await optimizeDay('d6'); await optimizeDay('d7'); saveRoute(); return {add6,add7,np}; }
+  for(const d of ['d6','d7']){ await optimizeDay(d); let guard=0; while(buildTimeline(d).end>tm(dayEnd(d))&&guard++<40){ const L=R.days[d]; let wi=-1, wp=-1; L.forEach((it,i)=>{ if(have.has(norm(it.n))) return; const p=pr(exOf(it.n)); if(p>=wp){ wp=p; wi=i; } }); if(wi<0) break; R.pool.push(L.splice(wi,1)[0]); np++; if(d==='d6') add6--; else add7--; await optimizeDay(d); } }
+  saveRoute(); return {add6,add7,np}; }
 function recSheet(){ const role=WHO==='차민정'?'i':'s'; actionSheet('추천 동선 만들기 · 이미 담은 곳은 그대로 두고 빈 자리만 채워', [{l:'전략 리스트 기준',v:['s'],on:role==='s'},{l:'투자 리스트 기준',v:['i'],on:role==='i'},{l:'전략 + 투자 둘 다',v:['s','i']}], async v=>{ const r=await recommend(v); DAY='all'; VB=null; render(); toast('1/6 '+r.add6+'곳 · 1/7 '+r.add7+'곳 · 미정 '+r.np+'곳 추가',true); }); }
 // ---------- small sheets ----------
 const SUG=[['d5','Waymo 키노트','18:30','19:45','VE'],['d6','CTA·Warner Music 키노트','08:30','10:00','VE'],['d6','Qualcomm 키노트','10:40','11:05','FO'],['d6','Lenovo Tech World (Sphere)','17:00','18:30','VE'],['d7','Take-Two 키노트','10:00','10:40','AR'],['d6','점심','13:00','13:40','X'],['d7','점심','13:00','13:40','X']];
