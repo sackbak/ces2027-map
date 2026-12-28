@@ -1,6 +1,6 @@
 {
- "name": "CES 2027",
- "short_name": "CES 2027",
+ "name": "CES 2027 동선",
+ "short_name": "CES 동선",
  "start_url": "./checklist.html",
  "scope": "./",
  "display": "standalone",
