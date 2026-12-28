@@ -1,0 +1,323 @@
+import SwiftUI
+
+enum Tab: String { case sum, find, big, cal, map }
+
+@MainActor final class Store: ObservableObject {
+    @Published var tab: Tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .sum
+    @Published var who: String = UserDefaults.standard.string(forKey: "who") ?? ""
+    @Published var ready = false
+    @Published var data = Bundled()
+    @Published var team: [String: [String: String]] = [:]
+    @Published var meetings: [Meeting] = []
+    @Published var changes: [ListChange] = []
+    @Published var route = RouteState()
+    @Published var history: [RouteSnapshot] = []
+    @Published var seen: [String: Double] = UserDefaults.standard.dictionary(forKey: "seen") as? [String: Double] ?? [:]
+    @Published var toast = ""
+    @Published var online = true
+    @Published var focus: String?
+    @Published var lastSync: Date?
+
+    private var exMap: [String: Exhibitor] = [:]
+    private var listOps: [String: [String: Bool]] = ["s": [:], "i": [:]]
+    private var log: [[String: Any]] = []
+    private var pending: [[String: Any]] = []
+    private var loaded = false, dirty = false
+    private var saveTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
+    private let readonly = UserDefaults.standard.bool(forKey: "readonly")
+    private let demo = UserDefaults.standard.bool(forKey: "demo")
+    private let device: String = {
+        if let d = UserDefaults.standard.string(forKey: "dev") { return d }
+        let d = "ios" + String(UUID().uuidString.prefix(6)); UserDefaults.standard.set(d, forKey: "dev"); return d
+    }()
+    private let logURL = "https://docs.google.com/spreadsheets/d/1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA/gviz/tq?tqx=out:csv&gid=385290737"
+    private let postURL = "https://docs.google.com/forms/d/e/1FAIpQLSerdWUIUF29blKJQDkCvIIvKr4gK0RgFZbRBgrQ9_OiVCZtjw/formResponse"
+    private let entry = "entry.1635719893"
+
+    // MARK: startup
+    func start() async {
+        let d = await Task.detached(priority: .userInitiated) { Bundled.load() }.value
+        data = d
+        exMap = Dictionary(d.ex.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        pending = Self.read("pending") as? [[String: Any]] ?? []
+        log = Self.read("log") as? [[String: Any]] ?? []
+        loadLocalRoute()
+        rebuild()
+        ready = true
+        await sync()
+        if demo && route.count == 0 { recommend(["s"]) }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(15))
+            await sync()
+        }
+    }
+    func setWho(_ n: String) {
+        saveTask?.cancel()
+        who = n; UserDefaults.standard.set(n, forKey: "who")
+        loaded = false; dirty = false
+        loadLocalRoute(); rebuild()
+        Task { await sync() }
+    }
+    private func loadLocalRoute() {
+        route = RouteState()
+        if let j = Self.read("route_" + norm(who)) as? [String: Any] { route = RouteState(j) }
+    }
+    private var localTS: Double {
+        get { UserDefaults.standard.double(forKey: "routeTS_" + norm(who)) }
+        set { UserDefaults.standard.set(newValue, forKey: "routeTS_" + norm(who)) }
+    }
+
+    // MARK: files
+    nonisolated static func file(_ n: String) -> URL { URL.applicationSupportDirectory.appending(path: n + ".json") }
+    nonisolated static func read(_ n: String) -> Any? { (try? Data(contentsOf: file(n))).flatMap { try? JSONSerialization.jsonObject(with: $0) } }
+    nonisolated static func write(_ n: String, _ v: Any) {
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        if let d = try? JSONSerialization.data(withJSONObject: v) { try? d.write(to: file(n), options: .atomic) }
+    }
+
+    // MARK: sync (웹과 같은 공유 기록)
+    func sync() async {
+        guard ready, let u = URL(string: logURL + "&_=" + String(Int(nowMS()))) else { return }
+        do {
+            var rq = URLRequest(url: u); rq.cachePolicy = .reloadIgnoringLocalCacheData; rq.timeoutInterval = 15
+            let (d, r) = try await URLSession.shared.data(for: rq)
+            guard (r as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let ops = await Task.detached { Self.parse(d) }.value
+            guard !ops.isEmpty else { throw URLError(.cannotParseResponse) }
+            online = true; lastSync = Date()
+            let have = Set(ops.map(Self.opKey))
+            let left = pending.filter { !have.contains(Self.opKey($0)) }
+            if left.count != pending.count { pending = left; Self.write("pending", pending) }
+            let stale = pending.filter { nowMS() - ts($0) > 60_000 }
+            if !stale.isEmpty { Task { for o in stale { _ = await post(o) } } }
+            if ops.count != log.count || !loaded { log = ops; Self.write("log", ops); rebuild() }
+            adopt()
+        } catch { online = false }
+    }
+    nonisolated static func opKey(_ o: [String: Any]) -> String { String((o["ts"] as? NSNumber)?.int64Value ?? 0) + "|" + (o["by"] as? String ?? "") }
+    nonisolated static func parse(_ d: Data) -> [[String: Any]] {
+        var out: [[String: Any]] = [], col = 0, q = false, cell: [UInt8] = []
+        let b = [UInt8](d); var i = 0
+        func flush() { if col == 1, let j = try? JSONSerialization.jsonObject(with: Data(cell)) as? [String: Any] { out.append(j) }; cell.removeAll(keepingCapacity: true) }
+        while i < b.count {
+            let c = b[i]
+            if q {
+                if c == 34 { if i + 1 < b.count && b[i + 1] == 34 { cell.append(34); i += 1 } else { q = false } } else { cell.append(c) }
+            } else if c == 34 { q = true } else if c == 44 { flush(); col += 1 } else if c == 10 { flush(); col = 0 } else if c != 13 { cell.append(c) }
+            i += 1
+        }
+        flush(); return out
+    }
+    private func adopt() {
+        let mine = log.filter { $0["kind"] as? String == "route3" && $0["by"] as? String == who }
+        let last = mine.max { ts($0) < ts($1) }
+        if let last, let st = last["state"] as? [String: Any] {
+            let r = RouteState(st)
+            if ts(last) > localTS || (!loaded && route.count == 0 && r.count > 0) {
+                route = r; localTS = ts(last); Self.write("route_" + norm(who), r.json); dirty = false
+            }
+        }
+        loaded = true
+        if dirty { pushRoute() }
+    }
+    private func ts(_ o: [String: Any]) -> Double { (o["ts"] as? NSNumber)?.doubleValue ?? 0 }
+    private func rebuild() {
+        var keys = Set<String>()
+        let all = (log + pending).filter { keys.insert(Self.opKey($0) + ($0["kind"] as? String ?? "")).inserted }.sorted { ts($0) < ts($1) }
+        var tm: [String: [String: String]] = [:], lo: [String: [String: Bool]] = ["s": [:], "i": [:]], mt: [String: Meeting] = [:], ch: [ListChange] = [], hs: [RouteSnapshot] = []
+        for o in all {
+            switch o["kind"] as? String {
+            case "base": if let t = o["t"] as? [String: [String: Any]] { tm = t.mapValues { $0.compactMapValues { $0 as? String } } }
+            case "listop":
+                guard let l = o["l"] as? String, let n = o["n"] as? String else { continue }
+                let add = o["op"] as? String == "add"
+                lo[l, default: [:]][norm(n)] = add
+                ch.append(ListChange(id: Self.opKey(o), list: l, name: n, by: o["by"] as? String ?? "", add: add, ts: ts(o)))
+            case "mtg":
+                guard let j = o["m"] as? [String: Any], let id = j["id"] as? String else { continue }
+                if o["op"] as? String == "del" { mt[id] = nil } else if let m = Meeting(j) { mt[id] = m }
+            case "route3":
+                if o["by"] as? String == who, let s = o["state"] as? [String: Any] { hs.append(RouteSnapshot(id: ts(o), state: RouteState(s))) }
+            default: break
+            }
+        }
+        team = tm; listOps = lo; changes = ch.reversed(); history = hs.reversed()
+        meetings = mt.values.sorted { ($0.d + $0.s) < ($1.d + $1.s) }
+    }
+    private func post(_ o: [String: Any]) async -> Bool {
+        if readonly { return true }
+        guard let j = try? JSONSerialization.data(withJSONObject: o), let s = String(data: j, encoding: .utf8),
+              let e = s.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let u = URL(string: postURL) else { return false }
+        var r = URLRequest(url: u); r.httpMethod = "POST"; r.timeoutInterval = 15
+        r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        r.httpBody = Data((entry + "=" + e).utf8)
+        guard let (_, resp) = try? await URLSession.shared.data(for: r) else { return false }
+        return (resp as? HTTPURLResponse)?.statusCode == 200
+    }
+    private func send(_ o: [String: Any]) {
+        var x = o; x["by"] = who.isEmpty ? "?" : who; x["ts"] = max(nowMS(), (pending.map(ts).max() ?? 0) + 1)
+        pending.append(x); Self.write("pending", pending); rebuild()
+        Task { if !(await post(x)) { say("오프라인이야. 연결되면 자동으로 공유돼") } }
+    }
+    private func saveRoute() {
+        localTS = nowMS(); dirty = true
+        Self.write("route_" + norm(who), route.json)
+        saveTask?.cancel()
+        saveTask = Task { try? await Task.sleep(for: .seconds(1.5)); if !Task.isCancelled { pushRoute() } }
+    }
+    private func pushRoute() {
+        guard !who.isEmpty, loaded, dirty else { return }
+        dirty = false
+        let o: [String: Any] = ["kind": "route3", "state": route.json, "by": who, "ts": localTS, "dev": device]
+        Task { if !(await post(o)) { dirty = true } }
+    }
+
+    // MARK: lookups
+    func ex(_ n: String) -> Exhibitor {
+        let k = norm(n)
+        return exMap[k] ?? Exhibitor(id: k, name: n, country: "", area: "", booth: "", tags: "", cats: "", intro: "", zone: "X", key: k)
+    }
+    func info(_ e: Exhibitor) -> [String: String] { team[e.id] ?? [:] }
+    func onList(_ k: String, _ e: Exhibitor) -> Bool { listOps[k]?[e.id] ?? !(team[e.id]?[k] ?? "").isEmpty }
+    func rank(_ e: Exhibitor) -> Int {
+        let t = info(e); let v = ["s", "i", "c", "t"].compactMap { t[$0] }.joined()
+        return v.contains("상") ? 0 : v.contains("중") ? 1 : v.contains("하") ? 2 : onList("s", e) || onList("i", e) ? 3 : 9
+    }
+    func dayOf(_ id: String) -> String? {
+        for d in dayKeys where route.days[d]?.contains(where: { $0.id == id }) == true { return d }
+        return route.pool.contains { $0.id == id } ? "pool" : nil
+    }
+    func place(_ e: Exhibitor) -> String {
+        let b = e.booth.split(separator: ",").first.map(String.init) ?? ""
+        return [zoneNames[e.zone] ?? "기타", b].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    func loc(_ e: Exhibitor) -> Loc? {
+        for t in e.booth.split(whereSeparator: { $0 == "," || $0 == ";" }) {
+            guard let c = data.booths[t.trimmingCharacters(in: .whitespaces)] else { continue }
+            if let m = c.first(where: { (hallZone[$0.hall] ?? "AR") == e.zone }) { return m }
+        }
+        return nil
+    }
+    func isSeen(_ id: String) -> Bool { seen[id] != nil }
+    func meetings(on d: String) -> [Meeting] { meetings.filter { $0.d == d } }
+
+    // MARK: actions
+    func say(_ s: String) {
+        toast = s; toastTask?.cancel()
+        toastTask = Task { try? await Task.sleep(for: .seconds(2)); if !Task.isCancelled { toast = "" } }
+    }
+    func toggleSeen(_ id: String) {
+        if seen[id] == nil { seen[id] = nowMS() } else { seen[id] = nil }
+        UserDefaults.standard.set(seen, forKey: "seen")
+    }
+    /// day: d5·d6·d7·pool, nil이면 동선에서 빼기
+    func assign(_ ids: [String], to day: String?) {
+        let set = Set(ids)
+        guard !set.isEmpty else { return }
+        for d in dayKeys { route.days[d]?.removeAll { set.contains($0.id) } }
+        route.pool.removeAll { set.contains($0.id) }
+        if let day {
+            let new = ids.map { i -> Stop in let e = ex(i); let r = rank(e); return Stop(n: e.name, dur: r == 0 ? 25 : r == 2 ? 10 : 15) }
+            if day == "pool" { route.pool += new } else { route.days[day, default: []] += new; optimize(day) }
+        }
+        saveRoute()
+        say(day == nil ? "\(ids.count)곳 동선에서 뺐어" : "\(ids.count)곳 \(dayLabel(day!))에 담았어")
+    }
+    func reoptimize(_ d: String) { optimize(d); saveRoute(); say("추천 순서로 다시 짰어") }
+    func shift(_ d: String, _ i: Int, _ by: Int) {
+        guard var a = route.days[d], a.indices.contains(i), a.indices.contains(i + by) else { return }
+        a.swapAt(i, i + by); route.days[d] = a; saveRoute()
+    }
+    func restore(_ s: RouteSnapshot) { route = s.state; saveRoute(); say("되돌렸어") }
+    func setList(_ k: String, _ e: Exhibitor, _ on: Bool) { send(["kind": "listop", "l": k, "n": e.name, "op": on ? "add" : "rm"]) }
+    func save(_ m: Meeting) { send(["kind": "mtg", "op": "set", "m": m.json]); say("미팅 저장") }
+    func delete(_ m: Meeting) { send(["kind": "mtg", "op": "del", "m": ["id": m.id]]) }
+
+    // MARK: route
+    private struct Ev { let id, title, s, e, z, place: String; let m: Meeting? }
+    private func events(_ d: String) -> [Ev] {
+        let own = route.ev.compactMap { x -> Ev? in
+            guard x["d"] as? String == d, let s = x["s"] as? String else { return nil }
+            return Ev(id: "ev" + String(describing: x["id"] ?? s), title: x["n"] as? String ?? "일정", s: s, e: x["e"] as? String ?? s, z: x["z"] as? String ?? "X", place: x["place"] as? String ?? "", m: nil)
+        }
+        let ms = meetings(on: d).map { m in Ev(id: m.id, title: m.title.isEmpty ? "미팅" : m.title, s: m.s, e: m.e.isEmpty ? m.s : m.e, z: m.n.isEmpty ? "X" : ex(m.n).zone, place: m.place, m: m) }
+        return (own + ms).sorted { minutes($0.s) < minutes($1.s) }
+    }
+    private func plan(_ d: String, _ items: [Stop], _ evs: [Ev]) -> (rows: [TimelineRow], end: Double, move: Double) {
+        let tt = route.t[d] as? [String: Any]
+        var t = minutes(tt?["s"] as? String ?? (d == "d7" ? "09:00" : "10:00")), z = "HO", mv = 0.0, k = 0, rows: [TimelineRow] = []
+        func put(_ e: Ev) {
+            let m = moveTime(z, e.z); mv += m; t = max(t + m, minutes(e.s), minutes(e.e)); z = e.z
+            rows.append(TimelineRow(id: e.id, zone: e.z, kind: .event(title: e.title, start: e.s, end: e.e, place: e.place, meeting: e.m)))
+        }
+        for (i, s) in items.enumerated() {
+            let e = ex(s.n); var m = moveTime(z, e.zone)
+            while k < evs.count && t + m + s.dur > minutes(evs[k].s) { put(evs[k]); k += 1; m = moveTime(z, e.zone) }
+            t += m + s.dur; mv += m; z = e.zone
+            rows.append(TimelineRow(id: s.id, zone: e.zone, kind: .stop(i, s, e)))
+        }
+        while k < evs.count { put(evs[k]); k += 1 }
+        return (rows, t, mv)
+    }
+    func timeline(_ d: String) -> [TimelineRow] { plan(d, route.days[d] ?? [], events(d)).rows }
+    private func optimize(_ d: String) {
+        guard let list = route.days[d], list.count > 1 else { return }
+        let done = list.filter { isSeen($0.id) }, todo = list.filter { !isSeen($0.id) }
+        var by: [String: [Stop]] = [:]
+        for s in todo { by[ex(s.n).zone, default: []].append(s) }
+        let start = done.last.map { ex($0.n) }
+        for (z, g) in by {
+            var rest = g.compactMap { s in loc(ex(s.n)).map { (s, $0.c) } }
+            let no = g.filter { loc(ex($0.n)) == nil }
+            var out: [Stop] = []
+            var cur = start?.zone == z ? start.flatMap { loc($0)?.c } : nil
+            while !rest.isEmpty {
+                let i: Int
+                if let c = cur { i = rest.indices.min { hypot(rest[$0].1.x - c.x, rest[$0].1.y - c.y) < hypot(rest[$1].1.x - c.x, rest[$1].1.y - c.y) }! }
+                else { i = rest.indices.min { rest[$0].1.y * 0.2 + rest[$0].1.x < rest[$1].1.y * 0.2 + rest[$1].1.x }! }
+                let p = rest.remove(at: i); out.append(p.0); cur = p.1
+            }
+            by[z] = out + no
+        }
+        let first = start.map { by[$0.zone] == nil ? [] : [$0.zone] } ?? []
+        let others = zoneSeq.filter { by[$0] != nil && !first.contains($0) }
+        let evs = events(d)
+        func perms(_ a: [String]) -> [[String]] {
+            a.count <= 1 ? [a] : a.indices.flatMap { i in var r = a; let x = r.remove(at: i); return perms(r).map { [x] + $0 } }
+        }
+        let options = evs.isEmpty || others.count > 6 ? [others] : perms(others)
+        var best = list, score = Double.infinity
+        for o in options {
+            let c = done + (first + o).flatMap { by[$0] ?? [] }
+            let p = plan(d, c, evs); let v = p.end + p.move * 0.5
+            if v < score - 0.01 { score = v; best = c }
+        }
+        route.days[d] = best
+    }
+    func recommend(_ lists: [String]) {
+        func pr(_ e: Exhibitor) -> Double {
+            lists.map { k in
+                switch info(e)[k] { case "상": return 0; case "중": return 1; case "하": return 2; default: return onList(k, e) ? 1.5 : 9 }
+            }.min() ?? 9
+        }
+        let have = Set(route.all.map(\.id))
+        let cand = data.ex.filter { e in lists.contains { onList($0, e) } && !have.contains(e.id) && !isSeen(e.id) }.map { ($0, pr($0)) }.filter { $0.1 <= 2 }.sorted { $0.1 < $1.1 }
+        for (e, p) in cand {
+            let s = Stop(n: e.name, dur: p == 0 ? 20 : p <= 1.5 ? 12 : 8)
+            if ["LW", "LN", "LC", "LS"].contains(e.zone), route.days["d6"]!.count < 30 { route.days["d6"]!.append(s) }
+            else if ["LW", "LN", "LC", "LS", "VE", "FO"].contains(e.zone), p <= 1.5, route.days["d7"]!.count < 30 { route.days["d7"]!.append(s) }
+            else { route.pool.append(s) }
+        }
+        for d in ["d6", "d7"] {
+            optimize(d)
+            var guardN = 0
+            while plan(d, route.days[d]!, events(d)).end > 18 * 60, guardN < 40 {
+                guardN += 1
+                guard let i = route.days[d]!.indices.filter({ !have.contains(route.days[d]![$0].id) }).max(by: { pr(ex(route.days[d]![$0].n)) <= pr(ex(route.days[d]![$1].n)) }) else { break }
+                route.pool.append(route.days[d]!.remove(at: i)); optimize(d)
+            }
+        }
+        saveRoute(); say("추천 동선을 채웠어")
+    }
+}

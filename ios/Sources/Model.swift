@@ -1,0 +1,167 @@
+import SwiftUI
+
+func norm(_ s: String) -> String {
+    String(s.lowercased().unicodeScalars.filter { c in
+        let v = c.value
+        return (v >= 97 && v <= 122) || (v >= 48 && v <= 57) || (v >= 0xAC00 && v <= 0xD7A3)
+    }.map(Character.init))
+}
+func minutes(_ s: String) -> Double {
+    let p = s.split(separator: ":").compactMap { Double($0) }
+    return p.count == 2 ? p[0] * 60 + p[1] : 0
+}
+func nowMS() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
+
+struct Exhibitor: Identifiable, Hashable {
+    let id: String
+    let name, country, area, booth, tags, cats, intro: String
+    let zone: String
+    let key: String
+}
+struct Stop: Identifiable, Hashable {
+    var n: String
+    var dur: Double
+    var id: String { norm(n) }
+}
+struct Meeting: Identifiable, Hashable {
+    var id = "m" + String(Int(nowMS()))
+    var n = "", title = "", d = "d6", s = "14:00", e = "15:00", place = "", who = "", memo = ""
+    init() {}
+    init?(_ j: [String: Any]) {
+        guard let i = j["id"] as? String else { return nil }
+        id = i
+        func g(_ k: String) -> String { j[k] as? String ?? "" }
+        n = g("n"); title = g("title"); d = g("d"); s = g("s"); e = g("e"); place = g("place"); who = g("who"); memo = g("memo")
+    }
+    var json: [String: Any] { ["id": id, "n": n, "title": title, "d": d, "s": s, "e": e, "place": place, "who": who, "memo": memo] }
+}
+struct RouteState {
+    var days: [String: [Stop]] = ["d5": [], "d6": [], "d7": []]
+    var pool: [Stop] = []
+    var ev: [[String: Any]] = []
+    var t: [String: Any] = [:]
+    init() {}
+    init(_ j: [String: Any]) {
+        func stops(_ a: Any?) -> [Stop] {
+            (a as? [[String: Any]] ?? []).compactMap { x in
+                guard let n = x["n"] as? String else { return nil }
+                return Stop(n: n, dur: (x["dur"] as? NSNumber)?.doubleValue ?? 15)
+            }
+        }
+        let ds = j["days"] as? [String: Any] ?? [:]
+        for d in ["d5", "d6", "d7"] { days[d] = stops(ds[d]) }
+        pool = stops(j["pool"])
+        ev = j["ev"] as? [[String: Any]] ?? []
+        t = j["t"] as? [String: Any] ?? [:]
+    }
+    var json: [String: Any] {
+        func a(_ s: [Stop]) -> [[String: Any]] { s.map { ["n": $0.n, "dur": $0.dur] } }
+        return ["days": days.mapValues(a), "pool": a(pool), "ev": ev, "t": t]
+    }
+    var all: [Stop] { (days["d5"] ?? []) + (days["d6"] ?? []) + (days["d7"] ?? []) + pool }
+    var count: Int { all.count }
+}
+struct TimelineRow: Identifiable {
+    enum Kind { case stop(Int, Stop, Exhibitor), event(title: String, start: String, end: String, place: String, meeting: Meeting?) }
+    let id: String
+    let zone: String
+    let kind: Kind
+}
+struct RouteSnapshot: Identifiable { let id: Double; let state: RouteState }
+struct ListChange: Identifiable { let id: String; let list, name, by: String; let add: Bool; let ts: Double }
+
+struct Booth { let label: String; let ex: Int; let path: Path; let rect: CGRect }
+struct Hall { let id: String; let booths: [Booth]; let rect: CGRect }
+struct Loc: Hashable { let hall: String; let index: Int; let rect: CGRect; var c: CGPoint { CGPoint(x: rect.midX, y: rect.midY) } }
+
+let dayKeys = ["d5", "d6", "d7"]
+let allDays = ["d4", "d5", "d6", "d7"]
+func dayLabel(_ d: String) -> String { ["d4": "1/4", "d5": "1/5", "d6": "1/6", "d7": "1/7", "pool": "미정"][d] ?? "" }
+func dayWeek(_ d: String) -> String { ["d4": "월", "d5": "화", "d6": "수", "d7": "목"][d] ?? "" }
+func dayColor(_ d: String) -> Color { ["d5": .purple, "d6": .blue, "d7": .orange][d] ?? .gray }
+let zoneNames = ["LW": "LVCC 웨스트홀", "LC": "LVCC 센트럴홀", "LN": "LVCC 노스홀", "LS": "LVCC 사우스홀", "VE": "베네시안", "FO": "퐁텐블로", "AR": "ARIA·코스모", "WY": "윈·앙코르", "WG": "웨스트게이트", "RW": "리조트월드", "MB": "만달레이베이", "X": "기타"]
+let zoneSeq = ["LW", "LN", "LC", "LS", "VE", "FO", "WG", "WY", "RW", "AR", "MB", "X"]
+let fieldOrder = ["AI·클라우드", "반도체", "국내 대기업", "모빌리티·자율주행", "산업·자율화", "전자·가전", "유통·커머스·화주"]
+let countryKR = ["United States": "미국", "China": "중국", "South Korea": "한국", "Taiwan": "대만", "France": "프랑스", "Hong Kong SAR": "홍콩", "Japan": "일본", "Canada": "캐나다", "Turkey": "튀르키예", "Germany": "독일", "Netherlands": "네덜란드", "Singapore": "싱가포르", "United Kingdom": "영국", "Switzerland": "스위스", "Belgium": "벨기에", "Israel": "이스라엘", "India": "인도", "Australia": "호주", "Austria": "오스트리아", "Poland": "폴란드"]
+
+func zoneOf(_ area: String) -> String {
+    let a = area.lowercased()
+    func h(_ s: String) -> Bool { a.contains(s) }
+    if h("west hall") || h("diamond") { return "LW" }
+    if h("central") || h("grand lobby") { return "LC" }
+    if h("north") { return "LN" }
+    if h("south") || h("silver") { return "LS" }
+    if a.hasPrefix("lvcc") { return "LC" }
+    if h("venetian") { return "VE" }
+    if h("fontainebleau") { return "FO" }
+    if h("aria") || h("vdara") || h("cosmopolitan") || h("bellagio") { return "AR" }
+    if h("wynn") || h("encore") { return "WY" }
+    if h("westgate") { return "WG" }
+    if h("resorts world") { return "RW" }
+    if h("mandalay") { return "MB" }
+    return "X"
+}
+let hallZone: [String: String] = ["NN": "LW", "EE": "LW", "RR": "LW", "B": "LC", "L": "LC", "A": "LN", "E": "LN", "D": "LS", "C": "LS", "X": "VE", "M": "VE", "H": "VE", "Y": "VE", "J": "VE", "K": "VE", "U": "VE", "AAA": "FO", "F": "FO", "FF": "FO", "FFF": "FO", "G": "FO", "O": "FO", "PP": "WY", "QQ": "WY", "P": "WY", "N": "WG", "TT": "RW"]
+let moveTable: [String: [String: Double]] = [
+    "LW": ["LC": 10, "LN": 12, "LS": 15, "VE": 30, "FO": 12, "WG": 15, "AR": 35, "WY": 25, "RW": 20, "MB": 30, "HO": 18],
+    "LC": ["LN": 7, "LS": 8, "VE": 28, "FO": 15, "WG": 12, "AR": 35, "WY": 25, "RW": 22, "MB": 30, "HO": 15],
+    "LN": ["LS": 12, "VE": 25, "FO": 15, "WG": 8, "AR": 35, "WY": 22, "RW": 22, "MB": 32, "HO": 18],
+    "LS": ["VE": 30, "FO": 18, "WG": 15, "AR": 35, "WY": 25, "RW": 25, "MB": 30, "HO": 14],
+    "VE": ["FO": 20, "WG": 25, "AR": 25, "WY": 12, "RW": 20, "MB": 25, "HO": 25],
+    "FO": ["WG": 20, "AR": 25, "WY": 15, "RW": 12, "MB": 28, "HO": 20],
+    "WG": ["AR": 30, "WY": 20, "RW": 20, "MB": 30, "HO": 15],
+    "AR": ["WY": 22, "RW": 25, "MB": 15, "HO": 25],
+    "WY": ["RW": 15, "MB": 28, "HO": 20], "RW": ["MB": 30, "HO": 22], "MB": ["HO": 25]]
+func moveTime(_ a: String, _ b: String) -> Double {
+    if a == b { return 3 }
+    if a == "X" || b == "X" { return 20 }
+    return moveTable[a]?[b] ?? moveTable[b]?[a] ?? 25
+}
+
+struct Bundled {
+    var ex: [Exhibitor] = []
+    var halls: [String: Hall] = [:]
+    var exNames: [String] = []
+    var booths: [String: [Loc]] = [:]
+
+    static func load() -> Bundled {
+        var o = Bundled()
+        func json(_ n: String) -> [String: Any] {
+            guard let u = Bundle.main.url(forResource: n, withExtension: "json"), let d = try? Data(contentsOf: u),
+                  let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return [:] }
+            return j
+        }
+        var seen = Set<String>()
+        for r in json("exhibitors")["d"] as? [[Any]] ?? [] {
+            func s(_ i: Int) -> String { i < r.count ? (r[i] as? String ?? "") : "" }
+            let id = norm(s(0))
+            if id.isEmpty || !seen.insert(id).inserted { continue }
+            o.ex.append(Exhibitor(id: id, name: s(0), country: s(1), area: s(2), booth: s(3), tags: s(4), cats: s(5), intro: s(6),
+                                  zone: zoneOf(s(2)), key: id + "|" + norm(s(4) + s(6)) + "|" + norm(s(3))))
+        }
+        let f = json("floorplan-data")
+        o.exNames = (f["ex"] as? [[Any]] ?? []).map { $0.first as? String ?? "" }
+        for h in f["h"] as? [[String: Any]] ?? [] {
+            guard let id = h["id"] as? String else { continue }
+            var list: [Booth] = []
+            var box = CGRect.null
+            for (i, b) in (h["b"] as? [[Any]] ?? []).enumerated() {
+                guard b.count >= 3, let p = b[2] as? [NSNumber], p.count >= 6 else { continue }
+                var path = Path()
+                for k in stride(from: 0, to: p.count - 1, by: 2) {
+                    let q = CGPoint(x: p[k].doubleValue, y: p[k + 1].doubleValue)
+                    if k == 0 { path.move(to: q) } else { path.addLine(to: q) }
+                }
+                path.closeSubpath()
+                let r = path.boundingRect
+                box = box.union(r)
+                let label = b[0] as? String ?? ""
+                o.booths[label, default: []].append(Loc(hall: id, index: list.count, rect: r))
+                list.append(Booth(label: label, ex: (b[1] as? NSNumber)?.intValue ?? -1, path: path, rect: r))
+                _ = i
+            }
+            o.halls[id] = Hall(id: id, booths: list, rect: box)
+        }
+        return o
+    }
+}

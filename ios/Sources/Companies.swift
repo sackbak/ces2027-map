@@ -1,0 +1,164 @@
+import SwiftUI
+
+enum Filter: Hashable {
+    case all, mine, strategy, invest, top, unseen, country(String), zone(String), tag(String), field(String)
+    var label: String {
+        switch self {
+        case .all: "전체"; case .mine: "내 동선"; case .strategy: "전략"; case .invest: "투자"; case .top: "우선순위 상"; case .unseen: "안 가본 곳"
+        case .country(let c): countryKR[c] ?? c
+        case .zone(let z): zoneNames[z] ?? z
+        case .tag(let t): t
+        case .field(let f): f
+        }
+    }
+}
+
+struct CompanyList: View {
+    @EnvironmentObject var store: Store
+    let title: String
+    let big: Bool
+    var initial: Filter = .all
+    @State private var filter: Filter?
+    @State private var query = ""
+    @State private var selecting = false
+    @State private var picked = Set<String>()
+    @State private var detail: Exhibitor?
+
+    private var chips: [Filter] {
+        big ? [.all] + fieldOrder.map(Filter.field) + [.mine]
+            : [.all, .strategy, .invest, .top, .mine, .unseen, .country("South Korea"), .country("United States"), .country("China"), .tag("로보틱스"), .tag("물류"), .tag("혁신상")]
+    }
+    private var current: Filter { filter ?? initial }
+    private func match(_ e: Exhibitor) -> Bool {
+        switch current {
+        case .all: true
+        case .mine: store.dayOf(e.id) != nil
+        case .strategy: store.onList("s", e)
+        case .invest: store.onList("i", e)
+        case .top: store.rank(e) == 0
+        case .unseen: !store.isSeen(e.id)
+        case .country(let c): e.country == c
+        case .zone(let z): e.zone == z
+        case .tag(let t): e.tags.contains(t)
+        case .field(let f): store.info(e)["f"] == f
+        }
+    }
+    private var items: [Exhibitor] {
+        let q = norm(query)
+        return store.data.ex.filter { (!big || store.info($0)["f"] != nil) && (q.isEmpty || $0.key.contains(q)) && match($0) }
+            .map { ($0, store.rank($0)) }.sorted { $0.1 == $1.1 ? $0.0.name.localizedCaseInsensitiveCompare($1.0.name) == .orderedAscending : $0.1 < $1.1 }.map(\.0)
+    }
+    var body: some View {
+        let list = items
+        List {
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(chips, id: \.self) { c in
+                            Button(c.label) { filter = c }.font(.subheadline.weight(.medium)).padding(.horizontal, 13).padding(.vertical, 7)
+                                .foregroundStyle(current == c ? Color(.systemBackground) : .primary)
+                                .background(current == c ? Color.primary : Color(.secondarySystemGroupedBackground), in: Capsule()).buttonStyle(.plain)
+                        }
+                    }.padding(.horizontal, 16)
+                }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            } footer: { Text("\(list.count)곳") }
+            if big {
+                ForEach(fieldOrder, id: \.self) { f in
+                    let g = list.filter { store.info($0)["f"] == f }
+                    if !g.isEmpty { Section("\(f) \(g.count)") { ForEach(g) { row($0) } } }
+                }
+            } else { Section { ForEach(list) { row($0) } } }
+        }
+        .listSectionSpacing(.compact)
+        .overlay { if store.ready && list.isEmpty { ContentUnavailableView("조건에 맞는 기업이 없어", systemImage: "magnifyingglass") } else if !store.ready { ProgressView() } }
+        .navigationTitle(title)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "기업, 분야, 부스")
+        .autocorrectionDisabled()
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } } }
+        .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, visible: list.map(\.id)) } }
+        .sheet(item: $detail) { CompanyDetail(e: $0) }
+    }
+    private func row(_ e: Exhibitor) -> some View {
+        let t = store.info(e), d = store.dayOf(e.id)
+        return HStack(spacing: 12) {
+            if selecting { Check(on: picked.contains(e.id)) }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(e.name).font(.body).lineLimit(1)
+                HStack(spacing: 5) { PriorityTags(e: e); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if big, let p = t["pt"], !p.isEmpty { Text(p).font(.caption).foregroundStyle(.primary.opacity(0.75)).lineLimit(2) }
+            }
+            Spacer(minLength: 4)
+            if selecting { if let d { Text(dayLabel(d)).font(.subheadline.weight(.semibold)).foregroundStyle(dayColor(d)) } }
+            else { DayMenu(e: e) }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if selecting { if picked.remove(e.id) == nil { picked.insert(e.id) } } else { detail = e } }
+    }
+}
+
+struct DayMenu: View {
+    @EnvironmentObject var store: Store
+    let e: Exhibitor
+    var body: some View {
+        let d = store.dayOf(e.id)
+        Menu {
+            ForEach(dayKeys + ["pool"], id: \.self) { k in Button { store.assign([e.id], to: k) } label: { if d == k { Label(dayLabel(k), systemImage: "checkmark") } else { Text(dayLabel(k)) } } }
+            if d != nil { Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } }
+        } label: {
+            Text(d.map(dayLabel) ?? "담기").font(.subheadline.weight(.semibold)).foregroundStyle(d.map(dayColor) ?? .blue)
+                .padding(.horizontal, 13).padding(.vertical, 6).background(Color(.tertiarySystemFill), in: Capsule()).fixedSize()
+        }
+    }
+}
+
+struct CompanyDetail: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let e: Exhibitor
+    @State private var meeting: Meeting?
+    @State private var removing: String?
+    var body: some View {
+        let t = store.info(e), d = store.dayOf(e.id)
+        NavigationStack {
+            List {
+                Section {
+                    HStack { PriorityTags(e: e); Text(countryKR[e.country] ?? e.country).foregroundStyle(.secondary) }
+                    LabeledContent("구역", value: zoneNames[e.zone] ?? "기타")
+                    LabeledContent("부스") { Text(e.booth.isEmpty ? "미정" : e.booth).multilineTextAlignment(.trailing) }
+                    if store.loc(e) != nil { Button { dismiss(); store.focus = e.id; store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") } }
+                }
+                Section("내 동선") {
+                    ForEach(dayKeys + ["pool"], id: \.self) { k in
+                        Button { store.assign([e.id], to: k) } label: { HStack { Circle().fill(dayColor(k)).frame(width: 9); Text(k == "pool" ? "날짜 미정" : "\(dayLabel(k)) (\(dayWeek(k)))").foregroundStyle(Color.primary); Spacer(); if d == k { Image(systemName: "checkmark").fontWeight(.semibold) } } }
+                    }
+                    if d != nil {
+                        Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) }
+                        Button(store.isSeen(e.id) ? "방문 체크 취소" : "방문 완료로 체크") { store.toggleSeen(e.id) }
+                    }
+                }
+                if !(t["pt"] ?? "").isEmpty || !(t["y"] ?? "").isEmpty {
+                    Section("볼 포인트") {
+                        if let p = t["pt"], !p.isEmpty { Text(p) }
+                        let m = ["y", "p", "g"].compactMap { t[$0] }.filter { !$0.isEmpty }.joined(separator: " · ")
+                        if !m.isEmpty { Text(m).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                }
+                Section("팀 리스트 (같이 봄)") {
+                    ForEach([("s", "전략 리스트"), ("i", "투자 리스트")], id: \.0) { k, l in
+                        Toggle(l, isOn: Binding(get: { store.onList(k, e) }, set: { on in if on { store.setList(k, e, true) } else { removing = k } }))
+                    }
+                }
+                Section("미팅") {
+                    ForEach(store.meetings.filter { !$0.n.isEmpty && norm($0.n) == e.id }) { m in Button { meeting = m } label: { LabeledContent(m.title, value: "\(dayLabel(m.d)) \(m.s)") }.foregroundStyle(.primary) }
+                    Button { var m = Meeting(); m.n = e.name; m.title = e.name + " 미팅"; m.place = store.place(e); m.who = store.who; if let d, d != "pool" { m.d = d }; meeting = m } label: { Label("미팅 잡기", systemImage: "plus") }
+                }
+                if !e.intro.isEmpty { Section("소개") { Text(e.intro) } }
+                if !e.cats.isEmpty { Section("분야") { Text(e.cats.replacingOccurrences(of: ";", with: " ·")).font(.subheadline).foregroundStyle(.secondary) } }
+            }
+            .navigationTitle(e.name).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
+            .confirmationDialog("팀 전체 화면에서 빠져. 변경 기록에 남아.", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { k in Button("리스트에서 빼기", role: .destructive) { store.setList(k, e, false) } }
+            .sheet(item: $meeting) { MeetingEditor(m: $0) }
+        }
+    }
+}
