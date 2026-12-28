@@ -385,7 +385,7 @@ const HLAB={NN:'웨스트홀',A:'노스홀',B:'센트럴홀',D:'사우스홀 1·
 const HZ={NN:'LW',EE:'LW',RR:'LW',B:'LC',L:'LC',A:'LN',E:'LN',D:'LS',C:'LS',X:'VE',M:'VE',H:'VE',Y:'VE',J:'VE',K:'VE',U:'VE',AAA:'FO',F:'FO',FF:'FO',FFF:'FO',G:'FO',O:'FO',PP:'WY',QQ:'WY',P:'WY',N:'WG',TT:'RW'};
 let FPD=null, BIX=null, FPP=null, VEN='LV', VB=null, FULL=null, BUILT=null, STOPS=[], PLACE=null, HL=null, SNAP=1;
 const bb4=p=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1]);} return [x0,y0,x1,y1]; };
-function ensureFP(){ if(FPP) return FPP; FPP=(async()=>{ FPD=await (await fetch('floorplan-data.json?v=20261203')).json(); BIX={}; FPD.h.forEach(h=>h.b.forEach((b,i)=>{ const q=bb4(b[2]); (BIX[b[0]]=BIX[b[0]]||[]).push({h:h.id,i,x:(q[0]+q[2])/2,y:(q[1]+q[3])/2,w:q[2]-q[0],hh:q[3]-q[1]}); })); })(); return FPP; }
+function ensureFP(){ if(FPP) return FPP; FPP=(async()=>{ FPD=await (await fetch('floorplan-data.json?v=20261228')).json(); BIX={}; FPD.h.forEach(h=>h.b.forEach((b,i)=>{ const q=bb4(b[2]); (BIX[b[0]]=BIX[b[0]]||[]).push({h:h.id,i,x:(q[0]+q[2])/2,y:(q[1]+q[3])/2,w:q[2]-q[0],hh:q[3]-q[1]}); })); })(); return FPP; }
 function locSync(e){ if(!BIX) return null; const z=zoneOf(e.a); for(const tok of String(e.b||'').split(/[,;]\s*/)){ const c=BIX[tok.trim()]; if(!c) continue; return c.find(v=>(HZ[v.h]||'AR')===z)||c[0]; } return null; }
 const venOfH=h=>(VENUES.find(v=>v.h.includes(h))||{}).k;
 function buildVenue(){ const v=VENUES.find(x=>x.k===VEN); let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9, halls='', booths='', labs='', hl='';
@@ -554,6 +554,6 @@ function whoSheet(){ openSheet('<div class="shd"><span></span><h3>누가 쓰는 
   s=>{ const set=n=>{ if(!n) return; WHO=n; localStorage.setItem('who',n); R=loadLocalR(); closeSheet(); render(); loadRoute(); toast(n+' 리스트로 시작',true); }; s.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>set(b.dataset.who)); s.querySelector('#whoGo').onclick=()=>set(s.querySelector('#whoNew').value.trim()); }); }
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{ renderSum(); ensureFP(); if(!WHO) setTimeout(whoSheet,400);
-  const j=await (await fetch('exhibitors.json?v=20261214')).json(); const m=new Map(); j.d.forEach(r=>{ const e={n:r[0],c:r[1],a:r[2],b:r[3],t:r[4],k:r[5],i:r[6]}; const k=norm(e.n), o=m.get(k); if(!o) m.set(k,e); else for(const f of ['c','a','b','t','k','i']) if(!o[f]&&e[f]) o[f]=e[f]; }); EX=[...m.values()]; EXM=null;
+  const j=await (await fetch('exhibitors.json?v=20261228')).json(); const m=new Map(); j.d.forEach(r=>{ const e={n:r[0],c:r[1],a:r[2],b:r[3],t:r[4],k:r[5],i:r[6]}; const k=norm(e.n), o=m.get(k); if(!o) m.set(k,e); else for(const f of ['c','a','b','t','k','i']) if(!o[f]&&e[f]) o[f]=e[f]; }); EX=[...m.values()]; EXM=null;
   await ensureFP(); render(); await loadRoute(); setInterval(loadRoute,30000); })();
 </script></body></html>

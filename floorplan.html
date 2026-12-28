@@ -106,7 +106,7 @@ q.addEventListener('input', ()=>{ const s=norm(q.value); if(s.length<2){ sg.styl
   sg.innerHTML = res.length? res.map((x,i)=>'<div data-k="'+i+'">'+esc(x.n)+' <small>· '+esc(x.hn)+' · '+esc(x.b)+(x.cnt>1?' 외 '+(x.cnt-1)+'개 부스':'')+'</small></div>').join('') : '<div class="muted">결과 없음</div>'; sg.style.display='block';
   sg.querySelectorAll('[data-k]').forEach(d=>d.onclick=()=>{ const x=res[+d.dataset.k]; sg.style.display='none'; q.blur(); draw(x.h, x.b); }); });
 document.addEventListener('click', e=>{ if(!document.getElementById('qwrap').contains(e.target)) sg.style.display='none'; });
-(async()=>{ const [r]=await Promise.all([fetch('floorplan-data.json?v=20261203'), loadCK()]); D=await r.json();
+(async()=>{ const [r]=await Promise.all([fetch('floorplan-data.json?v=20261228'), loadCK()]); D=await r.json();
   D.uxByBooth={}; D.ux.forEach(u=>(u[1]||'').split(/,\s*/).forEach(b=>{ b=b.trim(); if(b) (D.uxByBooth[b]=D.uxByBooth[b]||[]).push(u); }));
   document.getElementById('hall').innerHTML = D.h.map(h=>'<option value="'+h.id+'">'+esc(h.n)+' ('+h.b.length+')</option>').join('');
   buildIndex(); document.getElementById('load').remove();
