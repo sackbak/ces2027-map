@@ -45,8 +45,17 @@ struct CompanyList: View {
     }
     private var items: [Exhibitor] {
         let q = norm(query)
-        return store.data.ex.filter { (!big || store.info($0)["f"] != nil) && (q.isEmpty || $0.key.contains(q)) && match($0) }
-            .map { ($0, store.rank($0)) }.sorted { $0.1 == $1.1 ? $0.0.name.localizedCaseInsensitiveCompare($1.0.name) == .orderedAscending : $0.1 < $1.1 }.map(\.0)
+        var hits: [(e: Exhibitor, r: Int)] = []
+        for e in store.data.ex {
+            if big && store.info(e)["f"] == nil { continue }
+            if !q.isEmpty && !e.key.contains(q) { continue }
+            if match(e) { hits.append((e: e, r: store.rank(e))) }
+        }
+        hits.sort { a, b in
+            if a.r != b.r { return a.r < b.r }
+            return a.e.name.localizedCaseInsensitiveCompare(b.e.name) == .orderedAscending
+        }
+        return hits.map { $0.e }
     }
     var body: some View {
         let list = items
