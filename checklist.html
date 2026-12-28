@@ -65,7 +65,7 @@ input,select{font:inherit;color:inherit}
 .muted{color:var(--sub);font-size:13px}
 .empty{text-align:center;color:var(--sub);padding:40px 20px;font-size:15px;line-height:1.5}
 /* map */
-#v-map{overflow:hidden;background:var(--mapbg)}
+#v-map{overflow:clip;background:var(--mapbg)}
 #msvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .hall{fill:var(--floor);stroke:#c9ccd2;stroke-width:1.2;vector-effect:non-scaling-stroke}
 .hlab{fill:#6e7179;font-weight:700;text-anchor:middle;pointer-events:none;letter-spacing:.5px}
@@ -75,7 +75,7 @@ input,select{font:inherit;color:inherit}
 .bt.dn{fill:rgba(48,177,88,.16);stroke:var(--grn)}
 .bt.hl{fill:rgba(10,122,255,.35);stroke:var(--acc);stroke-width:2.2}
 .bl{fill:#55585f;text-anchor:middle;dominant-baseline:central;pointer-events:none;display:none}
-#msvg.z2 .bl{display:block} #msvg.z2 .hlab{opacity:.25}
+#msvg.z2 .bl{display:block} #msvg.z2 .hlab{display:none}
 .rline{fill:none;stroke:var(--acc);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.85}
 .rline.bg{stroke:#fff;stroke-width:7;opacity:1}
 #pins{position:absolute;inset:0;pointer-events:none}
@@ -350,6 +350,8 @@ function sheetH(){ return $('#msheet').getBoundingClientRect().height; }
 function visibleRect(){ const r=$('#v-map').getBoundingClientRect(); const top=(window.visualViewport?0:0)+60; const sh=sheetH(); const shown=sh-sheetY(); return {x:0,y:top,w:r.width,h:Math.max(120,r.height-top-shown)}; }
 function fitTo(box){ const r=$('#v-map').getBoundingClientRect(), vr=visibleRect(); const s=Math.max(box[2]/vr.w, box[3]/vr.h); const cx=box[0]+box[2]/2, cy=box[1]+box[3]/2; // map screen center of visible rect to world center
   setVB([cx-(vr.x+vr.w/2)*s, cy-(vr.y+vr.h/2)*s, r.width*s, r.height*s]); }
+function fitRoute(){ const pts=STOPS.filter(o=>o.loc&&venOfH(o.loc.h)===VEN).map(o=>o.loc); if(!pts.length){ fitTo(FULL); return; } let a=1e9,b=1e9,c=-1e9,d=-1e9; pts.forEach(p=>{ a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y); }); const m=Math.max(c-a,d-b,400)*0.25; fitTo([a-m,b-m,c-a+2*m,d-b+2*m]); }
+$('#v-map').addEventListener('scroll',e=>{ e.target.scrollTop=0; e.target.scrollLeft=0; });
 function setVB(v){ VB=v; const s=$('#msvg'); s.setAttribute('viewBox',v.join(' ')); s.setAttribute('preserveAspectRatio','xMinYMin slice'); const r=$('#v-map').getBoundingClientRect(); const px=v[2]/r.width; s.classList.toggle('z2', px<1.6); drawPins(); }
 function w2s(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.width; return [(x-VB[0])/s,(y-VB[1])/s]; }
 function s2w(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.width; return [VB[0]+x*s, VB[1]+y*s]; }
@@ -394,7 +396,7 @@ async function renderMapTab(){ await ensureFP(); if(!EX.length) return; computeS
   $('#venue').innerHTML=VENUES.map(v=>'<button data-ven="'+v.k+'" class="'+(v.k===VEN?'on':'')+'">'+v.l+(cnt(v.k)?'<span class="c">'+cnt(v.k)+'</span>':'')+'</button>').join('');
   if(BUILT!==VEN){ buildVenue(); }
   if(!$('#msheet').style.transform) snapSheet(DETI);
-  if(!VB) fitTo(FULL); paintRoute(); drawPins();
+  if(!VB) fitRoute(); paintRoute(); drawPins();
   if(PLACE) showPlace(PLACE); else renderSheet(); }
 $('#venue').onclick=e=>{ const b=e.target.closest('[data-ven]'); if(!b) return; VEN=b.dataset.ven; HL=null; BUILT=null; renderMapTab(); };
 function renderSheet(){ const L=R.days[DAY]||[], T=buildTimeline(DAY), endD=tm(dayEnd(DAY)); const nS=L.filter(x=>isSeen(x.n)).length; const nx=T.out.find(o=>!o.ev&&!isSeen(o.it.n));
@@ -461,7 +463,7 @@ document.addEventListener('click',e=>{ const el=e.target.closest('[data-act],[da
   if(d.act){ const a=d.act; ({close:closeSheet, closePlace, settings:settingsSheet, filter:filterSheet, fReset:()=>{ applyF(''); closeSheet(); }, team:()=>$('#teamFile').click(),
      teamClr:()=>{ if(confirm('이 기기의 팀 메모를 지울까?')){ TEAM=null; localStorage.removeItem('team2'); closeSheet(); render(); } }, seenClr:()=>{ if(confirm('방문 기록을 모두 지울까?')){ SEEN={}; localStorage.setItem('seen','{}'); closeSheet(); render(); } },
      csv, edit:()=>{ EDIT=!EDIT; renderSheet(); }, addEv:evSheet, optimize, times:timesSheet, allCountry:()=>{ go('find'); filterSheet(); }, openMap:()=>go('map'),
-     fit:()=>{ HL=null; fitTo(FULL); paintRoute(); }, toNext:()=>{ const nx=STOPS.find(o=>!isSeen(o.it.n)&&o.loc); if(!nx){ toast('다음 갈 곳이 없어'); return; } if(venOfH(nx.loc.h)!==VEN){ VEN=venOfH(nx.loc.h); BUILT=null; renderMapTab().then(()=>{ const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); }); return; } const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); } })[a]?.(); return; }
+     fit:()=>{ HL=null; if(fitRoute.t){ fitTo(FULL); fitRoute.t=0; } else { fitRoute(); fitRoute.t=1; } paintRoute(); }, toNext:()=>{ const nx=STOPS.find(o=>!isSeen(o.it.n)&&o.loc); if(!nx){ toast('다음 갈 곳이 없어'); return; } if(venOfH(nx.loc.h)!==VEN){ VEN=venOfH(nx.loc.h); BUILT=null; renderMapTab().then(()=>{ const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); }); return; } const s=Math.max(nx.loc.w,nx.loc.hh)*14; fitTo([nx.loc.x-s/2,nx.loc.y-s/2,s,s]); } })[a]?.(); return; }
   if(d.f!==undefined) return applyF(d.f);
   if(d.day){ DAY=d.day; EDIT=false; return render(); }
   if(d.clr){ F[d.clr]=''; return renderFind(); } if(d.quick){ const i=d.quick.indexOf(':'); F[d.quick.slice(0,i)]=d.quick.slice(i+1); return renderFind(); }
