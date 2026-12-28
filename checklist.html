@@ -46,6 +46,19 @@ td.n{text-align:right;font-variant-numeric:tabular-nums} .barc{position:relative
 .ctl{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end} .ctl input{width:52px;padding:3px 5px;font-size:12px}
 .sum{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;margin:6px 0} .sum b{color:#1f3864}
 .pool .res{padding:7px 9px}
+.next{background:#fff;border:2px solid #f08c00;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.next .big{font-size:16px;font-weight:800} .prog{height:8px;background:#e9ecef;border-radius:4px;overflow:hidden;flex-basis:100%} .prog div{height:100%;background:#2b8a3e}
+.mapc{position:sticky;top:96px;align-self:start} #mwrap{position:relative;height:62vh;min-height:360px;background:#f8f9fa;border-radius:8px;overflow:hidden;touch-action:none}
+#msvg{width:100%;height:100%;cursor:grab} .mb{fill:#fff;stroke:#ced4da;stroke-width:1;vector-effect:non-scaling-stroke} .mb.ex{fill:#f1f3f5}
+.mb.mr{fill:#74c0fc;stroke:#1864ab;stroke-width:2} .mb.ms{fill:#8ce99a;stroke:#2b8a3e;stroke-width:2} .mb.mn{fill:#ffc078;stroke:#e8590c;stroke-width:3} .mb.sx{fill:#d3f9d8}
+.mline{fill:none;stroke:#1864ab;stroke-width:3;stroke-dasharray:8 5;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.75}
+.mc{stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none} .mt{fill:#fff;font-weight:800;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.zb{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px} .zb button{width:36px;height:36px;border-radius:8px;border:1px solid #ced4da;background:#fff;font-size:18px;font-weight:800}
+#mpop{position:absolute;left:8px;right:52px;bottom:8px;background:#fff;border-radius:10px;box-shadow:0 2px 10px #0003;padding:9px 11px;display:none;font-size:13px}
+#hchips{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px} #hchips button{border:1px solid #ced4da;background:#fff;border-radius:14px;padding:4px 10px;font-size:12px;font-weight:700} #hchips button.sel{background:#1f3864;color:#fff} #hchips select{width:auto;font-size:12px;padding:4px}
+.stop.done{opacity:.55} .stop.done .nm{text-decoration:line-through} .stop.nx{background:#fff4e6;border-radius:8px} .stop .nm{cursor:pointer}
+.btn.seen{font-size:13px;padding:6px 10px} .btn.seen.on{background:#2b8a3e;color:#fff}
+@media(max-width:900px){ .mapc{position:static;order:-1} #mwrap{height:48vh} }
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#212529;color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:50;font-size:13px}
 @media (max-width:600px){ .res{flex-direction:column} .acts{flex-direction:row;flex-wrap:wrap} }
 </style></head><body>
@@ -61,7 +74,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums} .barc{position:relative
   <div><label>팀 선정</label><select id="fV"><option value="">전체</option><option value="O">팀 선정(O)만</option></select></div>
   <div><label>담당</label><select id="fW"><option value="">누구든</option><option value="s">전략(강석빈)</option><option value="i">투자(차민정)</option><option value="c">CSO</option><option value="t">TES</option></select></div>
   <div><label>우선순위</label><select id="fP"><option value="">전체</option><option value="상">상</option><option value="상중">상·중</option><option value="중">중</option><option value="하">하</option></select></div>
-  <div><label>동선</label><select id="fR"><option value="">전체</option><option value="in">동선에 넣은 것</option><option value="out">아직 안 넣은 것</option></select></div>
+  <div><label>동선</label><select id="fR"><option value="">전체</option><option value="in">동선에 넣은 것</option><option value="out">아직 안 넣은 것</option><option value="seen">✓ 본 것</option><option value="unseen">아직 안 본 것</option></select></div>
   <div style="grid-column:span 2"><label>키워드 (기업명·소개·메모)</label><input id="fQ" placeholder="예: robot, 물류, 창고, Hyundai"></div>
   <div><label>정렬</label><select id="fS"><option value="pri">우선순위순</option><option value="zone">구역·부스순</option><option value="name">이름순</option></select></div>
   <div style="align-self:end"><button class="btn" id="fReset" style="width:100%">조건 초기화</button></div>
@@ -70,12 +83,13 @@ td.n{text-align:right;font-variant-numeric:tabular-nums} .barc{position:relative
 </section>
 <section id="t-route" style="display:none">
  <div class="dtabs" id="dtabs"></div>
+ <div id="nextBox"></div>
  <div class="rlay">
   <div>
    <div class="tl">
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
      <span class="muted">출발</span><input type="time" id="rStart" style="width:110px"> <span class="muted">끝</span><input type="time" id="rEnd" style="width:110px">
-     <button class="btn g" id="rSort">⚡ 동선 자동정렬</button><button class="btn" id="rMap">평면도에서 보기</button><button class="btn" id="rCsv">엑셀(CSV)</button>
+     <button class="btn g" id="rSort">⚡ 최적 동선 정렬</button><button class="btn" id="rCsv">엑셀(CSV)</button>
     </div>
     <div class="sum" id="rSum"></div>
     <div id="rList"></div>
@@ -88,11 +102,16 @@ td.n{text-align:right;font-variant-numeric:tabular-nums} .barc{position:relative
     </div>
     <div class="muted" style="margin-top:5px">추천: <span id="eSug"></span></div>
    </div>
+   <div class="tl pool" style="margin-top:8px"><b style="font-size:13px">🧺 후보함 (날짜 미정)</b> <span class="muted" id="poolN"></span><div id="pool"></div></div>
   </div>
-  <div class="tl pool"><b style="font-size:13px">🧺 후보함 (날짜 미정)</b> <span class="muted" id="poolN"></span><div id="pool"></div></div>
+  <div class="tl mapc">
+   <div id="hchips"></div>
+   <div id="mwrap"><svg id="msvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="zb"><button id="zIn">+</button><button id="zOut">−</button><button id="zFit">⤢</button></div><div id="mpop"></div></div>
+   <div class="muted" style="margin-top:4px">🔵 갈 곳 · 🟠 다음 · 🟢 봤음 · 점선 = 순서. 지도 아무 부스나 누르면 봤음 체크/동선 추가</div>
+  </div>
  </div>
  <div class="muted" style="margin-top:8px" id="rSync"></div>
- <div class="muted">이동시간은 홀·건물 사이 추정치야 (같은 홀 3분, LVCC 홀 간 7~15분, LVCC↔베네시안 30분 등). 대기 = 고정 일정 전에 남는 시간.</div>
+ <div class="muted">이동시간은 홀·건물 사이 추정치 (같은 홀 3분, LVCC 홀 간 7~15분, LVCC↔베네시안 30분 등). 봤음 체크는 내 폰/PC에만 저장돼.</div>
 </section>
 </main>
 <div id="toast"></div>
@@ -108,7 +127,10 @@ function mv(a,b){ if(!a||!b) return 0; if(a===b) return 3; if(a==='X'||b==='X') 
 const zoneOf=a=>{ a=(a||'').toLowerCase(); if(a.includes('west hall')||a.includes('diamond')) return 'LW'; if(a.includes('central')||a.includes('grand lobby')) return 'LC'; if(a.includes('north')) return 'LN'; if(a.includes('south')||a.includes('silver')) return 'LS'; if(a.startsWith('lvcc')) return 'LC'; if(a.includes('venetian')) return 'VE'; if(a.includes('fontainebleau')) return 'FO'; if(a.includes('aria')||a.includes('vdara')||a.includes('cosmopolitan')||a.includes('bellagio')) return 'AR'; if(a.includes('wynn')||a.includes('encore')) return 'WY'; if(a.includes('westgate')) return 'WG'; if(a.includes('resorts world')) return 'RW'; if(a.includes('mandalay')) return 'MB'; return 'X'; };
 let EX=[], TEAM=JSON.parse(localStorage.getItem('team2')||'null'), WHO=localStorage.getItem('who')||'';
 let R=JSON.parse(localStorage.getItem('route2')||'null')||{days:{d5:[],d6:[],d7:[],d8:[]},pool:[],ev:[{id:'e1',d:'d5',n:'기아 미팅',s:'17:00',e:'18:00',z:'X'}],t:{}}, RMETA={by:'',ts:0};
-let DAY='d6';
+let DAY='d6'; let SEEN=JSON.parse(localStorage.getItem('seen')||'{}');
+const isSeen=n=>!!SEEN[norm(n)];
+function toggleSeen(n){ const k=norm(n); if(SEEN[k]) delete SEEN[k]; else SEEN[k]=Date.now(); localStorage.setItem('seen',JSON.stringify(SEEN)); toast((SEEN[k]?'✓ 봤음: ':'체크 해제: ')+n); refreshAll(); }
+function refreshAll(){ const t=[...document.querySelectorAll('nav button')].find(b=>b.classList.contains('sel')).dataset.t; if(t==='route') renderRoute(); else if(t==='find') renderFind(false); else renderSum(); }
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9가-힣]/g,'');
 const cKR=c=>META.countryKR[c]||c, kKR=k=>META.catKR[k]||k;
@@ -162,7 +184,7 @@ function countBy(arr, fn){ const m=new Map(); arr.forEach(e=>{ const ks=fn(e); (
 function barTable(title, rows, total, cols){ const mx=Math.max(1,...rows.map(r=>r[1])); return '<div class="card"><h3>'+title+'</h3><table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td class="n barc"><div class="bar" style="width:'+(r[1]/mx*100)+'%"></div><span>'+r[1].toLocaleString()+'</span></td><td class="n">'+(total?(r[1]/total*100).toFixed(1)+'%':'')+'</td></tr>').join('')+'</table></div>'; }
 function renderSum(){ const T=EX.length; const ctry=countBy(EX,e=>e.c||'(미기재)'); const zone=countBy(EX,e=>ZN[zoneOf(e.a)]); const cat=countBy(EX,cats); const tag=countBy(EX,tagsOf);
   const sel=TEAM? EX.filter(e=>{ const t=tOf(e); return t&&t.v; }) : [];
-  const k=[['전체 기업',T],['참가 국가',[...ctry.keys()].filter(x=>x!=='(미기재)').length],['한국 기업',ctry.get('South Korea')||0],['혁신상',tag.get('혁신상')||0],['팀 선정',TEAM?sel.length:'-'],['동선에 넣음',inRouteCount()]];
+  const k=[['전체 기업',T],['참가 국가',[...ctry.keys()].filter(x=>x!=='(미기재)').length],['한국 기업',ctry.get('South Korea')||0],['혁신상',tag.get('혁신상')||0],['팀 선정',TEAM?sel.length:'-'],['동선에 넣음',inRouteCount()],['✓ 봤음',Object.keys(SEEN).length]];
   document.getElementById('kpis').innerHTML=k.map(([l,v])=>'<div class="kpi"><div class="v">'+(typeof v==='number'?v.toLocaleString():v)+'</div><div class="l">'+l+'</div></div>').join('');
   const top=(m,n)=>[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n);
   let h='';
@@ -189,21 +211,22 @@ function matchPr(t,who,p){ if(!p) return true; if(!t) return false; const vals= 
 function renderFind(reset){ if(reset) SHOWN=60; const c=fC.value,a=fA.value,k=fK.value,tg=fT.value,q=norm(fQ.value),v=fV.value,w=fW.value,p=fP.value,rr=fR.value,s=fS.value;
   FIND=EX.filter(e=>{ const t=tOf(e); if(c&&e.c!==c) return false; if(a&&zoneOf(e.a)!==a) return false; if(k&&!cats(e).includes(k)) return false; if(tg&&!tagsOf(e).includes(tg)) return false;
     if(v&&!(t&&t.v)) return false; if(w&&!(t&&t[w])) return false; if(!matchPr(t,w,p)) return false;
-    if(rr){ const ir=!!whereIs(e.n); if(rr==='in'&&!ir) return false; if(rr==='out'&&ir) return false; }
+    if(rr==='seen'&&!isSeen(e.n)) return false; if(rr==='unseen'&&isSeen(e.n)) return false; if(rr==='in'||rr==='out'){ const ir=!!whereIs(e.n); if(rr==='in'&&!ir) return false; if(rr==='out'&&ir) return false; }
     if(q&&!norm(e.n+' '+e.i+' '+e.t+' '+(t?t.m:'')).includes(q)) return false; return true; });
   if(s==='pri') FIND.sort((x,y)=>bestPr(tOf(x))-bestPr(tOf(y)) || ZORDER.indexOf(zoneOf(x.a))-ZORDER.indexOf(zoneOf(y.a)) || boothNum(x.b)-boothNum(y.b));
   else if(s==='zone') FIND.sort((x,y)=>ZORDER.indexOf(zoneOf(x.a))-ZORDER.indexOf(zoneOf(y.a)) || boothNum(x.b)-boothNum(y.b));
   else FIND.sort((x,y)=>x.n.localeCompare(y.n));
   document.getElementById('fCount').textContent='검색 결과 '+FIND.length.toLocaleString()+'개'+(TEAM?'':' · (팀 우선순위·메모는 엑셀 불러오면 보여)');
   document.getElementById('fList').innerHTML=FIND.slice(0,SHOWN).map((e,i)=>{ const t=tOf(e), wh=whereIs(e.n);
-    return '<div class="res"><div class="body"><b>'+esc(e.n)+'</b> <span class="muted">'+esc(cKR(e.c))+' · <span class="zone">'+esc(ZN[zoneOf(e.a)])+'</span>'+esc(e.a)+(e.b?' · '+esc(e.b.length>40?e.b.slice(0,40)+'…':e.b):'')+'</span>'+
+    return '<div class="res"'+(isSeen(e.n)?' style="background:#ebfbee"':'')+'><div class="body"><b>'+(isSeen(e.n)?'✓ ':'')+esc(e.n)+'</b> <span class="muted">'+esc(cKR(e.c))+' · <span class="zone">'+esc(ZN[zoneOf(e.a)])+'</span>'+esc(e.a)+(e.b?' · '+esc(e.b.length>40?e.b.slice(0,40)+'…':e.b):'')+'</span>'+
      '<div>'+prList(t).map(x=>'<span class="pr '+esc(x[1])+'">'+x[0]+' '+esc(x[1])+'</span>').join('')+(t&&t.mt?'<span class="pr 상">미팅 '+esc(t.mt)+'</span>':'')+tagsOf(e).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</div>'+
      (t&&t.m?'<div class="memo">'+esc(t.m)+'</div>':'')+'<div class="intro">'+esc(e.i)+'</div></div>'+
-     '<div class="acts"><div class="dayb">'+['d5','d6','d7'].map(d=>'<button class="btn s '+(wh===d?'on':'')+'" data-add="'+i+'" data-d="'+d+'">'+d.slice(1)+'일</button>').join('')+'<button class="btn s o '+(wh==='pool'?'on':'')+'" data-add="'+i+'" data-d="pool">후보</button></div>'+
+     '<div class="acts"><button class="btn seen g '+(isSeen(e.n)?'on':'')+'" data-sf="'+i+'">'+(isSeen(e.n)?'✓ 봤음':'봤음 체크')+'</button><div class="dayb">'+['d5','d6','d7'].map(d=>'<button class="btn s '+(wh===d?'on':'')+'" data-add="'+i+'" data-d="'+d+'">'+d.slice(1)+'일</button>').join('')+'<button class="btn s o '+(wh==='pool'?'on':'')+'" data-add="'+i+'" data-d="pool">후보</button></div>'+
      (wh?'<button class="btn s r" data-rm="'+i+'">동선에서 빼기</button>':'')+'<a class="btn s" href="floorplan.html?q='+encodeURIComponent(e.n)+'">평면도</a></div></div>'; }).join('');
   document.getElementById('more').style.display = FIND.length>SHOWN?'block':'none';
   document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ addTo(FIND[+b.dataset.add], b.dataset.d); renderFind(false); });
-  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ removeStop(FIND[+b.dataset.rm].n); renderFind(false); }); }
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ removeStop(FIND[+b.dataset.rm].n); renderFind(false); });
+  document.querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>toggleSeen(FIND[+b.dataset.sf].n)); }
 ['fC','fA','fK','fT','fV','fW','fP','fR','fS'].forEach(id=>document.getElementById(id).onchange=()=>renderFind(true));
 let qT; fQ.oninput=()=>{ clearTimeout(qT); qT=setTimeout(()=>renderFind(true),200); };
 document.getElementById('more').onclick=()=>{ SHOWN+=60; renderFind(false); };
@@ -224,11 +247,12 @@ function renderRoute(){ document.getElementById('dtabs').innerHTML=DAYS.map(d=>'
   rStart.value=dayStart(DAY); rEnd.value=dayEnd(DAY);
   const T=buildTimeline(DAY), endD=tm(dayEnd(DAY)), info=DAYS.find(x=>x.k===DAY);
   document.getElementById('rSum').innerHTML='<span>방문 <b>'+(R.days[DAY]||[]).length+'곳</b></span><span>부스 체류 <b>'+fm(T.visitT)+'</b></span><span>이동 <b>'+fm(T.moveT)+'</b></span><span>대기 <b>'+fm(T.waitT)+'</b></span><span>종료 예상 <b style="color:'+(T.end>endD?'#e03131':'#2b8a3e')+'">'+fm(T.end)+'</b>'+(T.end>endD?' (마감 '+dayEnd(DAY)+' 초과 '+(T.end-endD)+'분 → 줄이거나 다른 날로)':'')+'</span>'+(info.closed&&(R.days[DAY]||[]).length?'<span style="color:#e03131">⚠ 이날은 전시장 미오픈 (호텔 스위트·미팅만 가능)</span>':'');
-  let h=''; let num=0;
+  let h=''; let num=0; const nx=T.out.find(o=>!o.ev&&!isSeen(o.it.n)); const nSeen=(R.days[DAY]||[]).filter(it=>isSeen(it.n)).length, nAll=(R.days[DAY]||[]).length;
+  document.getElementById('nextBox').innerHTML = !nAll? '' : nx? '<div class="next"><span>👉 <b>다음</b></span><span class="big">'+esc(nx.it.n)+'</span><span class="muted"><span class="zone">'+esc(ZN[nx.z])+'</span>'+esc((nx.e.b||'').slice(0,30))+' · 예정 '+fm(nx.t)+'</span><button class="btn seen g" data-seen="'+esc(nx.it.n)+'">✓ 봤음</button><span class="muted" style="margin-left:auto">'+nSeen+' / '+nAll+' 봤음</span><div class="prog"><div style="width:'+(nSeen/nAll*100)+'%"></div></div></div>' : '<div class="next" style="border-color:#2b8a3e"><span class="big">🎉 오늘 동선 '+nAll+'곳 다 봤어</span></div>';
   T.out.forEach(o=>{ h+='<div class="mv">↓ 이동 <b>'+o.move+'분</b>'+(o.wait?' · <span class="w">대기 '+o.wait+'분</span>':'')+'</div>';
     if(o.ev){ h+='<div class="stop ev"><div class="t">'+o.ev.s+'</div><div><span class="nm">📌 '+esc(o.ev.n)+'</span> <span class="muted">~'+o.ev.e+' · '+esc(ZN[o.ev.z||'X'])+'</span></div><div class="ctl"><button class="btn s r" data-evdel="'+o.ev.id+'">삭제</button></div></div>'; }
-    else { num++; const t=tOf(o.e); h+='<div class="stop'+(o.end>endD?' late':'')+'"><div class="t">'+fm(o.t)+'</div><div><span class="num">'+num+'</span><span class="nm">'+esc(o.it.n)+'</span> <span class="muted"><span class="zone">'+esc(ZN[o.z])+'</span>'+esc((o.e.b||'').slice(0,30))+'</span><div>'+prList(t).map(x=>'<span class="pr '+esc(x[1])+'">'+x[0]+' '+esc(x[1])+'</span>').join('')+(t&&t.m?'<span class="muted"> '+esc(t.m.slice(0,70))+(t.m.length>70?'…':'')+'</span>':'')+'</div></div>'+
-      '<div class="ctl"><input type="number" min="5" step="5" value="'+(o.it.dur||15)+'" data-dur="'+o.idx+'" title="체류(분)"><button class="btn s" data-up="'+o.idx+'">▲</button><button class="btn s" data-dn="'+o.idx+'">▼</button><select data-mvto="'+o.idx+'" style="width:auto;padding:3px;font-size:11px"><option value="">옮기기</option>'+DAYS.filter(d=>d.k!==DAY).map(d=>'<option value="'+d.k+'">'+d.l.split(' ')[0]+'</option>').join('')+'<option value="pool">후보함</option></select><button class="btn s r" data-del="'+o.idx+'">✕</button></div></div>'; } });
+    else { num++; const t=tOf(o.e), sn=isSeen(o.it.n); h+='<div class="stop'+(o.end>endD?' late':'')+(sn?' done':'')+(o===nx?' nx':'')+'"><div class="t">'+fm(o.t)+'</div><div><span class="num" style="background:'+(sn?'#2b8a3e':o===nx?'#e8590c':'#1f3864')+'">'+num+'</span><span class="nm" data-focus="'+esc(o.it.n)+'">'+esc(o.it.n)+'</span> <span class="muted"><span class="zone">'+esc(ZN[o.z])+'</span>'+esc((o.e.b||'').slice(0,30))+'</span><div>'+prList(t).map(x=>'<span class="pr '+esc(x[1])+'">'+x[0]+' '+esc(x[1])+'</span>').join('')+(t&&t.m?'<span class="muted"> '+esc(t.m.slice(0,70))+(t.m.length>70?'…':'')+'</span>':'')+'</div></div>'+
+      '<div class="ctl"><button class="btn seen g '+(sn?'on':'')+'" data-seen="'+esc(o.it.n)+'">'+(sn?'✓ 봤음':'봤음')+'</button><input type="number" min="5" step="5" value="'+(o.it.dur||15)+'" data-dur="'+o.idx+'" title="체류(분)"><button class="btn s" data-up="'+o.idx+'">▲</button><button class="btn s" data-dn="'+o.idx+'">▼</button><select data-mvto="'+o.idx+'" style="width:auto;padding:3px;font-size:11px"><option value="">옮기기</option>'+DAYS.filter(d=>d.k!==DAY).map(d=>'<option value="'+d.k+'">'+d.l.split(' ')[0]+'</option>').join('')+'<option value="pool">후보함</option></select><button class="btn s r" data-del="'+o.idx+'">✕</button></div></div>'; } });
   document.getElementById('rList').innerHTML = T.out.length? h : '<div class="muted" style="padding:16px;text-align:center">비어 있어. 🔍 기업 찾기에서 날짜 버튼(5일/6일/7일)을 누르거나 오른쪽 후보함에서 넣어줘.</div>';
   const L=R.days[DAY];
   document.querySelectorAll('[data-dur]').forEach(x=>x.onchange=()=>{ L[+x.dataset.dur].dur=+x.value||15; saveRoute(); renderRoute(); });
@@ -236,6 +260,9 @@ function renderRoute(){ document.getElementById('dtabs').innerHTML=DAYS.map(d=>'
   document.querySelectorAll('[data-dn]').forEach(x=>x.onclick=()=>{ const i=+x.dataset.dn; if(i<L.length-1){ [L[i+1],L[i]]=[L[i],L[i+1]]; saveRoute(); renderRoute(); } });
   document.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{ L.splice(+x.dataset.del,1); saveRoute(); renderRoute(); });
   document.querySelectorAll('[data-mvto]').forEach(x=>x.onchange=()=>{ const it=L.splice(+x.dataset.mvto,1)[0]; if(x.value==='pool') R.pool.push(it); else R.days[x.value].push(it); saveRoute(); renderRoute(); });
+  document.querySelectorAll('#t-route [data-seen]').forEach(x=>x.onclick=()=>toggleSeen(x.dataset.seen));
+  document.querySelectorAll('[data-focus]').forEach(x=>x.onclick=()=>focusOn(x.dataset.focus));
+  renderMap();
   document.querySelectorAll('[data-evdel]').forEach(x=>x.onclick=()=>{ R.ev=R.ev.filter(e=>e.id!==x.dataset.evdel); saveRoute(); renderRoute(); });
   // pool
   const P=R.pool.slice().sort((a,b)=>bestPr(tOf(exOf(a.n)))-bestPr(tOf(exOf(b.n))));
@@ -251,20 +278,61 @@ document.getElementById('eAdd').onclick=()=>{ const n=eN.value.trim(); if(!n||!e
 rStart.onchange=()=>{ R.t[DAY]=Object.assign({},R.t[DAY],{s:rStart.value}); saveRoute(); renderRoute(); };
 rEnd.onchange=()=>{ R.t[DAY]=Object.assign({},R.t[DAY],{e:rEnd.value}); saveRoute(); renderRoute(); };
 // auto sort: zones in order of first appearance, within zone by booth number (venue-level grouping)
-let FPD=null, BIX=null;
+let FPD=null, BIX=null, FPP=null;
 const HZ={NN:'LW',EE:'LW',RR:'LW',B:'LC',L:'LC',A:'LN',E:'LN',D:'LS',C:'LS',X:'VE',M:'VE',H:'VE',Y:'VE',J:'VE',K:'VE',U:'VE',AAA:'FO',F:'FO',FF:'FO',FFF:'FO',G:'FO',O:'FO',PP:'WY',QQ:'WY',P:'WY',N:'WG',TT:'RW'};
-async function locOf(e){ if(!FPD){ toast('평면도 위치 불러오는 중...'); FPD=await (await fetch('floorplan-data.json?v=20261203')).json(); BIX={}; FPD.h.forEach(h=>h.b.forEach(b=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const p=b[2]; for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1]);} (BIX[b[0]]=BIX[b[0]]||[]).push({h:h.id,x:(x0+x1)/2,y:(y0+y1)/2}); })); }
-  const z=zoneOf(e.a); for(const tok of String(e.b||'').split(/[,;]\s*/)){ const c=BIX[tok.trim()]; if(!c) continue; return c.find(v=>(HZ[v.h]||'AR')===z)||c[0]; } return null; }
-document.getElementById('rSort').onclick=async()=>{ const L=R.days[DAY]; if(L.length<2) return;
+const bb4=p=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1]);} return [x0,y0,x1,y1]; };
+function ensureFP(){ if(FPP) return FPP; FPP=(async()=>{ FPD=await (await fetch('floorplan-data.json?v=20261203')).json(); BIX={}; FPD.h.forEach(h=>h.b.forEach((b,i)=>{ const q=bb4(b[2]); (BIX[b[0]]=BIX[b[0]]||[]).push({h:h.id,i,x:(q[0]+q[2])/2,y:(q[1]+q[3])/2}); })); })(); return FPP; }
+async function locOf(e){ await ensureFP(); const z=zoneOf(e.a); for(const tok of String(e.b||'').split(/[,;]\s*/)){ const c=BIX[tok.trim()]; if(!c) continue; return c.find(v=>(HZ[v.h]||'AR')===z)||c[0]; } return null; }
+// ---- live map ----
+let MAPH=null, MVB=null, MFULL=null, MSEL=null, MLOCS=[];
+const msvg=document.getElementById('msvg');
+function setMVB(v){ MVB=v; msvg.setAttribute('viewBox',v.join(' ')); }
+async function renderMap(){ await ensureFP(); const L=R.days[DAY]||[]; MLOCS=[]; for(const it of L) MLOCS.push({it, loc:await locOf(exOf(it.n))});
+  const nxI=MLOCS.findIndex(o=>!isSeen(o.it.n)); const hs=[]; MLOCS.forEach(o=>{ if(o.loc&&!hs.includes(o.loc.h)) hs.push(o.loc.h); });
+  if(!MAPH || (!hs.includes(MAPH) && !MSEL)) MAPH = (nxI>=0&&MLOCS[nxI].loc? MLOCS[nxI].loc.h : hs[0]) || 'A';
+  const hn=id=>(FPD.h.find(h=>h.id===id)||{}).n||id;
+  document.getElementById('hchips').innerHTML = hs.map(id=>'<button class="'+(id===MAPH?'sel':'')+'" data-h="'+id+'">'+esc(hn(id))+' · '+MLOCS.filter(o=>o.loc&&o.loc.h===id).length+'</button>').join('') + '<select id="hAll"><option value="">다른 홀 보기</option>'+FPD.h.map(h=>'<option value="'+h.id+'">'+esc(h.n)+'</option>').join('')+'</select>' + (MLOCS.some(o=>!o.loc)? '<span class="muted"> 위치 없음: '+MLOCS.filter(o=>!o.loc).map(o=>esc(o.it.n)).join(', ')+'</span>':'');
+  document.querySelectorAll('#hchips [data-h]').forEach(b=>b.onclick=()=>{ MAPH=b.dataset.h; MSEL=null; MVB=null; renderMap(); });
+  document.getElementById('hAll').onchange=e=>{ if(e.target.value){ MAPH=e.target.value; MSEL='x'; MVB=null; renderMap(); } };
+  drawMap(nxI); }
+function drawMap(nxI){ const h=FPD.h.find(x=>x.id===MAPH); if(!h) return; let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9, html='';
+  const byI={}; MLOCS.forEach((o,k)=>{ if(o.loc&&o.loc.h===MAPH) byI[o.loc.i]=k; });
+  h.b.forEach((b,i)=>{ const q=bb4(b[2]); X0=Math.min(X0,q[0]);Y0=Math.min(Y0,q[1]);X1=Math.max(X1,q[2]);Y1=Math.max(Y1,q[3]); const nm=b[1]>=0&&FPD.ex[b[1]]? FPD.ex[b[1]][0] : '';
+    let c='mb'+(nm?' ex':''); if(byI[i]!==undefined){ const k=byI[i]; c+= isSeen(MLOCS[k].it.n)?' ms': k===nxI?' mn':' mr'; } else if(nm&&isSeen(nm)) c+=' sx';
+    html+='<polygon class="'+c+'" data-i="'+i+'" points="'+b[2].join(',')+'"/>'; });
+  const S=Math.max(X1-X0,Y1-Y0), pad=S*0.03; MFULL=[X0-pad,Y0-pad,(X1-X0)+pad*2,(Y1-Y0)+pad*2]; const r0=S*0.013;
+  const st=MLOCS.map((o,k)=>({...o,k})).filter(o=>o.loc&&o.loc.h===MAPH);
+  if(st.length>1) html+='<polyline class="mline" points="'+st.map(o=>o.loc.x+','+o.loc.y).join(' ')+'"/>';
+  st.forEach(o=>{ const col=isSeen(o.it.n)?'#2b8a3e':o.k===nxI?'#e8590c':'#1f3864'; html+='<circle class="mc" style="fill:'+col+'" cx="'+o.loc.x+'" cy="'+o.loc.y+'" r="'+r0+'"/><text class="mt" x="'+o.loc.x+'" y="'+o.loc.y+'" style="font-size:'+(r0*1.1).toFixed(1)+'px">'+(o.k+1)+'</text>'; });
+  msvg.innerHTML=html; if(!MVB || MVB.h!==MAPH){ setMVB(MFULL); MVB.h=MAPH; } else msvg.setAttribute('viewBox',MVB.slice(0,4).join(' ')); }
+async function focusOn(n){ const o=MLOCS.find(x=>norm(x.it.n)===norm(n)); if(!o||!o.loc){ toast('평면도에 위치가 없어'); return; } MAPH=o.loc.h; MSEL='x'; MVB=null; await renderMap(); const w=MFULL[2]*0.35, hh=MFULL[3]*0.35; setMVB([o.loc.x-w/2,o.loc.y-hh/2,w,hh]); MVB.h=MAPH; showPop(o.loc.i); }
+function showPop(i){ const h=FPD.h.find(x=>x.id===MAPH), b=h.b[i]; const nm=b[1]>=0&&FPD.ex[b[1]]? FPD.ex[b[1]][0] : ''; const p=document.getElementById('mpop'); if(!nm){ p.style.display='none'; return; }
+  const e=exOf(nm), t=tOf(e), wh=whereIs(nm);
+  p.innerHTML='<b>'+(isSeen(nm)?'✓ ':'')+esc(nm)+'</b> <span class="muted">'+esc(h.n)+' · '+esc(b[0])+'</span><div>'+prList(t).map(x=>'<span class="pr '+esc(x[1])+'">'+x[0]+' '+esc(x[1])+'</span>').join('')+'</div>'+(t&&t.m?'<div class="memo">'+esc(t.m.slice(0,120))+'</div>':'')+'<div class="intro">'+esc((e.i||'').slice(0,120))+'</div><div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap"><button class="btn seen g '+(isSeen(nm)?'on':'')+'" id="pSeen">'+(isSeen(nm)?'✓ 봤음':'봤음 체크')+'</button>'+(wh? '<span class="muted">동선에 있음 ('+(wh==='pool'?'후보함':wh.slice(1)+'일')+')</span>' : '<button class="btn s" id="pAdd">오늘 동선에 추가</button>')+'<button class="btn s r" id="pX">닫기</button></div>';
+  p.style.display='block'; document.getElementById('pSeen').onclick=()=>{ toggleSeen(nm); };
+  const pa=document.getElementById('pAdd'); if(pa) pa.onclick=()=>{ addTo(e.n?e:{n:nm,a:'',b:''},DAY); renderRoute(); };
+  document.getElementById('pX').onclick=()=>p.style.display='none'; }
+(()=>{ let drag=null, moved=false; const pt=ev=>{ const r=msvg.getBoundingClientRect(); return [ev.clientX-r.left, ev.clientY-r.top, r.width, r.height]; };
+  msvg.addEventListener('pointerdown',ev=>{ if(!MVB) return; drag={p:pt(ev),v:MVB.slice()}; moved=false; msvg.setPointerCapture(ev.pointerId); });
+  msvg.addEventListener('pointermove',ev=>{ if(!drag) return; const [x,y,w,h]=pt(ev); const dx=x-drag.p[0], dy=y-drag.p[1]; if(Math.abs(dx)+Math.abs(dy)>4) moved=true; const s=Math.max(drag.v[2]/w, drag.v[3]/h); const v=[drag.v[0]-dx*s, drag.v[1]-dy*s, drag.v[2], drag.v[3]]; v.h=MAPH; setMVB(v); });
+  msvg.addEventListener('pointerup',ev=>{ const was=drag; drag=null; if(was&&!moved){ const el=document.elementFromPoint(ev.clientX,ev.clientY); if(el&&el.dataset&&el.dataset.i!==undefined) showPop(+el.dataset.i); } });
+  const zoom=(f,cx,cy)=>{ if(!MVB) return; const v=MVB; cx=cx??v[0]+v[2]/2; cy=cy??v[1]+v[3]/2; const n=[cx-(cx-v[0])*f, cy-(cy-v[1])*f, v[2]*f, v[3]*f]; n.h=MAPH; setMVB(n); };
+  msvg.addEventListener('wheel',ev=>{ ev.preventDefault(); const [x,y,w,h]=pt(ev); const s=Math.max(MVB[2]/w,MVB[3]/h); const ox=MVB[0]+(MVB[2]-w*s)/2, oy=MVB[1]+(MVB[3]-h*s)/2; zoom(ev.deltaY>0?1.2:1/1.2, ox+x*s, oy+y*s); },{passive:false});
+  document.getElementById('zIn').onclick=()=>zoom(1/1.5); document.getElementById('zOut').onclick=()=>zoom(1.5); document.getElementById('zFit').onclick=()=>{ const v=MFULL.slice(); v.h=MAPH; setMVB(v); }; })();
+// ---- optimal sort: seen ones stay on top, rest nearest-next from where I am ----
+document.getElementById('rSort').onclick=async()=>{ const L=R.days[DAY]; if(L.length<2) return; toast('동선 계산 중...');
   const info=[]; for(const it of L){ const e=exOf(it.n); info.push({it, z:zoneOf(e.a), loc:await locOf(e), bn:boothNum(e.b)}); }
-  const zs=[]; info.forEach(o=>{ if(!zs.includes(o.z)) zs.push(o.z); });
-  const out=[]; zs.forEach(z=>{ const grp=info.filter(o=>o.z===z); const hs=[]; grp.forEach(o=>{ const h=o.loc?o.loc.h:'?'; if(!hs.includes(h)) hs.push(h); });
+  const done=info.filter(o=>isSeen(o.it.n)), todo=info.filter(o=>!isSeen(o.it.n)); const start=done.length? done[done.length-1] : null;
+  const zs=[]; if(start) zs.push(start.z); todo.forEach(o=>{ if(!zs.includes(o.z)) zs.push(o.z); });
+  const out=[...done]; let cur=start;
+  zs.forEach(z=>{ const grp=todo.filter(o=>o.z===z); if(!grp.length) return; const hs=[]; if(cur&&cur.loc&&grp.some(o=>o.loc&&o.loc.h===cur.loc.h)) hs.push(cur.loc.h); grp.forEach(o=>{ const h=o.loc?o.loc.h:'?'; if(!hs.includes(h)) hs.push(h); });
     hs.forEach(h=>{ let rest=grp.filter(o=>(o.loc?o.loc.h:'?')===h); if(h==='?'){ rest.sort((a,b)=>a.bn-b.bn); out.push(...rest); return; }
-      let cur=rest.shift(); out.push(cur); while(rest.length){ let bi=0,bd=1e18; rest.forEach((o,i)=>{ const d=(o.loc.x-cur.loc.x)**2+(o.loc.y-cur.loc.y)**2; if(d<bd){bd=d;bi=i;} }); cur=rest.splice(bi,1)[0]; out.push(cur); } }); });
-  R.days[DAY]=out.map(o=>o.it); saveRoute(); renderRoute(); toast('평면도 위치 기준으로 가까운 부스끼리 이어서 정렬했어 (시작 = 맨 위 기업)'); };
-document.getElementById('rMap').onclick=()=>{ const L=R.days[DAY]; if(!L.length) return; const p=L.map(it=>{ const e=exOf(it.n); return [e.n,e.b||'',e.a||''].join('~'); }).join('|'); location.href='floorplan.html?day='+encodeURIComponent(DAYS.find(x=>x.k===DAY).l)+'#route='+encodeURIComponent(p); };
-document.getElementById('rCsv').onclick=()=>{ const rows=[['날짜','순서','시각','종료','기업/일정','구역','부스','이동(분)','대기(분)','체류(분)','전략','투자','CSO','TES','메모']];
-  DAYS.forEach(d=>{ const T=buildTimeline(d.k); let n=0; T.out.forEach(o=>{ if(o.ev) rows.push([d.l,'',o.ev.s,o.ev.e,'[고정] '+o.ev.n,ZN[o.ev.z||'X'],'',o.move,o.wait,'']); else { n++; const t=tOf(o.e)||{}; rows.push([d.l,n,fm(o.t),fm(o.end),o.it.n,ZN[o.z],o.e.b||'',o.move,'',o.it.dur,t.s||'',t.i||'',t.c||'',t.t||'',t.m||'']); } }); });
+      if(!(cur&&cur.loc&&cur.loc.h===h)){ cur=rest.shift(); out.push(cur); }
+      while(rest.length){ let bi=0,bd=1e18; rest.forEach((o,i)=>{ const d=(o.loc.x-cur.loc.x)**2+(o.loc.y-cur.loc.y)**2; if(d<bd){bd=d;bi=i;} }); cur=rest.splice(bi,1)[0]; out.push(cur); } }); });
+  R.days[DAY]=out.map(o=>o.it); MVB=null; saveRoute(); renderRoute(); toast(start? '지금까지 본 곳 다음부터 가까운 순으로 다시 짰어' : '가까운 부스끼리 이어서 정렬했어 (시작 = 맨 위 기업)'); };
+const _rMapOld=()=>{ const L=R.days[DAY]; if(!L.length) return; const p=L.map(it=>{ const e=exOf(it.n); return [e.n,e.b||'',e.a||''].join('~'); }).join('|'); location.href='floorplan.html?day='+encodeURIComponent(DAYS.find(x=>x.k===DAY).l)+'#route='+encodeURIComponent(p); };
+document.getElementById('rCsv').onclick=()=>{ const rows=[['날짜','순서','시각','종료','기업/일정','구역','부스','이동(분)','대기(분)','체류(분)','전략','투자','CSO','TES','메모','봤음']];
+  DAYS.forEach(d=>{ const T=buildTimeline(d.k); let n=0; T.out.forEach(o=>{ if(o.ev) rows.push([d.l,'',o.ev.s,o.ev.e,'[고정] '+o.ev.n,ZN[o.ev.z||'X'],'',o.move,o.wait,'']); else { n++; const t=tOf(o.e)||{}; rows.push([d.l,n,fm(o.t),fm(o.end),o.it.n,ZN[o.z],o.e.b||'',o.move,'',o.it.dur,t.s||'',t.i||'',t.c||'',t.t||'',t.m||'',isSeen(o.it.n)?'O':'']); } }); });
   R.pool.forEach(it=>{ const e=exOf(it.n), t=tOf(e)||{}; rows.push(['후보함','','','',it.n,ZN[zoneOf(e.a)],e.b||'','','','',t.s||'',t.i||'',t.c||'',t.t||'',t.m||'']); });
   const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='CES2027_동선.csv'; a.click(); };
 function renderAll(){ renderSum(); renderFind(false); renderRouteIfOpen(); }
