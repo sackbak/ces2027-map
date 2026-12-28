@@ -20,6 +20,11 @@ svg{width:100%;height:100%;display:block;cursor:grab}
 .bt.mt{fill:#ffa8a8;stroke:#e03131;stroke-width:1.5}
 .bt.hi{fill:#ffe066;stroke:#f08c00;stroke-width:3}
 .bt:hover{fill:#d0ebff}
+.bt.rt{fill:#74c0fc;stroke:#1864ab;stroke-width:2.5}
+.rline{fill:none;stroke:#1864ab;stroke-width:3;stroke-dasharray:8 5;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.8}
+.rc{fill:#1f3864;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none} .rt2{fill:#fff;font-weight:800;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#rpanel{position:absolute;left:8px;top:8px;background:#fff;border-radius:10px;box-shadow:0 2px 10px #0003;padding:8px 10px;z-index:6;max-width:300px;max-height:55%;overflow:auto;font-size:12.5px;display:none}
+#rpanel div.s{padding:4px 2px;border-bottom:1px solid #f1f3f5;cursor:pointer} #rpanel div.s:hover{background:#e7f5ff} #rpanel .n{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:#1f3864;color:#fff;text-align:center;font-size:11px;line-height:18px;margin-right:4px}
 .lb{font-size:10px;fill:#343a40;pointer-events:none;text-anchor:middle;dominant-baseline:middle}
 #zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
 #zoom button{width:40px;height:40px;border-radius:50%;border:none;background:#fff;box-shadow:0 2px 6px #0003;font-size:18px}
@@ -34,10 +39,13 @@ svg{width:100%;height:100%;display:block;cursor:grab}
 <span class="muted" id="stat"></span></div>
 <div id="wrap"><div id="load">평면도 불러오는 중...</div><svg id="svg"><g id="g"></g></svg>
 <div id="zoom"><button id="zin">＋</button><button id="zout">－</button><button id="zfit">⤢</button></div>
-<div id="info"></div></div>
+<div id="info"></div><div id="rpanel"></div></div>
 <script>
 const SHEET='1ve8ohnSDJoEwkh-Ewt-2o8ju33VB9NoCjJNCjBXucHA';
-let D=null, CK={}, cur=null, vb=null, full=null;
+let D=null, CK={}, cur=null, vb=null, full=null, ROUTE=null;
+const HZ={NN:'LW',EE:'LW',RR:'LW',B:'LC',L:'LC',A:'LN',E:'LN',D:'LS',C:'LS',X:'VE',M:'VE',H:'VE',Y:'VE',J:'VE',K:'VE',U:'VE',AAA:'FO',F:'FO',FF:'FO',FFF:'FO',G:'FO',O:'FO',PP:'WY',QQ:'WY',P:'WY',N:'WG',TT:'RW'};
+const zoneOfA=a=>{ a=(a||'').toLowerCase(); if(a.includes('west hall')||a.includes('diamond')) return 'LW'; if(a.includes('central')||a.includes('grand lobby')) return 'LC'; if(a.includes('north')) return 'LN'; if(a.includes('south')||a.includes('silver')) return 'LS'; if(a.includes('venetian')) return 'VE'; if(a.includes('fontainebleau')) return 'FO'; if(a.includes('wynn')||a.includes('encore')) return 'WY'; if(a.includes('westgate')) return 'WG'; if(a.includes('resorts world')) return 'RW'; if(a.includes('aria')||a.includes('vdara')||a.includes('cosmopolitan')||a.includes('bellagio')) return 'AR'; return ''; };
+const hz=id=>HZ[id]||'AR';
 const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9가-힣]/g,'');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const svg=document.getElementById('svg'), g=document.getElementById('g');
@@ -52,13 +60,16 @@ function draw(hid, hiBooth){ const h=D.h.find(x=>x.id===hid); if(!h) return; cur
   h.b.forEach((b,i)=>{ const [bn,ei,p]=b; const bb=bbox(p); X0=Math.min(X0,bb[0]);Y0=Math.min(Y0,bb[1]);X1=Math.max(X1,bb[2]);Y1=Math.max(Y1,bb[3]);
     const ex = ei>=0? D.ex[ei] : null; let name = ex? ex[0] : ''; let uxn = null; if(!ex){ uxn = D.uxByBooth[bn]; if (uxn) name = uxn.map(u=>u[0]).join(', '); }
     const ck = name ? (ex? ckFor(name,bn) : (uxn||[]).map(u=>ckFor(u[0],bn)).find(Boolean)) : null;
-    const cls = 'bt'+(name?' as':'')+(ck?(ck.meet==='Y'?' mt':' ck'):'')+(hiBooth&&hiBooth===bn?' hi':'');
+    const rIdx = ROUTE? ROUTE.findIndex(s=>s.h===hid&&s.i===i) : -1;
+    const cls = 'bt'+(rIdx>=0?' rt':'')+(name?' as':'')+(ck?(ck.meet==='Y'?' mt':' ck'):'')+(hiBooth&&hiBooth===bn?' hi':'');
     if(name) nEx++; if(ck) nCk++;
     html+='<polygon class="'+cls+'" data-i="'+i+'" points="'+p.join(',')+'"/>';
     const w=bb[2]-bb[0], hh=bb[3]-bb[1];
     if(name && (!only || ck)){ const fs=Math.max(1.2, Math.min(hh*0.28, w/Math.max(4,Math.min(name.length,22))*1.6)); const t=name.length>22? name.slice(0,21)+'…' : name; lab+='<text class="lb" x="'+((bb[0]+bb[2])/2)+'" y="'+((bb[1]+bb[3])/2)+'" style="font-size:'+fs.toFixed(1)+'px">'+esc(t)+'</text>'; }
   });
-  g.innerHTML = html + lab; const pad=Math.max(X1-X0,Y1-Y0)*0.03; full=[X0-pad,Y0-pad,(X1-X0)+pad*2,(Y1-Y0)+pad*2];
+  const pad=Math.max(X1-X0,Y1-Y0)*0.03; full=[X0-pad,Y0-pad,(X1-X0)+pad*2,(Y1-Y0)+pad*2];
+  let ov=''; if(ROUTE){ const st=ROUTE.map((s,k)=>({...s,k})).filter(s=>s.h===hid); const R0=Math.max(X1-X0,Y1-Y0)*0.011; if(st.length>1) ov+='<polyline class="rline" points="'+st.map(s=>s.cx+','+s.cy).join(' ')+'"/>'; st.forEach(s=>{ ov+='<circle class="rc" cx="'+s.cx+'" cy="'+s.cy+'" r="'+R0+'"/><text class="rt2" x="'+s.cx+'" y="'+s.cy+'" style="font-size:'+(R0*1.15).toFixed(1)+'px">'+(s.k+1)+'</text>'; }); }
+  g.innerHTML = html + lab + ov;
   document.getElementById('stat').textContent = h.n+' · 부스 '+h.b.length+' · 참가 '+nEx+' · 우리 체크 '+nCk;
   if (hiBooth){ const b=h.b.find(x=>x[0]===hiBooth); const bb=bbox(b[2]); const s=Math.max(bb[2]-bb[0],bb[3]-bb[1])*8; setVB([ (bb[0]+bb[2])/2-s/2, (bb[1]+bb[3])/2-s/2*0.8, s, s*0.8 ]); showInfo(h.b.indexOf(b)); } else setVB(full.slice());
   const u=new URL(location); u.searchParams.set('hall',hid); if(hiBooth) u.searchParams.set('booth',hiBooth); else u.searchParams.delete('booth'); history.replaceState(null,'',u);
@@ -99,6 +110,18 @@ document.addEventListener('click', e=>{ if(!document.getElementById('qwrap').con
   D.uxByBooth={}; D.ux.forEach(u=>(u[1]||'').split(/,\s*/).forEach(b=>{ b=b.trim(); if(b) (D.uxByBooth[b]=D.uxByBooth[b]||[]).push(u); }));
   document.getElementById('hall').innerHTML = D.h.map(h=>'<option value="'+h.id+'">'+esc(h.n)+' ('+h.b.length+')</option>').join('');
   buildIndex(); document.getElementById('load').remove();
+  if(location.hash.startsWith('#route=')){ const BI={}; D.h.forEach(h=>h.b.forEach((b,i)=>{ (BI[b[0]]=BI[b[0]]||[]).push([h.id,i]); }));
+    const P0=new URLSearchParams(location.search);
+    ROUTE=decodeURIComponent(location.hash.slice(7)).split('|').map(x=>{ const [n,bs,a]=x.split('~'); const z=zoneOfA(a); let hit=null;
+      for(const tok of (bs||'').split(/[,;]\s*/)){ const c=BI[tok.trim()]; if(!c) continue; hit=c.find(v=>!z||hz(v[0])===z)||c[0]; if(hit) break; }
+      if(!hit){ const s=norm(n); const x2=IDX.find(x=>!x.booth&&norm(x.n)===s); if(x2){ const h=D.h.find(h=>h.id===x2.h); const i=h.b.findIndex(b=>b[0]===x2.b); if(i>=0) hit=[h.id,i]; } }
+      if(!hit) return {n, h:null};
+      const h=D.h.find(hh=>hh.id===hit[0]); const bb=bbox(h.b[hit[1]][2]); return {n, h:hit[0], hn:h.n, i:hit[1], bn:h.b[hit[1]][0], cx:(bb[0]+bb[2])/2, cy:(bb[1]+bb[3])/2}; });
+    const rp=document.getElementById('rpanel'); rp.style.display='block';
+    rp.innerHTML='<b>🗺 '+esc(P0.get('day')||'동선')+' ('+ROUTE.length+'곳)</b> <a href="checklist.html" style="font-size:11px">← 동선 편집</a>'+ROUTE.map((s,k)=>'<div class="s" data-k="'+k+'"><span class="n">'+(k+1)+'</span>'+esc(s.n)+' <span class="muted">'+(s.h? esc(s.hn)+' · '+esc(s.bn) : '평면도에 위치 없음')+'</span></div>').join('');
+    rp.querySelectorAll('[data-k]').forEach(d=>d.onclick=()=>{ const s=ROUTE[+d.dataset.k]; if(s.h) draw(s.h, s.bn); });
+    const opts=[...document.getElementById('hall').options]; opts.forEach(o=>{ const c=ROUTE.filter(s=>s.h===o.value).length; if(c) o.textContent='★ '+o.textContent+' · 동선 '+c+'곳'; });
+    const first=ROUTE.find(s=>s.h); if(first){ draw(first.h); return; } }
   const P=new URLSearchParams(location.search); const qn=P.get('q');
   if(qn){ const s=norm(qn); const x=IDX.find(x=>!x.booth && norm(x.n)===s) || IDX.find(x=>!x.booth && norm(x.n).includes(s)); if(x){ draw(x.h,x.b); return; } }
   draw(P.get('hall')||'NN', P.get('booth')||null);
