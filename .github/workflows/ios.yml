@@ -1,0 +1,73 @@
+name: iOS
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: TestFlight에 올리기
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Project
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          mkdir -p Assets.xcassets/AppIcon.appiconset
+          sips -s format jpeg icon.png --out /tmp/i.jpg
+          sips -s format png -z 1024 1024 /tmp/i.jpg --out Assets.xcassets/AppIcon.appiconset/icon.png
+          echo '{"info":{"author":"xcode","version":1}}' > Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
+          xcodegen generate
+      - name: Simulator build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          mkdir -p out
+          xcodebuild -project CESRoute.xcodeproj -scheme CESRoute -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build > out/build.log 2>&1 || { grep -E "error:" out/build.log | sort -u | head -60; exit 1; }
+      - name: Screenshots
+        working-directory: ios
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']][-1])")
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
+          APP=dd/Build/Products/Debug-iphonesimulator/CESRoute.app
+          xcrun simctl install $ID $APP
+          for t in sum find big cal map; do
+            xcrun simctl terminate $ID com.sackbak.cesroute || true
+            xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -tab $t -AppleLanguages "(ko)"
+            sleep 15
+            xcrun simctl io $ID screenshot out/$t.png
+          done
+          xcrun simctl spawn $ID launchctl list | grep cesroute && echo RUNNING
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: ios/out }
+      - name: TestFlight
+        if: github.event_name == 'workflow_dispatch' && inputs.testflight
+        working-directory: ios
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          test -n "$P8" || { echo "Apple 키(secrets)가 아직 없음"; exit 1; }
+          K=$RUNNER_TEMP/k.p8; printf '%s' "$P8" > $K
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $K -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER"
+          xcodebuild -project CESRoute.xcodeproj -scheme CESRoute -configuration Release -destination 'generic/platform=iOS' -archivePath a.xcarchive DEVELOPMENT_TEAM=$TEAM CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER $AUTH archive | tail -40
+          plutil -create xml1 e.plist
+          plutil -insert method -string app-store-connect e.plist
+          plutil -insert destination -string upload e.plist
+          plutil -insert teamID -string $TEAM e.plist
+          plutil -insert signingStyle -string automatic e.plist
+          xcodebuild -exportArchive -archivePath a.xcarchive -exportOptionsPlist e.plist -exportPath x $AUTH | tail -40
+          rm -f $K
