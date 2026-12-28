@@ -68,14 +68,14 @@ input,select{font:inherit;color:inherit}
 #v-map{overflow:clip;background:var(--mapbg)}
 #msvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .hall{fill:var(--floor);stroke:#c9ccd2;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.hlab{fill:#6e7179;font-weight:700;text-anchor:middle;pointer-events:none;letter-spacing:.5px}
+.hlab{fill:#8e9097;font-weight:700;text-anchor:middle;pointer-events:none;letter-spacing:.5px;opacity:.55}
 .bt{fill:var(--booth);stroke:var(--bstroke);stroke-width:.7;vector-effect:non-scaling-stroke}
 .bt.sel1{fill:rgba(10,122,255,.10)}
 .bt.rt{fill:rgba(10,122,255,.20);stroke:var(--acc);stroke-width:1.4}
 .bt.dn{fill:rgba(48,177,88,.16);stroke:var(--grn)}
 .bt.hl{fill:rgba(10,122,255,.35);stroke:var(--acc);stroke-width:2.2}
 .bl{fill:#55585f;text-anchor:middle;dominant-baseline:central;pointer-events:none;display:none}
-#msvg.z2 .bl{display:block} .bt[style] + .bl{font-weight:700} #msvg.z2 .hlab{display:none}
+#msvg.z2 .bl{display:block} .bt[style] + .bl{font-weight:700} #msvg.z1 .hlab{display:none}
 .rline{fill:none;stroke:var(--acc);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.85}
 .rline.bg{stroke:#fff;stroke-width:7;opacity:1}
 #pins{position:absolute;inset:0;pointer-events:none}
@@ -347,7 +347,7 @@ function buildVenue(){ const v=VENUES.find(x=>x.k===VEN); let X0=1e9,Y0=1e9,X1=-
       booths+='<polygon class="bt" id="b_'+hid+'_'+i+'" data-h="'+hid+'" data-i="'+i+'" points="'+bt[2].join(',')+'"/>';
       if(nm){ const w=q[2]-q[0], hh=q[3]-q[1]; const fs=Math.max(1.4,Math.min(hh*0.26,w/Math.max(5,Math.min(nm.length,18))*1.5)); labs+='<text class="bl" x="'+((q[0]+q[2])/2)+'" y="'+((q[1]+q[3])/2)+'" style="font-size:'+fs.toFixed(1)+'px">'+esc(nm.length>18?nm.slice(0,17)+'…':nm)+'</text>'; } });
     const p=Math.max(c-a,d-b)*0.012; halls+='<rect class="hall" x="'+(a-p)+'" y="'+(b-p)+'" width="'+(c-a+2*p)+'" height="'+(d-b+2*p)+'" rx="'+p*2+'"/>';
-    hl+='<text class="hlab" x="'+((a+c)/2)+'" y="'+((b+d)/2)+'" style="font-size:'+Math.min((c-a)/7,(d-b)/2.2).toFixed(0)+'px">'+esc(HLAB[hid]||h.n)+'</text>';
+    hl+='<text class="hlab" x="'+((a+c)/2)+'" y="'+((b+d)/2)+'" style="font-size:'+Math.min((c-a)/10,(d-b)/3.5).toFixed(0)+'px">'+esc(HLAB[hid]||h.n)+'</text>';
     X0=Math.min(X0,a);Y0=Math.min(Y0,b);X1=Math.max(X1,c);Y1=Math.max(Y1,d); });
   const pad=Math.max(X1-X0,Y1-Y0)*0.06; FULL=[X0-pad,Y0-pad,X1-X0+2*pad,Y1-Y0+2*pad];
   $('#msvg').innerHTML='<g>'+halls+'</g><g>'+booths+'</g><g>'+labs+'</g><g>'+hl+'</g><g id="rl"></g>'; BUILT=VEN; VB=null; }
@@ -357,7 +357,7 @@ function fitTo(box){ const r=$('#v-map').getBoundingClientRect(), vr=visibleRect
   setVB([cx-(vr.x+vr.w/2)*s, cy-(vr.y+vr.h/2)*s, r.width*s, r.height*s]); }
 function fitRoute(){ const pts=STOPS.filter(o=>!o.faint&&o.loc&&venOfH(o.loc.h)===VEN).map(o=>o.loc); if(!pts.length){ fitTo(FULL); return; } let a=1e9,b=1e9,c=-1e9,d=-1e9; pts.forEach(p=>{ a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y); }); const m=Math.max(c-a,d-b,400)*0.25; fitTo([a-m,b-m,c-a+2*m,d-b+2*m]); }
 $('#v-map').addEventListener('scroll',e=>{ e.target.scrollTop=0; e.target.scrollLeft=0; });
-function setVB(v){ VB=v; const s=$('#msvg'); s.setAttribute('viewBox',v.join(' ')); s.setAttribute('preserveAspectRatio','xMinYMin slice'); const r=$('#v-map').getBoundingClientRect(); const px=v[2]/r.width; s.classList.toggle('z2', px<1.6); drawPins(); }
+function setVB(v){ VB=v; const s=$('#msvg'); s.setAttribute('viewBox',v.join(' ')); s.setAttribute('preserveAspectRatio','xMinYMin slice'); const r=$('#v-map').getBoundingClientRect(); const px=v[2]/r.width; s.classList.toggle('z2', px<1.6); s.classList.toggle('z1', px<4); drawPins(); }
 function w2s(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.width; return [(x-VB[0])/s,(y-VB[1])/s]; }
 function s2w(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.width; return [VB[0]+x*s, VB[1]+y*s]; }
 function computeStops(){ const ds=['d5','d6','d7','pool']; STOPS=[]; ds.forEach(d=>{ const L=d==='pool'?R.pool:(R.days[d]||[]); L.forEach((it,k)=>{ const e=exOf(it.n); STOPS.push({it,e,k,d,loc:locSync(e),faint:!(DAY==='all'||DAY===d)}); }); }); }
