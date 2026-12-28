@@ -249,7 +249,7 @@ function histRow(){ const L=[...OPS,...PEND].filter(o=>o.kind==='listop'); if(!L
 const LNAME={s:'전략',i:'투자'}, LOWN={s:'강석빈',i:'차민정'};
 function listToggle(k,e,cb){ const v=!listHas(k,e); const doIt=()=>{ postOp({kind:'listop',l:k,n:e.n,op:v?'add':'rm'}); toast(LNAME[k]+' 리스트'+(v?'에 추가':'에서 뺐어'),v); cb&&cb(); };
   if(v) return doIt(); const t=tOf(e), pr=t&&t[k]; const last=[...OPS,...PEND].filter(o=>o.kind==='listop'&&o.l===k&&norm(o.n)===norm(e.n)).sort((a,b)=>b.ts-a.ts)[0];
-  const why= pr? LOWN[k]+'님이 \''+pr+'\'로 고른 곳이야. ' : last&&last.op==='add'? last.by+'님이 추가한 곳이야. ' : '';
+  const why= pr? LOWN[k]+'님이 우선순위 \''+pr+'\'에 넣은 곳이야. ' : last&&last.op==='add'? last.by+'님이 추가한 곳이야. ' : '';
   actionSheet(why+'팀 전체 화면에서 빠져. 변경 기록에서 되돌릴 수 있어.', [{l:LNAME[k]+' 리스트에서 빼기',v:1,red:true}], ()=>doIt()); }
 const fts=ts=>{ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
 function histSheet(){ const L=[...OPS,...PEND].filter(o=>o.kind==='listop').sort((a,b)=>b.ts-a.ts); const seenK=new Set();
