@@ -169,7 +169,7 @@ const tOf=e=>TEAM? TEAM[norm(e.n)]||null : null;
 const prList=t=>t? [['전략',t.s],['투자',t.i],['CSO',t.c],['TES',t.t]].filter(x=>x[1]) : [];
 const bestPr=t=>{ if(!t) return 9; const v=[t.s,t.i,t.c,t.t].join(''); return v.includes('상')?0: v.includes('중')?1: v.includes('하')?2: (t.v?3:9); };
 const prTxt=t=>prList(t).map(x=>x[0]+' <b>'+esc(x[1])+'</b>').join(' · ');
-const exOf=n=>EX.find(e=>norm(e.n)===norm(n))||{n:n,a:'',b:'',c:'',i:''};
+let EXM=null; const exOf=n=>{ if(!EXM||EXM.size===0){ EXM=new Map(); EX.forEach(e=>{ const k=norm(e.n), o=EXM.get(k); if(!o||(!o.a&&e.a)) EXM.set(k,e); }); } return EXM.get(norm(n))||{n:n,a:'',b:'',c:'',i:''}; };
 const boothNum=b=>{ const m=String(b||'').match(/\d+/); return m?+m[0]:999999; };
 const shortB=b=>{ b=String(b||''); return b.length>18? b.slice(0,18)+'…' : b; };
 const loc1=e=>[ZN[zoneOf(e.a)], shortB(e.b)].filter(Boolean).join(' · ');
@@ -200,7 +200,7 @@ $('#bd').onclick=closeSheet;
 (()=>{ let y0=null; const s=$('#sheet'); s.addEventListener('touchstart',e=>{ y0=s.scrollTop<=0? e.touches[0].clientY : null; },{passive:true}); s.addEventListener('touchmove',e=>{ if(y0!==null){ const d=e.touches[0].clientY-y0; if(d>0) s.style.transform='translateY('+d+'px)'; } },{passive:true}); s.addEventListener('touchend',e=>{ if(y0!==null){ const d=e.changedTouches[0].clientY-y0; s.style.transform=''; if(d>110) closeSheet(); } y0=null; }); })();
 // ---------- home ----------
 function countBy(arr, fn){ const m=new Map(); arr.forEach(e=>{ const ks=fn(e); (Array.isArray(ks)?ks:[ks]).forEach(k=>{ if(k===undefined||k==='') return; m.set(k,(m.get(k)||0)+1); }); }); return m; }
-const top=(m,n)=>[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n);
+const topN=(m,n)=>[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n);
 function cell(t,v,attrs,sub){ return '<button class="cell" '+attrs+'><div class="main"><div class="t">'+t+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div><span class="v">'+v+'</span>'+CHEV+'</button>'; }
 function renderHome(){ if(!EX.length){ $('#homeBody').innerHTML='<div class="empty">불러오는 중…</div>'; return; }
   const dd=Math.ceil((new Date('2027-01-06T10:00:00-08:00')-Date.now())/864e5); $('#ddayCap').textContent='CES 2027 · '+(dd>0?'개막 D-'+dd:'라스베이거스');
@@ -217,9 +217,9 @@ function renderHome(){ if(!EX.length){ $('#homeBody').innerHTML='<div class="emp
   if(tr.length) h+='<div class="sec"><h2>내 동선</h2><div class="list">'+tr.map(([d,n,s])=>cell(dayLabel(d)+' ('+DAYS.find(x=>x.k===d).w+')', s+'/'+n, 'data-day="'+d+'"', n+'곳 중 '+s+'곳 방문')).join('')+'</div></div>';
   if(TEAM){ const S=EX.filter(e=>{ const t=tOf(e); return t&&t.v; }); const c=p=>S.filter(e=>bestPr(tOf(e))===p).length;
     h+='<div class="sec"><h2>팀 우선순위</h2><div class="list">'+cell('상','<span>'+c(0)+'</span>','data-f="p:상"','누구 하나라도 상으로 표시')+cell('중',c(1),'data-f="p:중"')+cell('하',c(2),'data-f="p:하"')+'</div></div>'; }
-  const ctry=countBy(EX,e=>e.c); h+='<div class="sec"><h2>국가</h2><div class="list">'+top(ctry,8).map(([k,v])=>cell(esc(cKR(k)),v.toLocaleString(),'data-f="c:'+esc(k)+'"')).join('')+cell('전체 국가','','data-act="allCountry"')+'</div></div>';
+  const ctry=countBy(EX,e=>e.c); h+='<div class="sec"><h2>국가</h2><div class="list">'+topN(ctry,8).map(([k,v])=>cell(esc(cKR(k)),v.toLocaleString(),'data-f="c:'+esc(k)+'"')).join('')+cell('전체 국가','','data-act="allCountry"')+'</div></div>';
   const zone=countBy(EX,e=>zoneOf(e.a)); h+='<div class="sec"><h2>전시장</h2><div class="list">'+ZMAIN.map(z=>cell(ZN[z],(zone.get(z)||0).toLocaleString(),'data-f="a:'+z+'"')).join('')+cell('호텔 스위트·기타','','data-act="allZone"')+'</div></div>';
-  const tag=countBy(EX,tagsOf); if(tag.size) h+='<div class="sec"><h2>관심 분류</h2><div class="list">'+top(tag,8).map(([k,v])=>cell(esc(k),v.toLocaleString(),'data-f="tg:'+esc(k)+'"')).join('')+'</div></div>';
+  const tag=countBy(EX,tagsOf); if(tag.size) h+='<div class="sec"><h2>관심 분류</h2><div class="list">'+topN(tag,8).map(([k,v])=>cell(esc(k),v.toLocaleString(),'data-f="tg:'+esc(k)+'"')).join('')+'</div></div>';
   h+='<p class="note" style="text-align:center;margin-top:20px">CES 공식 참가기업 기준 · 12/14 업데이트</p>';
   $('#homeBody').innerHTML=h; }
 function applyF(spec){ F={q:'',c:'',a:'',k:'',tg:'',v:'',w:'',p:'',st:'',sort:'pri'}; if(spec){ const i=spec.indexOf(':'); F[spec.slice(0,i)]=spec.slice(i+1); } $('#q').value=''; go('find'); }
@@ -248,9 +248,9 @@ let qT; $('#q').oninput=e=>{ clearTimeout(qT); qT=setTimeout(()=>{ F.q=e.target.
 new IntersectionObserver(es=>{ if(es[0].isIntersecting && TAB==='find' && FIND.length>SHOWN){ SHOWN+=80; renderFind(true); } }).observe($('#sentinel'));
 function filterSheet(){ const opt=(k,list,cur)=>'<option value="">전체</option>'+list.map(([v,l])=>'<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(l)+'</option>').join('');
   const row=(lab,k,list)=>'<div class="cell selrow"><div class="main"><div class="t">'+lab+'</div></div><span class="v" id="lv-'+k+'">'+(F[k]? esc((list.find(x=>x[0]===F[k])||[0,F[k]])[1]) : '전체')+'</span>'+CHEV+'<select data-fk="'+k+'">'+opt(k,list,F[k])+'</select></div>';
-  const ctry=top(countBy(EX,e=>e.c),80).map(([k,v])=>[k,cKR(k)+' ('+v+')']);
+  const ctry=topN(countBy(EX,e=>e.c),80).map(([k,v])=>[k,cKR(k)+' ('+v+')']);
   const zones=ZMAIN.map(z=>[z,ZN[z]]).concat([['etc','호텔 스위트·기타']]);
-  const catL=top(countBy(EX,cats),60).map(([k,v])=>[k,kKR(k)+' ('+v+')']); const tagL=top(countBy(EX,tagsOf),30).map(([k,v])=>[k,k+' ('+v+')']);
+  const catL=topN(countBy(EX,cats),60).map(([k,v])=>[k,kKR(k)+' ('+v+')']); const tagL=topN(countBy(EX,tagsOf),30).map(([k,v])=>[k,k+' ('+v+')']);
   openSheet('<div class="shead"><button class="tbtn" data-act="fReset">초기화</button><h3>필터</h3><button class="tbtn" style="font-weight:600" data-act="close">완료</button></div>'+
    '<div class="sec" style="margin-top:12px"><h2>기본</h2><div class="list">'+row('국가','c',ctry)+row('전시장','a',zones)+row('카테고리','k',catL)+row('관심 분류','tg',tagL)+'</div></div>'+
    '<div class="sec"><h2>팀</h2><div class="list">'+row('팀 선정','v',[['O','선정된 기업만']])+row('담당','w',[['s','전략 (강석빈)'],['i','투자 (차민정)'],['c','CSO'],['t','TES']])+row('우선순위','p',[['상','상'],['상중','상·중'],['중','중'],['하','하']])+'</div></div>'+
@@ -411,6 +411,6 @@ document.addEventListener('click',e=>{ const el=e.target.closest('[data-act],[da
   if(d.evdel){ R.ev=R.ev.filter(x=>x.id!==d.evdel); saveRoute(); render(); return; } });
 // ---------- boot ----------
 (async()=>{ badge(); renderHome();
-  const j=await (await fetch('exhibitors.json?v=20261214')).json(); EX=j.d.map(r=>({n:r[0],c:r[1],a:r[2],b:r[3],t:r[4],k:r[5],i:r[6]}));
+  const j=await (await fetch('exhibitors.json?v=20261214')).json(); EX=j.d.map(r=>({n:r[0],c:r[1],a:r[2],b:r[3],t:r[4],k:r[5],i:r[6]})); { const m=new Map(); EX.forEach(e=>{ const k=norm(e.n), o=m.get(k); if(!o) m.set(k,e); else { for(const f of ['c','a','b','t','k','i']) if(!o[f]&&e[f]) o[f]=e[f]; } }); EX=[...m.values()]; EXM=null; }
   render(); await loadRoute(); setInterval(loadRoute,30000); })();
 </script></body></html>
