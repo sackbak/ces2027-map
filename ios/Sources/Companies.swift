@@ -68,8 +68,8 @@ struct CompanyList: View {
                                 .foregroundStyle(current == c ? Color(.systemBackground) : .primary)
                                 .background(current == c ? Color.primary : Color(.secondarySystemGroupedBackground), in: Capsule()).buttonStyle(.plain)
                         }
-                    }.padding(.horizontal, 16)
-                }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    }
+                }.scrollClipDisabled().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } footer: { Text("\(list.count)곳") }
             if big {
                 ForEach(fieldOrder, id: \.self) { f in
