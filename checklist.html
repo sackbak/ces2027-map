@@ -181,6 +181,15 @@ input,select{font:inherit;color:inherit}
 .bdg{display:inline-block;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;margin-right:6px;vertical-align:2px;color:#fff}
 .mv{padding:3px 14px 3px 68px;font-size:12px;color:var(--sub);position:relative}
 .ckx{width:24px;margin:0 0px;flex:none}
+.np{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:var(--c);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;font-variant-numeric:tabular-nums}
+.np.st{min-width:28px;height:28px;border-radius:14px;font-size:14px;z-index:2}.np.sel{box-shadow:0 0 0 4px rgba(10,122,255,.4),0 1px 4px rgba(0,0,0,.3);z-index:3}
+.np .nm{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:700;color:var(--tx);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg)}
+.prow.sel{background:rgba(10,122,255,.08)}
+.pact{display:flex;gap:8px;padding:2px 14px 12px 50px;background:rgba(10,122,255,.08)}.pact button{height:32px;padding:0 14px;border-radius:9px;background:var(--card);font-size:14px;font-weight:600;color:var(--acc)}.pact .red{color:var(--red)}
+.zh{font-size:12px;font-weight:700;color:var(--sub);padding:12px 14px 2px}
+.nb{display:inline-flex;min-width:20px;height:20px;padding:0 4px;border-radius:10px;color:#fff;font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:7px;vertical-align:1px;font-variant-numeric:tabular-nums}
+.msq{display:flex;align-items:center;gap:8px;background:var(--fill2);border-radius:10px;padding:0 10px;height:38px;margin-top:10px;color:var(--sub)}.msq input{flex:1;border:0;background:none;outline:none;font-size:16px;min-width:0;color:var(--tx)}.msq button{color:var(--acc);font-size:15px;flex:none}
+.qb{width:32px;height:32px;border-radius:16px;background:var(--acc);color:#fff;font-size:20px;font-weight:600;flex:none;display:flex;align-items:center;justify-content:center;line-height:1}.qb.on{background:var(--grn);font-size:16px}
 </style></head><body>
 <section class="view on" id="v-sum"><div class="pad" id="sumBody"></div></section>
 <section class="view" id="v-find"><div class="pad">
@@ -223,7 +232,7 @@ const cKR=c=>META.countryKR[c]||c||'국가 미기재', kKR=k=>META.catKR[k]||k;
 const cats=e=>e.k? e.k.split(';').map(s=>s.trim()).filter(Boolean):[];
 const tagsOf=e=>e.t? e.t.split(',').map(s=>s.trim()).filter(Boolean):[];
 const tm=s=>{ const [h,m]=(s||'0:0').split(':').map(Number); return h*60+m; }, fm=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(Math.round(x%60)).padStart(2,'0');
-const IC={chev:'<svg width="8" height="13" viewBox="0 0 8 13"><path d="M1 1l5.5 5.5L1 12" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+const IC={search:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',chev:'<svg width="8" height="13" viewBox="0 0 8 13"><path d="M1 1l5.5 5.5L1 12" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
  check:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>',
  plus:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
  map:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
@@ -305,7 +314,7 @@ function renderCal(){ if(!CALD||!MDAYS.find(x=>x.k===CALD)) CALD=['d5','d6','d7'
   let h='<div class="lt"><div><div class="d">1월 4일 – 7일</div><h1>일정</h1></div><button class="round" data-act="newMtg" aria-label="미팅 추가">'+IC.plus+'</button></div>';
   h+='<div class="cseg">'+MDAYS.map(x=>{ const m=meetingsOf(x.k).length, b=(R.days[x.k]||[]).length; return '<button data-cald="'+x.k+'" class="'+(x.k===CALD?'on':'')+'">'+x.l+' '+x.w+'<small>'+[m?'미팅 '+m:'',b?'부스 '+b:''].filter(Boolean).join(' · ')+(m||b?'':'—')+'</small></button>'; }).join('')+'</div>';
   const DD=DAYS.find(x=>x.k===d.k);
-  h+='<div class="csum"><div class="h">1월 '+d.l.split('/')[1]+'일 '+d.w+'요일</div><div class="h2">'+(hasB&&nB? '추천 순서대로 정렬됨' : DD&&DD.closed? '전시장 안 여는 날 · 미팅 위주' : d.k==='d4'? '도착일 · 미팅 위주' : '아직 볼 곳이 없어')+'</div>'+
+  h+='<div class="csum"><div class="h">1월 '+d.l.split('/')[1]+'일 '+d.w+'요일</div><div class="h2">'+(hasB&&nB? (()=>{ const f=T.out.find(o=>!o.ev&&!isSeen(o.it.n)); const zq=zseqOf(d.k); return f? (nS?'다음: ':'시작: ')+(f.idx+1)+'. '+esc(f.it.n)+(zq.length>1?' · '+zq.map(esc).join(' › '):'') : '모두 방문'; })() : DD&&DD.closed? '전시장 안 여는 날 · 미팅 위주' : d.k==='d4'? '도착일 · 미팅 위주' : '아직 볼 곳이 없어')+'</div>'+
      '<div class="st"><div><b style="color:var(--org)">'+ms.length+'</b>미팅</div>'+(hasB?'<div><b style="color:'+col+'">'+nB+'</b>볼 곳</div><div><b>'+nS+'<span style="font-size:14px;color:var(--sub)">/'+nB+'</span></b>방문</div>':'')+'</div></div>';
   if(hasB&&nB&&ms.length) h+='<div class="cseg sm">'+[['all','전체'],['mtg','미팅 '+ms.length],['booth','볼 곳 '+nB]].map(x=>'<button data-calf="'+x[0]+'" class="'+(CALF===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</div>';
   let rows='', pz=null;
@@ -467,11 +476,10 @@ function w2s(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.
 function s2w(x,y){ const r=$('#v-map').getBoundingClientRect(); const s=VB[2]/r.width; return [VB[0]+x*s, VB[1]+y*s]; }
 function computeStops(){ const ds=['d5','d6','d7','pool']; STOPS=[]; ds.forEach(d=>{ const L=d==='pool'?R.pool:(R.days[d]||[]); L.forEach((it,k)=>{ const e=exOf(it.n); STOPS.push({it,e,k,d,loc:locSync(e),faint:!(DAY==='all'||DAY===d)}); }); }); }
 const nextStop=()=>DAY==='all'||DAY==='pool'? null : STOPS.find(o=>o.d===DAY&&!isSeen(o.it.n));
-function drawPins(){ if(!VB) return; const nx=nextStop(); const zoomed=(VB[2]/$('#v-map').getBoundingClientRect().width)<1.6; let h='';
-  STOPS.forEach((o,j)=>{ if(!o.loc||!shown(o.loc.h)||o===nx) return; if(zoomed||o.faint) return; const [x,y]=w2s(o.loc.x,o.loc.y); const dn=isSeen(o.it.n);
-    h+='<div class="dot2" style="left:'+x+'px;top:'+y+'px;background:'+(dn?'#aeaeb2':DCOL[o.d])+'" data-sj="'+j+'"></div>'; });
-  if(nx&&nx.loc&&shown(nx.loc.h)){ const [x,y]=w2s(nx.loc.x,nx.loc.y); h+='<div class="pin nx" style="left:'+x+'px;top:'+y+'px;background:'+DCOL[nx.d]+';width:18px;height:18px" data-sj="'+STOPS.indexOf(nx)+'"><span class="nm">다음 · '+esc(nx.it.n.length>20?nx.it.n.slice(0,19)+'…':nx.it.n)+'</span></div>'; }
-  if(HL){ const [x,y]=w2s(HL.x,HL.y); h+='<div class="selpin" style="left:'+x+'px;top:'+y+'px"><svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-13.5 13-23.5A13 13 0 0 0 2 15.5C2 25.5 15 39 15 39z" fill="#ff3b30" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#fff"/></svg></div>'; }
+function drawPins(){ if(!VB) return; const nx=nextStop(); let h=''; const anySeen=nx&&(R.days[nx.d]||[]).some(x=>isSeen(x.n));
+  STOPS.forEach((o,j)=>{ if(!o.loc||!shown(o.loc.h)||o.faint) return; const [x,y]=w2s(o.loc.x,o.loc.y); const dn=isSeen(o.it.n), st=o===nx, sl=SELN&&norm(o.it.n)===SELN; const num=o.d==='pool'?'·':(o.k+1);
+    h+='<div class="np'+(st?' st':'')+(sl?' sel':'')+'" style="left:'+x+'px;top:'+y+'px;--c:'+(dn?'#aeaeb2':DCOL[o.d])+'" data-sj="'+j+'">'+(dn?'✓':num)+(st||sl?'<span class="nm">'+(st?(anySeen?'다음 · ':'시작 · '):'')+esc(o.it.n.length>18?o.it.n.slice(0,17)+'…':o.it.n)+'</span>':'')+'</div>'; });
+  if(HL&&!(SELN&&STOPS.some(o=>o.loc&&o.loc.h===HL.h&&o.loc.i===HL.i&&!o.faint))){ const [x,y]=w2s(HL.x,HL.y); h+='<div class="selpin" style="left:'+x+'px;top:'+y+'px"><svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-13.5 13-23.5A13 13 0 0 0 2 15.5C2 25.5 15 39 15 39z" fill="#ff3b30" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5" fill="#fff"/></svg></div>'; }
   $('#pins').innerHTML=h; }
 function paintRoute(){ document.querySelectorAll('#msvg .bt[style]').forEach(p=>p.removeAttribute('style')); document.querySelectorAll('#msvg .bt.hl').forEach(p=>p.classList.remove('hl'));
   STOPS.forEach(o=>{ if(!o.loc||!shown(o.loc.h)) return; const el=document.getElementById('b_'+o.loc.h+'_'+o.loc.i); if(!el) return; const c=DCOL[o.d];
@@ -518,23 +526,48 @@ async function renderMapTab(){ await ensureFP(); if(!EX.length) return; computeS
   if(PLACE) showPlace(PLACE); else renderSheet(); }
 $('#venue').onclick=e=>{ const b=e.target.closest('[data-ven]'); if(!b) return; VEN=b.dataset.ven; defHall(); HL=null; BUILT=null; renderMapTab(); };
 $('#hallbar').onclick=e=>{ const b=e.target.closest('[data-hall]'); if(!b) return; HALL=b.dataset.hall; HL=null; BUILT=null; VB=null; renderMapTab(); };
-function renderSheet(){ const L=R.days[DAY]||[], T=buildTimeline(DAY), endD=tm(dayEnd(DAY)); const nS=L.filter(x=>isSeen(x.n)).length; const nx=T.out.find(o=>!o.ev&&!isSeen(o.it.n));
+let MQ='', SELN='', LISTH='';
+const ZS={LW:'웨스트홀',LN:'노스홀',LC:'센트럴홀',LS:'사우스홀',VE:'베네시안',FO:'퐁텐블로'};
+const zseqOf=d=>{ const T=buildTimeline(d); const s=[]; T.out.forEach(o=>{ if(o.ev||isSeen(o.it.n)) return; if(s[s.length-1]!==o.z) s.push(o.z); }); return s.map(z=>ZS[z]||ZN[z]); };
+function renderSheet(){ const L=R.days[DAY]||[], T=buildTimeline(DAY); const nS=L.filter(x=>isSeen(x.n)).length; const nx=T.out.find(o=>!o.ev&&!isSeen(o.it.n));
   const chip=(k,l,n)=>'<button data-day="'+k+'" class="'+(k===DAY?'on':'')+'" style="'+(k===DAY&&DCOL[k]?'background:'+DCOL[k]:'')+'">'+(DCOL[k]&&k!==DAY?'<i style="display:inline-block;width:7px;height:7px;border-radius:4px;background:'+DCOL[k]+';margin-right:5px;vertical-align:1px"></i>':'')+l+(n?' '+n:'')+'</button>';
+  const zq=DAY!=='pool'&&DAY!=='all'? zseqOf(DAY) : [];
   $('#mtop').innerHTML='<div class="daychips">'+chip('all','전체',allStops().length)+DAYS.map(d=>chip(d.k,d.l,R.days[d.k].length)).join('')+chip('pool','미정',R.pool.length)+'<span class="sp"></span>'+(DAY!=='pool'&&DAY!=='all'&&L.length?'<button data-act="edit" style="background:none;color:var(--acc);font-weight:'+(EDIT?700:500)+';padding:0">'+(EDIT?'완료':'편집')+'</button>':'')+'</div>'+
-   (DAY==='pool'||DAY==='all'? '' : nx? '<div class="nextc"><div style="flex:1;min-width:0" data-open="'+esc(nx.it.n)+'"><div class="k">다음</div><div class="t">'+esc(nx.it.n)+'</div><div class="s">'+esc(where1(nx.e))+'</div></div><button class="cbtn" data-seen="'+esc(nx.it.n)+'" aria-label="방문 완료">'+IC.check+'</button></div>' : L.length? '<div class="nextc"><div class="t" style="font-size:17px">'+dayL(DAY)+' 동선 완료</div></div>' : '<div class="nextc"><div class="s" style="font-size:15px">아직 비어 있어. 기업 탭에서 <b style="color:var(--acc)">추가</b>를 누르거나 지도에서 부스를 눌러.</div></div>');
+   (DAY==='pool'||DAY==='all'? '' : nx? '<div class="nextc"><div style="flex:1;min-width:0" data-open="'+esc(nx.it.n)+'"><div class="k">'+(nS?'다음':'여기서 시작')+'</div><div class="t">'+(nx.idx+1)+'. '+esc(nx.it.n)+'</div><div class="s">'+esc(where1(nx.e))+'</div>'+(zq.length>1?'<div class="s" style="margin-top:4px;color:var(--tx);font-weight:600">'+zq.map(esc).join(' <span style="color:var(--sub)">›</span> ')+'</div>':'')+'</div><button class="cbtn" data-seen="'+esc(nx.it.n)+'" aria-label="방문 완료">'+IC.check+'</button></div>' : L.length? '<div class="nextc"><div class="t" style="font-size:17px">'+dayL(DAY)+' 동선 완료</div></div>' : '<div class="nextc"><div class="s" style="font-size:15px">아직 비어 있어. 아래 검색에서 기업을 찾아 <b style="color:var(--acc)">+</b>를 누르면 바로 들어가.</div></div>');
+  const actRow=n=>'<div class="pact"><button data-info="'+esc(n)+'">정보</button>'+(whereIs(n)&&whereIs(n)!=='pool'?'<button data-topool="'+esc(n)+'">미정으로</button>':'')+'<button class="red" data-rm="'+esc(n)+'">빼기</button></div>';
+  const isSel=n=>SELN&&norm(n)===SELN;
   let h='';
   if(DAY==='all'){ const secs=['d5','d6','d7','pool'].map(d=>[d,d==='pool'?R.pool:R.days[d]]).filter(x=>x[1].length);
-    h+= secs.length? secs.map(([d,LL])=>'<div class="meta" style="margin-top:14px"><span style="color:'+DCOL[d]+';font-weight:700">'+(d==='pool'?'날짜 미정':dayL(d)+' ('+DAYS.find(x=>x.k===d).w+')')+'</span><span>'+LL.length+'곳 · '+LL.filter(x=>isSeen(x.n)).length+' 방문</span></div><div class="plist">'+LL.map((it,k)=>{ const e=exOf(it.n), dn=isSeen(it.n); return '<div class="prow'+(dn?' dn':'')+'"><button class="ck'+(dn?' on':'')+'" data-seen="'+esc(it.n)+'"></button><div class="m" data-open="'+esc(it.n)+'"><div class="t">'+(d==='pool'?'':(k+1)+'. ')+esc(it.n)+'</div><div class="s">'+esc(where1(e))+'</div></div><span style="width:10px;height:10px;border-radius:5px;background:'+DCOL[d]+';flex:none"></span></div>'; }).join('')+'</div>').join('')+'<div class="tbtns"><button data-act="rec">추천 동선 채우기</button></div><p class="muted" style="margin:12px 4px">날짜를 누르면 그날 추천 순서랑 예상 시간이 나와. 다녀온 곳은 체크하면 지도에서 회색이 돼.</p>' : '<div class="empty">아직 담은 기업이 없어.</div><div class="tbtns"><button data-act="rec" style="background:var(--acc);color:#fff">팀 리스트로 추천 동선 만들기</button></div><p class="muted" style="margin:10px 4px">1/6은 LVCC, 1/7은 베네시안·퐁텐블로 위주로 상·중 우선순위부터 하루 30곳까지 채우고 가까운 순으로 정렬해. 나머지는 미정으로 가.</p>'; }
-  else if(DAY==='pool'){ h+= R.pool.length? '<div class="plist" style="margin-top:12px">'+R.pool.map(it=>{ const e=exOf(it.n); return '<button class="prow" data-open="'+esc(it.n)+'"><span class="av" style="width:32px;height:32px;font-size:13px;border-radius:8px">'+esc(initials(it.n).toUpperCase())+'</span><div class="m"><div class="t">'+esc(it.n)+'</div><div class="s">'+esc(where1(e))+'</div></div></button>'; }).join('')+'</div>' : '<div class="empty">날짜 안 정한 기업이 여기 모여</div>'; }
+    h+= secs.length? secs.map(([d,LL])=>'<div class="meta" style="margin-top:14px"><span style="color:'+DCOL[d]+';font-weight:700">'+(d==='pool'?'날짜 미정':dayL(d)+' ('+DAYS.find(x=>x.k===d).w+')')+'</span><span>'+LL.length+'곳 · '+LL.filter(x=>isSeen(x.n)).length+' 방문</span></div><div class="plist">'+LL.map((it,k)=>{ const e=exOf(it.n), dn=isSeen(it.n); return '<div class="prow'+(dn?' dn':'')+(isSel(it.n)?' sel':'')+'"><button class="ck'+(dn?' on':'')+'" data-seen="'+esc(it.n)+'"></button><div class="m" data-open="'+esc(it.n)+'"><div class="t">'+(d==='pool'?'':(k+1)+'. ')+esc(it.n)+'</div><div class="s">'+esc(where1(e))+'</div></div><span style="width:10px;height:10px;border-radius:5px;background:'+DCOL[d]+';flex:none"></span></div>'+(isSel(it.n)?actRow(it.n):''); }).join('')+'</div>').join('')+'<div class="tbtns"><button data-act="rec">추천 동선 채우기</button></div>' : '<div class="empty">아직 담은 기업이 없어.</div><div class="tbtns"><button data-act="rec" style="background:var(--acc);color:#fff">팀 리스트로 추천 동선 만들기</button></div>'; }
+  else if(DAY==='pool'){ h+= R.pool.length? '<div class="plist" style="margin-top:12px">'+R.pool.map(it=>{ const e=exOf(it.n); return '<div class="prow'+(isSel(it.n)?' sel':'')+'"><div class="m" data-open="'+esc(it.n)+'"><div class="t">'+esc(it.n)+'</div><div class="s">'+esc(where1(e))+'</div></div></div>'+(isSel(it.n)?actRow(it.n):''); }).join('')+'</div>' : '<div class="empty">날짜 안 정한 기업이 여기 모여</div>'; }
   else if(L.length||T.out.length){
-    h+='<div class="meta"><span>'+L.length+'곳</span><span>'+nS+'/'+L.length+' 방문</span></div><div class="plist">';
-    T.out.forEach(o=>{ if(o.ev){ h+='<div class="prow ev"'+(o.ev.mtg?' data-mtg="'+o.ev.id+'"':'')+'><span class="ck" style="border-color:var(--org)"></span><div class="m"><div class="t">'+(o.ev.mtg?'<span class="tg p1">미팅</span>':'')+esc(o.ev.n)+'</div><div class="s">'+o.ev.s+'–'+o.ev.e+' · '+esc(o.ev.place||ZN[o.ev.z||'X'])+'</div></div>'+(EDIT&&!o.ev.mtg?'<div class="edt"><button class="x" data-evdel="'+o.ev.id+'">−</button></div>':'<span class="tm">'+o.ev.s+'</span>')+'</div>'; return; }
-      const dn=isSeen(o.it.n); h+='<div class="prow'+(dn?' dn':'')+'">'+(EDIT?'':'<button class="ck'+(dn?' on':'')+'" data-seen="'+esc(o.it.n)+'"></button>')+'<div class="m" data-open="'+esc(o.it.n)+'"><div class="t">'+(o.idx+1)+'. '+esc(o.it.n)+'</div><div class="s">'+esc(where1(o.e))+'</div></div>'+(EDIT?'<div class="edt"><button data-up="'+o.idx+'">▲</button><button data-dn="'+o.idx+'">▼</button><button class="x" data-del="'+o.idx+'">−</button></div>':'')+'</div>'; });
-    h+='</div><div class="tbtns"><button data-act="optimize">'+(nS?'남은 곳 추천 순서로':'추천 순서로 정렬')+'</button><button data-act="addEv">일정 추가</button></div><div class="tbtns" style="margin-top:8px"></div>';
+    h+='<div class="meta"><span>'+L.length+'곳 · 추천 순서</span><span>'+nS+'/'+L.length+' 방문</span></div><div class="plist">'; let pz=null;
+    T.out.forEach(o=>{ if(o.ev){ h+='<div class="prow ev"'+(o.ev.mtg?' data-mtg="'+o.ev.id+'"':'')+'><span class="ck" style="border-color:var(--org)"></span><div class="m"><div class="t">'+(o.ev.mtg?'<span class="tg p1">미팅</span>':'')+esc(o.ev.n)+'</div><div class="s">'+o.ev.s+'–'+o.ev.e+' · '+esc(o.ev.place||ZN[o.ev.z||'X'])+'</div></div>'+(EDIT&&!o.ev.mtg?'<div class="edt"><button class="x" data-evdel="'+o.ev.id+'">−</button></div>':'<span class="tm">'+o.ev.s+'</span>')+'</div>'; pz=null; return; }
+      if(o.z!==pz) h+='<div class="zh">'+esc(ZN[o.z]||'')+'</div>'; pz=o.z;
+      const dn=isSeen(o.it.n), sl=isSel(o.it.n); h+='<div class="prow'+(dn?' dn':'')+(sl?' sel':'')+'">'+(EDIT?'':'<button class="ck'+(dn?' on':'')+'" data-seen="'+esc(o.it.n)+'"></button>')+'<div class="m" data-open="'+esc(o.it.n)+'"><div class="t"><span class="nb" style="background:'+(dn?'#aeaeb2':DCOL[DAY])+'">'+(o.idx+1)+'</span>'+esc(o.it.n)+'</div><div class="s">'+esc(where1(o.e))+'</div></div>'+(EDIT?'<div class="edt"><button data-up="'+o.idx+'">▲</button><button data-dn="'+o.idx+'">▼</button><button class="x" data-del="'+o.idx+'">−</button></div>':'')+'</div>'+(sl&&!EDIT?actRow(o.it.n):''); });
+    h+='</div><div class="tbtns"><button data-act="optimize">'+(nS?'남은 곳 추천 순서로':'추천 순서로 다시 짜기')+'</button><button data-act="addEv">일정 추가</button></div>';
     if((DAYS.find(x=>x.k===DAY)||{}).closed) h+='<p class="muted" style="margin:10px 4px">1/5는 전시장이 안 열어. 호텔 스위트 미팅만 가능해.</p>';
-    h+='<p class="muted" style="margin:12px 4px">방문 체크는 이 폰에만 저장돼.</p>'; }
+    h+='<p class="muted" style="margin:12px 4px">기업을 누르면 지도가 그 부스로 이동해. 방문 체크는 이 폰에만 저장돼.</p>'; }
   else h+='<div class="tbtns"><button data-act="addEv">일정 추가</button></div>';
-  $('#mbody').innerHTML=h; }
+  LISTH=h;
+  $('#mbody').innerHTML='<div class="msq">'+IC.search+'<input id="mq" type="search" placeholder="기업 검색해서 바로 넣기" value="'+esc(MQ)+'" autocomplete="off">'+(MQ?'<button data-mqx="1">취소</button>':'')+'</div><div id="mres">'+mresHTML()+'</div>';
+  const mq=$('#mq'); mq.oninput=()=>{ const had=!!MQ; MQ=mq.value; $('#mres').innerHTML=mresHTML(); if(had!==!!MQ){ const p=mq.selectionStart; renderSheet(); const m2=$('#mq'); m2.focus(); try{m2.setSelectionRange(p,p);}catch(e){} } }; mq.onfocus=()=>{ if(DETI<2) snapSheet(2); };
+  const se=SELN&&$('#mbody .prow.sel'); if(se) se.scrollIntoView({block:'nearest'}); }
+function mresHTML(){ const q=norm(MQ); if(!q) return LISTH; const sc=e=>{ const n=norm(e.n); return (n.startsWith(q)?0:n.includes(q)?1:2)*10+Math.min(bestPr(tOf(e)),9); };
+  const hits=EX.filter(e=>norm(e.n).includes(q)||norm(e.t||'').includes(q)||norm(e.b||'')===q).sort((a,b)=>sc(a)-sc(b)).slice(0,40);
+  const tgt=DAY==='all'?null:DAY;
+  return hits.length? '<div class="plist" style="margin-top:10px">'+hits.map(e=>{ const wh=whereIs(e.n), on=tgt&&wh===tgt; const pos=on&&tgt!=='pool'? (R.days[tgt].findIndex(x=>norm(x.n)===norm(e.n))+1)+'번' : ''; const pr=prList(tOf(e)).map(x=>x[0]+' '+x[1]).join(' · ');
+    return '<div class="prow'+(SELN===norm(e.n)?' sel':'')+'"><div class="m" data-open="'+esc(e.n)+'"><div class="t">'+esc(e.n)+'</div><div class="s">'+esc(where1(e))+(pr?' · '+esc(pr):'')+(wh?' · <b style="color:'+DCOL[wh]+'">'+(on? (tgt==='pool'?'미정에 있음':'이 날 '+pos) : dayL(wh)+'에 있음')+'</b>':'')+'</div></div><button class="qb'+(on?' on':'')+'" data-q'+(on?'rm':'add')+'="'+esc(e.n)+'" aria-label="'+(on?'빼기':'넣기')+'">'+(on?'✓':'+')+'</button></div>'; }).join('')+'</div><p class="muted" style="margin:10px 4px">+ 누르면 '+(tgt? dayL(tgt)+' 동선에 들어가고 순서가 자동으로 다시 짜져' : '날짜를 고를 수 있어')+'. 이름을 누르면 지도에서 위치를 보여줘.</p>' : '<div class="empty">검색 결과 없음</div>'; }
+async function focusStop(n){ const e=exOf(n); await ensureFP(); SELN=norm(n); const l=locSync(e); if(!l||!venOfH(l.h)){ toast('지도에 위치 정보가 없는 곳이야'); renderSheet(); return; }
+  if(!shown(l.h)){ setView(l.h,true); BUILT=null; VB=VB||[0,0,1,1]; await renderMapTab(); }
+  HL={h:l.h,i:l.i,x:l.x,y:l.y}; if(DETI!==1) snapSheet(1); paintRoute(); const s=Math.max(l.w,l.hh,30)*14; fitTo([l.x-s/2,l.y-s/2,s,s]); renderSheet(); }
+$('#mbody').addEventListener('click',ev=>{ const b=ev.target.closest('[data-info],[data-topool],[data-rm],[data-qadd],[data-qrm],[data-mqx]'); if(!b) return; ev.stopPropagation(); const d=b.dataset;
+  if(d.mqx){ MQ=''; renderSheet(); return; }
+  if(d.info){ return showPlace(exOf(d.info)); }
+  if(d.topool){ setDay(exOf(d.topool),'pool'); toast('미정으로 옮겼어',true); SELN=''; HL=null; return render(); }
+  if(d.rm){ const e=exOf(d.rm); setDay(e,''); toast('동선에서 뺐어 · '+e.n.slice(0,16)); SELN=''; HL=null; return render(); }
+  if(d.qadd){ const e=exOf(d.qadd); if(DAY==='all') return addSheet(e,()=>renderSheet()); setDay(e,DAY); SELN=norm(e.n); toast((DAY==='pool'?'미정':dayL(DAY))+'에 넣었어',true); computeStops(); paintRoute(); drawPins(); $('#mres').innerHTML=mresHTML(); return; }
+  if(d.qrm){ const e=exOf(d.qrm); setDay(e,''); toast('뺐어'); computeStops(); paintRoute(); drawPins(); $('#mres').innerHTML=mresHTML(); return; } });
 function showPlace(e){ PLACE=e; $('#mtop').innerHTML=''; $('#mbody').innerHTML=placeHTML(e,true); bindPlace($('#mbody'),e,true); if(DETI===0) snapSheet(1); }
 function closePlace(){ PLACE=null; HL=null; paintRoute(); drawPins(); renderSheet(); }
 async function locate(e){ await ensureFP(); const l=locSync(e); if(!l){ toast('지도 위치 정보가 없는 곳이야 (호텔 스위트 등)'); return; } const ven=venOfH(l.h); if(!ven){ toast('지도에 없는 장소야 · '+(e.a||'')); return; }
@@ -608,7 +641,7 @@ document.addEventListener('click',e=>{ const el=e.target.closest('[data-mtg],[da
   if(d.day){ DAY=d.day; EDIT=false; if(TAB==='map'){ computeStops(); const v=STOPS.find(o=>!o.faint&&o.loc&&venOfH(o.loc.h)); if(v&&!shown(v.loc.h)){ setView(v.loc.h); BUILT=null; } VB=null; } return render(); }
   if(d.clr){ F[d.clr]=''; return renderFind(); } if(d.quick){ const i=d.quick.indexOf(':'); F[d.quick.slice(0,i)]=d.quick.slice(i+1); return renderFind(); }
   if(d.i!==undefined && el.closest('#findBody')) return detail(FIND[+d.i]);
-  if(d.open){ const x=exOf(d.open); if(TAB==='map'){ const l=locSync(x); if(l&&venOfH(l.h)){ return locate(x); } return showPlace(x); } return detail(x); }
+  if(d.open){ const x=exOf(d.open); if(TAB==='map'){ return focusStop(x.n); } return detail(x); }
   const L=R.days[DAY];
   if(d.up!==undefined){ const i=+d.up; if(i>0){ [L[i-1],L[i]]=[L[i],L[i-1]]; saveRoute(); render(); } return; }
   if(d.dn!==undefined){ const i=+d.dn; if(i<L.length-1){ [L[i+1],L[i]]=[L[i],L[i+1]]; saveRoute(); render(); } return; }
