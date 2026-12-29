@@ -56,14 +56,14 @@ jobs:
             done
           }
           shot map
-          for f in neubility agility jatenrobotautomationinc; do
+          for f in googlellc jatenrobotautomationinc; do
             xcrun simctl terminate $ID com.sackbak.cesroute || true
             xcrun simctl launch $ID $L -tab map -focus $f
             shot zoom-$f
           done
           xcrun simctl terminate $ID com.sackbak.cesroute || true
-          xcrun simctl launch $ID $L -tab big
-          shot big
+          xcrun simctl launch $ID $L -tab cal
+          shot cal
           cp ~/Library/Logs/DiagnosticReports/CESRoute* out/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
