@@ -71,7 +71,7 @@ struct RouteSnapshot: Identifiable { let id: Double; let state: RouteState }
 struct ListChange: Identifiable { let id: String; let list, name, by: String; let add: Bool; let ts: Double }
 
 struct Booth { let label: String; let ex: Int; let path: Path; let rect: CGRect }
-struct Hall { let id: String; let booths: [Booth]; let rect: CGRect }
+struct Hall { let id, name: String; let booths: [Booth]; let rect: CGRect }
 struct Loc: Hashable { let hall: String; let index: Int; let rect: CGRect; var c: CGPoint { CGPoint(x: rect.midX, y: rect.midY) } }
 
 let dayKeys = ["d5", "d6", "d7"]
@@ -103,7 +103,7 @@ func zoneOf(_ area: String) -> String {
     if h("mandalay") { return "MB" }
     return "X"
 }
-let hallZone: [String: String] = ["NN": "LW", "EE": "LW", "RR": "LW", "B": "LC", "L": "LC", "A": "LN", "E": "LN", "D": "LS", "C": "LS", "X": "VE", "M": "VE", "H": "VE", "Y": "VE", "J": "VE", "K": "VE", "U": "VE", "AAA": "FO", "F": "FO", "FF": "FO", "FFF": "FO", "G": "FO", "O": "FO", "PP": "WY", "QQ": "WY", "P": "WY", "N": "WG", "TT": "RW"]
+let hallZone: [String: String] = ["NN": "LW", "EE": "LW", "RR": "LW", "B": "LC", "L": "LC", "A": "LN", "E": "LN", "D": "LS", "C": "LS", "X": "VE", "M": "VE", "H": "VE", "Y": "VE", "J": "VE", "K": "VE", "U": "VE", "AAA": "FO", "F": "FO", "FF": "FO", "FFF": "FO", "G": "FO", "O": "FO", "PP": "WY", "QQ": "WY", "P": "WY", "N": "WG", "TT": "RW", "W": "X"]
 let moveTable: [String: [String: Double]] = [
     "LW": ["LC": 10, "LN": 12, "LS": 15, "VE": 30, "FO": 12, "WG": 15, "AR": 35, "WY": 25, "RW": 20, "MB": 30, "HO": 18],
     "LC": ["LN": 7, "LS": 8, "VE": 28, "FO": 15, "WG": 12, "AR": 35, "WY": 25, "RW": 22, "MB": 30, "HO": 15],
@@ -118,6 +118,41 @@ func moveTime(_ a: String, _ b: String) -> Double {
     if a == b { return 3 }
     if a == "X" || b == "X" { return 20 }
     return moveTable[a]?[b] ?? moveTable[b]?[a] ?? 25
+}
+
+private func planBox(_ booths: [[Any]]) -> CGRect {
+    var x0 = Double.infinity, y0 = Double.infinity, x1 = -Double.infinity, y1 = -Double.infinity
+    for b in booths {
+        guard b.count >= 3, let p = b[2] as? [NSNumber], p.count >= 6 else { continue }
+        for k in stride(from: 0, to: p.count - 1, by: 2) {
+            let x = p[k].doubleValue, y = p[k + 1].doubleValue
+            x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+        }
+    }
+    return x0 <= x1 ? CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0) : .zero
+}
+/// 평면도 여러 장을 전시장마다 한 장으로 이어 붙이는 자리
+private func mapLayout(_ box: [String: CGRect]) -> [String: CGPoint] {
+    var out: [String: CGPoint] = [
+        "NN": CGPoint(x: 0, y: 0), "EE": CGPoint(x: 0, y: 1700), "RR": CGPoint(x: 960, y: 1700), "L": CGPoint(x: 1850, y: 1470),
+        "E": CGPoint(x: 2440, y: 0), "A": CGPoint(x: 2440, y: 541), "B": CGPoint(x: 2440, y: 1470), "D": CGPoint(x: 2440, y: 2428), "C": CGPoint(x: 2440, y: 2981)]
+    let gap: CGFloat = 130
+    for v in venues where v.id != "LV" {
+        let groups: [[String]] = v.id == "HT" ? v.halls.dropFirst().map { $0.1 } : [v.halls[0].1]
+        let limit: CGFloat = v.id == "VE" ? 2700 : v.id == "FO" ? 1850 : 1750
+        var y: CGFloat = 0
+        for g in groups {
+            var x: CGFloat = 0, row: CGFloat = 0
+            for id in g {
+                guard let b = box[id] else { continue }
+                if x > 0 && x + b.width > limit { x = 0; y += row + gap; row = 0 }
+                out[id] = CGPoint(x: x, y: y)
+                x += b.width + gap; row = max(row, b.height)
+            }
+            y += row + gap
+        }
+    }
+    return out
 }
 
 struct Bundled {
@@ -143,15 +178,20 @@ struct Bundled {
         }
         let f = json("floorplan-data")
         o.exNames = (f["ex"] as? [[Any]] ?? []).map { $0.first as? String ?? "" }
-        for h in f["h"] as? [[String: Any]] ?? [] {
+        let plans = f["h"] as? [[String: Any]] ?? []
+        var raw: [String: CGRect] = [:]
+        for h in plans { if let id = h["id"] as? String { raw[id] = planBox(h["b"] as? [[Any]] ?? []) } }
+        let origin = mapLayout(raw)
+        for h in plans {
             guard let id = h["id"] as? String else { continue }
+            let dx = (origin[id]?.x ?? 0) - (raw[id]?.minX ?? 0), dy = (origin[id]?.y ?? 0) - (raw[id]?.minY ?? 0)
             var list: [Booth] = []
             var box = CGRect.null
             for (i, b) in (h["b"] as? [[Any]] ?? []).enumerated() {
                 guard b.count >= 3, let p = b[2] as? [NSNumber], p.count >= 6 else { continue }
                 var path = Path()
                 for k in stride(from: 0, to: p.count - 1, by: 2) {
-                    let q = CGPoint(x: p[k].doubleValue, y: p[k + 1].doubleValue)
+                    let q = CGPoint(x: p[k].doubleValue + dx, y: p[k + 1].doubleValue + dy)
                     if k == 0 { path.move(to: q) } else { path.addLine(to: q) }
                 }
                 path.closeSubpath()
@@ -162,7 +202,7 @@ struct Bundled {
                 list.append(Booth(label: label, ex: (b[1] as? NSNumber)?.intValue ?? -1, path: path, rect: r))
                 _ = i
             }
-            o.halls[id] = Hall(id: id, booths: list, rect: box)
+            o.halls[id] = Hall(id: id, name: hallNames[id] ?? id, booths: list, rect: box)
         }
         return o
     }

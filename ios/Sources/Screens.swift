@@ -98,16 +98,18 @@ struct ScheduleView: View {
     var body: some View {
         let rows = store.timeline(day)
         let stops = store.route.days[day] ?? []
+        let evs = rows.filter { if case .event = $0.kind { return true } else { return false } }
         NavigationStack {
             List {
                 Section {
                     Picker("날짜", selection: $day) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) \(dayWeek($0))").tag($0) } }.pickerStyle(.segmented)
                     Picker("보기", selection: $show) { Text("전체").tag(0); Text("미팅 \(store.meetings(on: day).count)").tag(1); Text("볼 곳 \(stops.count)").tag(2) }.pickerStyle(.segmented)
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                if show != 2 && !selecting && !evs.isEmpty { Section { ForEach(evs) { r in row(r, 0) } } header: { head("미팅", evs.count, .pink) } }
                 Section {
-                    ForEach(rows.filter { r in if case .event = r.kind { show != 2 && !selecting } else { show != 1 } }) { r in row(r, stops.count) }
-                    if rows.isEmpty { Text(!boothDays.contains(day) ? "잡힌 미팅 없음" : "아직 비어 있어. 기업이나 빅테크 탭에서 담아줘.").foregroundStyle(.secondary) }
-                } footer: { if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이라 전시장이 안 열어. 미팅만 잡을 수 있어.") } else if !stops.isEmpty { Text("담을 때마다 미팅 시간에 맞춰 순서가 다시 짜져. 길게 누르면 순서를 직접 옮길 수 있어.") } }
+                    if show != 1 { ForEach(rows) { r in if case .event(let t, let s, _, _, _) = r.kind { if show == 0 && !selecting && !stops.isEmpty { marker(s, t) } } else { row(r, stops.count) } } }
+                    if (show == 1 ? evs.isEmpty : (show == 2 ? stops.isEmpty : rows.isEmpty)) { Text(!boothDays.contains(day) ? "잡힌 미팅 없음" : "아직 비어 있어. 기업이나 빅테크 탭에서 담아줘.").foregroundStyle(.secondary) }
+                } header: { if show != 1 && !stops.isEmpty { head("볼 곳", stops.count, dayColor(day)) } } footer: { if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이라 전시장이 안 열어. 미팅만 잡을 수 있어.") } else if !stops.isEmpty { Text("담을 때마다 미팅 시간에 맞춰 순서가 다시 짜져. 길게 누르면 순서를 직접 옮길 수 있어.") } }
             }
             .navigationTitle("일정")
             .toolbar {
@@ -121,6 +123,14 @@ struct ScheduleView: View {
             .sheet(item: $detail) { CompanyDetail(e: $0) }
             .sheet(item: $meeting) { MeetingEditor(m: $0) }
         }
+    }
+    private func head(_ t: String, _ n: Int, _ c: Color) -> some View {
+        HStack(spacing: 7) { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 15); Text("\(t) \(n)").font(.headline).foregroundStyle(Color.primary) }.textCase(nil)
+    }
+    /// 볼 곳 사이에 미팅이 끼는 자리
+    private func marker(_ s: String, _ t: String) -> some View {
+        HStack(spacing: 8) { Text(s).monospacedDigit(); Text(t).lineLimit(1); Rectangle().fill(Color.pink.opacity(0.4)).frame(height: 1) }
+            .font(.caption.weight(.semibold)).foregroundStyle(.pink).listRowSeparator(.hidden)
     }
     @ViewBuilder private func row(_ r: TimelineRow, _ n: Int) -> some View {
         switch r.kind {
