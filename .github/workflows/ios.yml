@@ -45,29 +45,30 @@ jobs:
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           APP=dd/Build/Products/Debug-iphonesimulator/CESRoute.app
           xcrun simctl install $ID $APP
-          L="com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -AppleLanguages (ko)"
-          xcrun simctl launch $ID $L -tab map
-          sleep 60
-          shot() {
-            for k in 1 2 3 4 5 6 7 8 9; do
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          go() {
+            N=$1; shift
+            lim 40 xcrun simctl terminate $ID com.sackbak.cesroute > /dev/null 2>&1 || true
+            lim 90 xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -AppleLanguages "(ko)" "$@" || echo "launch 멈춤 $N"
+            for k in 1 2 3 4 5; do
               sleep 8
-              xcrun simctl io $ID screenshot out/$1.png > /dev/null 2>&1
-              if [ $(stat -f%z out/$1.png) -gt 200000 ]; then sleep 10; xcrun simctl io $ID screenshot out/$1.png; break; fi
+              lim 30 xcrun simctl io $ID screenshot out/$N.png > /dev/null 2>&1 || echo "screenshot 멈춤 $N $k"
+              S=$(stat -f%z out/$N.png 2>/dev/null || echo 0)
+              if [ $S -gt 200000 ]; then sleep 6; lim 30 xcrun simctl io $ID screenshot out/$N.png > /dev/null 2>&1 || true; echo "ok $N $k"; return 0; fi
             done
+            P=$(pgrep -x CESRoute | tail -1); echo "빈 화면 $N pid=$P"; ps -o %cpu,rss,time -p $P || true
+            lim 40 sample $P 4 -file out/sample-$N.txt > /dev/null 2>&1 || true
           }
-          shot map
-          for f in openai samsungsemiconductorinc jatenrobotautomationinc; do
-            xcrun simctl terminate $ID com.sackbak.cesroute || true
-            xcrun simctl launch $ID $L -tab map -focus $f
-            shot zoom-$f
-          done
-          xcrun simctl terminate $ID com.sackbak.cesroute || true
-          for v in "0 6" "1 0" "2 0" "3 0" "3 1" "3 2" "3 3"; do
-            set -- $v
-            xcrun simctl launch $ID $L -tab map -venue $1 -hall $2
-            shot hall-$1-$2
-            xcrun simctl terminate $ID com.sackbak.cesroute || true
-          done
+          lim 90 xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -tab map || true
+          sleep 60
+          go win -tab map -venue 3 -hall 1
+          go encore -tab map -venue 3 -hall 2
+          go openai -tab map -focus openai
+          go wynnsuite -tab map -venue 3 -hall 3
+          go hotels -tab map -venue 3 -hall 0
+          go vesuite -tab map -venue 1 -hall 5
+          go samsung -tab map -focus samsungsemiconductorinc
+          go jaten -tab map -focus jatenrobotautomationinc
           cp ~/Library/Logs/DiagnosticReports/CESRoute* out/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
