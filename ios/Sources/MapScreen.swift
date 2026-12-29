@@ -57,7 +57,7 @@ struct MapScreen: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottom) {
-                map.onAppear { cam.size = g.size; openHall(hall); openFocus() }
+                map.onAppear { cam.size = g.size; if cam.scale == 0 { start() } else { reframe(false) }; openFocus() }
                     .onChange(of: g.size) { _, s in cam.size = s; reframe(false) }
                 sheet(g.size.height)
                 if let sel, panel < 0.6 { card(store.ex(sel)).padding(.horizontal, 12).padding(.bottom, g.size.height * panel + 10) }
@@ -67,7 +67,7 @@ struct MapScreen: View {
         }
         .ignoresSafeArea(.keyboard)
         .onChange(of: store.focus) { openFocus() }
-        .onChange(of: store.ready) { openHall(hall); openFocus() }
+        .onChange(of: store.ready) { start(); openFocus() }
         .sheet(item: $detail) { CompanyDetail(e: $0) }
     }
     private var topBar: some View {
@@ -120,20 +120,18 @@ struct MapScreen: View {
         return Button { sel = nil; openHall(h) } label: {
             VStack(spacing: 0) {
                 Text(t.0).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
-                if !t.1.isEmpty { Text(t.1).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                HStack(spacing: 3) {
+                    if !t.1.isEmpty { Text(t.1).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                    if n > 0 { badge(n, on) }
+                }
             }
             .frame(width: 48, height: 36).foregroundStyle(on ? Color.white : Color.primary).background(on ? Color.blue : Color.clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
-            .overlay(alignment: .topLeading) { badge(n, on, hasMeet(h)) }
+            .overlay(alignment: .topTrailing) { if hasMeet(h) { Circle().fill(.pink).frame(width: 7, height: 7).padding(2) } }
         }.buttonStyle(.plain).accessibilityIdentifier("hall." + h).accessibilityLabel((hallNames[h] ?? h) + (n > 0 ? " \(n)곳" : ""))
     }
-    private func badge(_ n: Int, _ on: Bool, _ meet: Bool) -> some View {
-        HStack(spacing: 2) {
-            if n > 0 {
-                Text("\(n)").font(.system(size: 9, weight: .bold)).foregroundStyle(on ? dayColor(day) : Color.white).padding(.horizontal, 3.5).frame(minWidth: 14, minHeight: 14)
-                    .background(on ? Color.white : dayColor(day), in: Capsule())
-            }
-            if meet { Circle().fill(.pink).frame(width: 7, height: 7) }
-        }.offset(x: -1, y: -1)
+    private func badge(_ n: Int, _ on: Bool) -> some View {
+        Text("\(n)").font(.system(size: 9, weight: .bold)).foregroundStyle(on ? dayColor(day) : Color.white).padding(.horizontal, 3.5).frame(minWidth: 14, minHeight: 14)
+            .background(on ? Color.white : dayColor(day), in: Capsule())
     }
     private func openHall(_ h: String) {
         hall = h; insets(h)
@@ -229,7 +227,7 @@ struct MapScreen: View {
                 if !label(ctx, full, r, .white, .bold, 13) { _ = label(ctx, no.isEmpty ? "●" : no, r, .white, .bold, 15) }
             } else if free(r, blocked) {
                 if b.ex >= 0 && b.ex < store.data.exNames.count { _ = label(ctx, store.data.exNames[b.ex], r, .primary, .medium, 13) }
-                else if r.width > 54 { _ = label(ctx, b.label.first?.isNumber == true ? "빈 부스" : b.label, r, Color(.tertiaryLabel), .regular, 11) }
+                else if r.width > 54 { _ = label(ctx, b.label.first?.isNumber == true ? "빈 부스" : b.label.replacingOccurrences(of: "_", with: " "), r, Color(.tertiaryLabel), .regular, 11) }
             }
         }
     }
@@ -315,7 +313,7 @@ struct MapScreen: View {
         for x in stops { if let l = store.loc(store.ex(x.n)), l.hall == hall { let d = hypot(l.c.x - w.x, l.c.y - w.y) * s; if d < 26 { near.append((x, d)) } } }
         near.sort { $0.1 < $1.1 }
         if near.count > 1 && s < 3 { cam.zoom(2.8, p); return }
-        if let n = near.first { spot = nil; sel = n.0.id; return }
+        if let n = near.first { spot = nil; sel = n.0.id; insets(hall); if let l = selLoc { cam.reveal(l.rect) }; return }
         if let i = hit { choose(H, i); return }
         if let b = H.booths.first(where: { $0.rect.contains(w) && $0.ex < 0 }), b.rect.width * s > 24 {
             store.say(b.label.first?.isNumber == true ? "\(b.label) · 아직 업체가 안 올라온 빈 부스" : "\(b.label) · 업체 부스가 아닌 방")
@@ -325,6 +323,7 @@ struct MapScreen: View {
     private func choose(_ H: Hall, _ i: Int) {
         spot = Loc(hall: H.id, index: i, rect: H.booths[i].rect)
         sel = norm(store.data.exNames[H.booths[i].ex])
+        insets(hall); cam.reveal(H.booths[i].rect)
     }
     private func show(_ id: String) {
         query = ""; typing = false; spot = nil
@@ -339,6 +338,11 @@ struct MapScreen: View {
         if let d = store.dayOf(f), d != day { day = d; selecting = false; picked = [] }
         store.focus = nil
         DispatchQueue.main.async { show(f) }
+    }
+    /// 처음엔 다음에 갈 곳이 있는 홀부터
+    private func start() {
+        let l = UserDefaults.standard.string(forKey: "hall") == nil ? next.flatMap { store.loc(store.ex($0.n)) } : nil
+        openHall(l?.hall ?? hall)
     }
     private func showDay() {
         let l = next.flatMap { store.loc(store.ex($0.n)) }

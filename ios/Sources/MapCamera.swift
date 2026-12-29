@@ -27,6 +27,15 @@ import SwiftUI
         let (s, o) = target(r, most)
         if animated && scale > 0 { fly(s, o) } else { stop(); scale = s; offset = o }
     }
+    /// 카드나 층 버튼에 가려지면 보이는 데로 살짝 옮김
+    func reveal(_ w: CGRect) {
+        let r = w.applying(tf), a = area
+        func shift(_ lo: CGFloat, _ hi: CGFloat, _ from: CGFloat, _ to: CGFloat) -> CGFloat {
+            hi - lo > to - from ? (from + to) / 2 - (lo + hi) / 2 : lo < from ? from - lo : hi > to ? to - hi : 0
+        }
+        let dx = shift(r.minX, r.maxX, a.minX, a.maxX), dy = shift(r.minY, r.maxY, a.minY - 30, a.maxY)
+        if abs(dx) + abs(dy) > 1 { fly(scale, CGSize(width: offset.width + dx, height: offset.height + dy)) }
+    }
     func fit(animated: Bool) { show(world, animated: animated) }
     func fly(_ s1: CGFloat, _ o1: CGSize) {
         let s0 = scale, o0 = offset, time = 0.42
