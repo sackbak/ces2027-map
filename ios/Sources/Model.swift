@@ -71,7 +71,37 @@ struct RouteSnapshot: Identifiable { let id: Double; let state: RouteState }
 struct ListChange: Identifiable { let id: String; let list, name, by: String; let add: Bool; let ts: Double }
 
 struct Booth { let label: String; let ex: Int; let path: Path; let rect: CGRect }
-struct Hall { let id, name: String; let booths: [Booth]; let rect: CGRect }
+struct Hall {
+    let id, name: String; let booths: [Booth]
+    /// 화면에 꽉 채울 범위 (건물 외곽선까지)
+    let rect: CGRect
+    let floor, taken, empty: Path
+    let icons: [(String, CGPoint)], doors: [(String, CGPoint)]
+    init(_ id: String, _ booths: [Booth], _ plan: [String: Any] = [:]) {
+        self.id = id; name = hallNames[id] ?? id; self.booths = booths
+        var f = Path(), t = Path(), e = Path()
+        for ring in plan["o"] as? [[NSNumber]] ?? [] { f.addPath(ringPath(ring)) }
+        let all = booths.map(\.rect).reduce(CGRect.null) { $0.union($1) }
+        if f.isEmpty { f = Path(roundedRect: all.insetBy(dx: -40, dy: -40), cornerRadius: 24) }
+        for b in booths { if b.ex >= 0 { t.addPath(b.path) } else { e.addPath(b.path) } }
+        floor = f; taken = t; empty = e; rect = f.boundingRect.union(all)
+        func marks(_ k: String) -> [(String, CGPoint)] {
+            (plan[k] as? [[Any]] ?? []).compactMap { a in
+                guard a.count > 2, let n = a[0] as? String, let x = a[1] as? NSNumber, let y = a[2] as? NSNumber else { return nil }
+                return (n, CGPoint(x: x.doubleValue, y: y.doubleValue))
+            }
+        }
+        icons = marks("i"); doors = marks("d")
+    }
+}
+func ringPath(_ p: [NSNumber]) -> Path {
+    var o = Path()
+    for k in stride(from: 0, to: p.count - 1, by: 2) {
+        let q = CGPoint(x: p[k].doubleValue, y: p[k + 1].doubleValue)
+        if k == 0 { o.move(to: q) } else { o.addLine(to: q) }
+    }
+    o.closeSubpath(); return o
+}
 struct Loc: Hashable { let hall: String; let index: Int; let rect: CGRect; var c: CGPoint { CGPoint(x: rect.midX, y: rect.midY) } }
 
 let dayKeys = ["d5", "d6", "d7"]
@@ -145,31 +175,13 @@ private func planBox(_ booths: [[Any]]) -> CGRect {
     }
     return x0 <= x1 ? CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0) : .zero
 }
-/// 평면도 여러 장을 전시장마다 한 장으로 이어 붙이는 자리
+/// 화면엔 홀 하나씩만 보이지만, 동선 순서 계산에서 홀끼리 안 섞이게 자리를 떨어뜨려 둠
 private func mapLayout(_ box: [String: CGRect]) -> [String: CGPoint] {
     var out: [String: CGPoint] = [
-        "NN": CGPoint(x: 0, y: 0), "EE": CGPoint(x: 0, y: 1700), "RR": CGPoint(x: 960, y: 1700), "L": CGPoint(x: 1850, y: 1470),
+        "NN": CGPoint(x: 0, y: 0), "EE": CGPoint(x: 0, y: 2700), "RR": CGPoint(x: 1300, y: 2700), "L": CGPoint(x: 1850, y: 1470),
         "E": CGPoint(x: 2440, y: 0), "A": CGPoint(x: 2440, y: 541), "B": CGPoint(x: 2440, y: 1470), "D": CGPoint(x: 2440, y: 2428), "C": CGPoint(x: 2440, y: 2981)]
-    let gap: CGFloat = 130
-    func pack(_ g: [String], _ limit: CGFloat, _ at: CGPoint) -> CGSize {
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, wide: CGFloat = 0
-        for id in g {
-            guard let b = box[id] else { continue }
-            if x > 0 && x + b.width > limit { x = 0; y += row + gap; row = 0 }
-            out[id] = CGPoint(x: at.x + x, y: at.y + y)
-            x += b.width + gap; row = max(row, b.height); wide = max(wide, x - gap)
-        }
-        return CGSize(width: wide, height: y + row)
-    }
-    for v in venues where v.id != "LV" {
-        if v.id != "HT" { _ = pack(v.halls[0].1, v.id == "VE" ? 2700 : 1850, .zero); continue }
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
-        for c in v.halls.dropFirst() {
-            var s = pack(c.1, 1800, CGPoint(x: x, y: y))
-            if x > 0 && x + s.width > 4300 { x = 0; y += row + 240; row = 0; s = pack(c.1, 1800, CGPoint(x: x, y: y)) }
-            x += s.width + 240; row = max(row, s.height)
-        }
-    }
+    var y: CGFloat = 6000
+    for v in venues where v.id != "LV" { for h in v.halls { if let b = box[h] { out[h] = CGPoint(x: 0, y: y); y += b.height + 400 } } }
     return out
 }
 
@@ -206,7 +218,19 @@ struct Bundled {
                 if let h = suiteOf(k) { if put.insert(h).inserted { guests[h, default: []].append(e) } } else if owner[k] == nil { owner[k] = e.name }
             }
         }
-        let plans = f["h"] as? [[String: Any]] ?? []
+        let extra = json("plan")
+        // 주최측이 건물 밖에 쌓아둔 칸은 진짜 부스가 아니라서 뺌
+        let plans = (f["h"] as? [[String: Any]] ?? []).map { h -> [String: Any] in
+            guard let id = h["id"] as? String, let rings = (extra[id] as? [String: Any])?["o"] as? [[NSNumber]], let list = h["b"] as? [[Any]] else { return h }
+            var area = Path(); for r in rings { area.addPath(ringPath(r)) }
+            var n = h
+            n["b"] = list.filter { b in
+                guard b.count >= 3, let p = b[2] as? [NSNumber], ((b[1] as? NSNumber)?.intValue ?? -1) < 0, owner[b[0] as? String ?? ""] == nil else { return true }
+                let r = ringPath(p).boundingRect
+                return area.contains(CGPoint(x: r.midX, y: r.midY))
+            }
+            return n
+        }
         var raw: [String: CGRect] = [:]
         for h in plans { if let id = h["id"] as? String { raw[id] = planBox(h["b"] as? [[Any]] ?? []) } }
         for (h, g) in guests { raw[h] = g.indices.map { suiteCell($0, g.count) }.reduce(CGRect.null) { $0.union($1) } }
@@ -215,15 +239,13 @@ struct Bundled {
             guard let id = h["id"] as? String else { continue }
             let dx = (origin[id]?.x ?? 0) - (raw[id]?.minX ?? 0), dy = (origin[id]?.y ?? 0) - (raw[id]?.minY ?? 0)
             var list: [Booth] = []
-            var box = CGRect.null
             if let g = guests[id] {
                 for (i, e) in g.enumerated() {
                     let r = suiteCell(i, g.count).offsetBy(dx: dx, dy: dy)
-                    box = box.union(r)
                     if o.suites[e.id] == nil { o.suites[e.id] = Loc(hall: id, index: i, rect: r) }
                     list.append(Booth(label: "", ex: o.exNames.count, path: Path(r), rect: r)); o.exNames.append(e.name)
                 }
-                o.halls[id] = Hall(id: id, name: hallNames[id] ?? id, booths: list, rect: box)
+                o.halls[id] = Hall(id, list)
                 continue
             }
             for (i, b) in (h["b"] as? [[Any]] ?? []).enumerated() {
@@ -235,7 +257,6 @@ struct Bundled {
                 }
                 path.closeSubpath()
                 let r = path.boundingRect
-                box = box.union(r)
                 let label = b[0] as? String ?? ""
                 o.booths[label, default: []].append(Loc(hall: id, index: list.count, rect: r))
                 var who = (b[1] as? NSNumber)?.intValue ?? -1
@@ -243,7 +264,15 @@ struct Bundled {
                 list.append(Booth(label: label, ex: who, path: path, rect: r))
                 _ = i
             }
-            o.halls[id] = Hall(id: id, name: hallNames[id] ?? id, booths: list, rect: box)
+            func move(_ x: NSNumber, _ d: CGFloat) -> NSNumber { NSNumber(value: x.doubleValue + Double(d)) }
+            var p = extra[id] as? [String: Any] ?? [:]
+            let rings = p["o"] as? [[NSNumber]] ?? []
+            p["o"] = rings.map { r -> [NSNumber] in r.enumerated().map { move($0.element, $0.offset % 2 == 0 ? dx : dy) } }
+            for k in ["i", "d"] {
+                let rows = p[k] as? [[Any]] ?? []
+                p[k] = rows.map { a -> [Any] in a.count > 2 ? [a[0], move(a[1] as? NSNumber ?? 0, dx), move(a[2] as? NSNumber ?? 0, dy)] : a }
+            }
+            o.halls[id] = Hall(id, list, p)
         }
         return o
     }

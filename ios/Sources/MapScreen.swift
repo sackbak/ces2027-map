@@ -1,41 +1,53 @@
 import SwiftUI
 
-struct Venue { let id, name: String; let halls: [(String, [String])] }
+struct Venue { let id, name: String; let halls: [String] }
 let venues: [Venue] = [
-    Venue(id: "LV", name: "LVCC", halls: [("전체", ["NN", "EE", "RR", "L", "E", "A", "B", "D", "C"]), ("웨스트홀", ["NN"]), ("웨스트 회의실", ["EE", "RR"]), ("노스홀", ["A"]), ("노스 회의실", ["E"]), ("센트럴홀", ["B", "L"]), ("사우스 1·2", ["D"]), ("사우스 3", ["C"])]),
-    Venue(id: "VE", name: "베네시안", halls: [("전체", ["X", "M", "H", "Y", "J", "K", "U"]), ("2층 A–D", ["X"]), ("1층 유레카파크", ["M"]), ("3·4층", ["H", "Y"]), ("스위트 층", ["J", "K"]), ("스위트 업체", ["U"])]),
-    Venue(id: "FO", name: "퐁텐블로", halls: [("전체", ["AAA", "G", "F", "FF", "FFF", "O"]), ("Foundry 4층", ["AAA"]), ("6층", ["G"]), ("2·3층", ["F", "FF", "FFF"]), ("스위트", ["O"])]),
-    Venue(id: "HT", name: "다른 호텔", halls: [("전체", ["PP", "QQ", "W", "P", "GG", "Z", "CC", "DD", "II", "UU", "SS", "AA", "BB", "JJ", "YY", "ZZ", "MM", "N", "TT"]), ("윈", ["PP", "QQ"]), ("앙코르", ["W"]), ("윈·앙코르 스위트", ["P"]), ("ARIA", ["GG", "Z", "CC", "DD", "II", "UU", "SS"]), ("ARIA 스위트", ["AA"]), ("Vdara", ["BB", "JJ"]), ("코스모폴리탄", ["YY", "ZZ"]), ("벨라지오", ["MM"]), ("웨스트게이트", ["N"]), ("리조트월드", ["TT"])])]
+    Venue(id: "LV", name: "LVCC", halls: ["NN", "EE", "RR", "A", "E", "B", "D", "C", "L"]),
+    Venue(id: "VE", name: "베네시안", halls: ["M", "X", "H", "Y", "J", "K", "U"]),
+    Venue(id: "FO", name: "퐁텐블로", halls: ["F", "FF", "FFF", "AAA", "G", "O"]),
+    Venue(id: "WY", name: "윈·앙코르", halls: ["PP", "QQ", "W", "P"]),
+    Venue(id: "AR", name: "ARIA", halls: ["GG", "Z", "CC", "DD", "UU", "SS", "II", "AA"]),
+    Venue(id: "VD", name: "Vdara", halls: ["JJ", "BB"]),
+    Venue(id: "CO", name: "코스모폴리탄", halls: ["YY", "ZZ"]),
+    Venue(id: "BE", name: "벨라지오", halls: ["MM"]),
+    Venue(id: "WG", name: "웨스트게이트", halls: ["N"]),
+    Venue(id: "RW", name: "리조트월드", halls: ["TT"])]
 let hallNames: [String: String] = [
-    "NN": "웨스트홀", "EE": "웨스트 2·3층", "RR": "다이아몬드랏", "L": "플라자", "E": "노스홀 2층", "A": "노스홀", "B": "센트럴홀", "D": "사우스홀 1·2", "C": "사우스홀 3",
-    "X": "2층 A–D", "M": "1층 유레카파크", "H": "3층", "Y": "4층", "J": "스위트 29·30층", "K": "스위트 34·35층", "U": "스위트 업체 (방 번호 없음)",
-    "AAA": "Foundry 4층", "G": "6층", "F": "2층", "FF": "2M층", "FFF": "3층", "O": "스위트 업체 (방 번호 없음)",
-    "GG": "이스트 플라자", "Z": "이스트 1층", "CC": "이스트 2층", "DD": "이스트 3층", "II": "웨스트 3층", "UU": "웨스트 1층", "SS": "웨스트 2층", "AA": "ARIA 스위트 업체 (방 번호 없음)",
-    "BB": "Vdara 스위트 업체", "JJ": "Vdara 회의실", "PP": "윈 아래층", "QQ": "윈 위층", "P": "윈·앙코르 스위트 업체 (방 번호 없음)", "YY": "코스모 회의실", "ZZ": "코스모 스위트 업체", "MM": "벨라지오 스위트 업체", "N": "웨스트게이트 스위트 업체", "TT": "리조트월드 스위트 업체", "W": "앙코르 회의실"]
+    "NN": "웨스트홀 1층", "EE": "웨스트홀 2층 회의실", "RR": "웨스트홀 3층 회의실", "A": "노스홀 1층", "E": "노스홀 2층 회의실", "B": "센트럴홀", "D": "사우스홀 1·2 (1층)", "C": "사우스홀 3 (2층)", "L": "센트럴 플라자",
+    "M": "베네시안 1층 유레카파크", "X": "베네시안 2층 A–D홀", "H": "베네시안 3층", "Y": "베네시안 4층", "J": "베네시안 29·30층 스위트", "K": "베네시안 34·35층 스위트", "U": "베네시안 스위트 (방 번호 없음)",
+    "F": "퐁텐블로 2층", "FF": "퐁텐블로 2M층", "FFF": "퐁텐블로 3층", "AAA": "퐁텐블로 4층 Foundry", "G": "퐁텐블로 6층", "O": "퐁텐블로 스위트 (방 번호 없음)",
+    "PP": "윈 아래층", "QQ": "윈 위층", "W": "앙코르 회의실", "P": "윈·앙코르 스위트 (방 번호 없음)",
+    "GG": "ARIA 이스트 플라자층", "Z": "ARIA 이스트 1층", "CC": "ARIA 이스트 2층", "DD": "ARIA 이스트 3층", "UU": "ARIA 웨스트 1층", "SS": "ARIA 웨스트 2층", "II": "ARIA 웨스트 3층", "AA": "ARIA 스위트 (방 번호 없음)",
+    "JJ": "Vdara 회의실", "BB": "Vdara 스위트 (방 번호 없음)", "YY": "코스모폴리탄 회의실", "ZZ": "코스모폴리탄 스위트 (방 번호 없음)", "MM": "벨라지오 스위트 (방 번호 없음)", "N": "웨스트게이트 스위트 (방 번호 없음)", "TT": "리조트월드 스위트 (방 번호 없음)"]
+/// 오른쪽 층 버튼 글자 (윗줄, 아랫줄)
+let hallTabs: [String: (String, String)] = [
+    "NN": ("웨스트", "1F"), "EE": ("웨스트", "2F"), "RR": ("웨스트", "3F"), "A": ("노스", "1F"), "E": ("노스", "2F"), "B": ("센트럴", "1F"), "D": ("사우스", "1F"), "C": ("사우스", "2F"), "L": ("플라자", "야외"),
+    "M": ("유레카", "1F"), "X": ("A–D홀", "2F"), "H": ("회의실", "3F"), "Y": ("회의실", "4F"), "J": ("스위트", "29F"), "K": ("스위트", "34F"), "U": ("스위트", "기타"),
+    "F": ("회의실", "2F"), "FF": ("회의실", "2M"), "FFF": ("회의실", "3F"), "AAA": ("파운드리", "4F"), "G": ("회의실", "6F"), "O": ("스위트", "기타"),
+    "PP": ("윈", "아래"), "QQ": ("윈", "위"), "W": ("앙코르", "회의실"), "P": ("스위트", "기타"),
+    "GG": ("이스트", "플라자"), "Z": ("이스트", "1F"), "CC": ("이스트", "2F"), "DD": ("이스트", "3F"), "UU": ("웨스트", "1F"), "SS": ("웨스트", "2F"), "II": ("웨스트", "3F"), "AA": ("스위트", "기타"),
+    "JJ": ("회의실", ""), "BB": ("스위트", "기타"), "YY": ("회의실", ""), "ZZ": ("스위트", "기타")]
+private func rgb(_ v: UInt) -> UIColor { UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+private func col(_ l: UInt, _ d: UInt) -> Color { Color(UIColor { $0.userInterfaceStyle == .dark ? rgb(d) : rgb(l) }) }
+private let cLand = col(0xE9ECF1, 0x111214), cFloor = col(0xFFFFFF, 0x1F2023), cWall = col(0xAEB6C2, 0x55595F), cBooth = col(0xD3DFF0, 0x36445A), cEmpty = col(0xF4F5F7, 0x27282B), cEmptyLine = col(0xE1E4E9, 0x34363A)
+private let markIcons: [String: (String, Color)] = ["wc": ("figure.dress.line.vertical.figure", .indigo), "esc": ("arrow.up.right", .teal), "st": ("stairs", .teal), "ev": ("arrow.up.arrow.down", .teal), "food": ("fork.knife", .orange), "info": ("info", .blue), "aid": ("cross.fill", .red), "bus": ("bus.fill", .green), "rail": ("tram.fill", .green), "taxi": ("car.fill", .green)]
 
 struct MapScreen: View {
     @EnvironmentObject var store: Store
-    @State var venue = UserDefaults.standard.integer(forKey: "venue")
-    @State var hall = UserDefaults.standard.integer(forKey: "hall")
+    @StateObject var cam = MapCamera()
+    @State var hall = UserDefaults.standard.string(forKey: "hall") ?? "NN"
     @State var day = "d6"
-    @State var scale: CGFloat = 0
-    @State var offset = CGSize.zero
-    @State var size = CGSize.zero
-    @State var lastDrag = CGSize.zero
-    @State var lastMag: CGFloat = 1
     @State var sel: String?
-    @State var panel: CGFloat = 0.46
+    @State var spot: Loc?
+    @State var panel: CGFloat = 0.4
     @State var panelStart: CGFloat?
     @State var query = ""
-    @State var spot: Loc?
     @FocusState var typing: Bool
     @State var selecting = false
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
 
-    /// 그리는 건 늘 전시장 전체, 위 버튼은 그 자리로 이동만
-    private var halls: [String] { venues[venue].halls[0].1 }
-    private var framed: [String] { venues[venue].halls[hall].1 }
+    private var venue: Venue { venues.first { $0.halls.contains(hall) } ?? venues[0] }
     private var meets: [Meeting] { day == "pool" ? [] : store.meetings(on: day) }
     private var stops: [Stop] { day == "pool" ? store.route.pool : store.route.days[day] ?? [] }
     /// 누른 그 부스. 부스가 여러 개인 회사도 누른 자리에 표시
@@ -45,115 +57,212 @@ struct MapScreen: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottom) {
-                map.onAppear { size = g.size; if scale == 0 { fit() }; openFocus() }
-                    .onChange(of: g.size) { _, s in size = s; if scale == 0 { fit() } }
+                map.onAppear { cam.size = g.size; openHall(hall); openFocus() }
+                    .onChange(of: g.size) { _, s in cam.size = s; reframe(false) }
                 sheet(g.size.height)
                 if let sel, panel < 0.6 { card(store.ex(sel)).padding(.horizontal, 12).padding(.bottom, g.size.height * panel + 10) }
-                VStack(spacing: 0) { VStack(spacing: 8) {
-                    searchBar
-                    Picker("전시장", selection: $venue) { ForEach(venues.indices, id: \.self) { i in Text(venues[i].name).tag(i) } }.pickerStyle(.segmented)
-                    if venues[venue].halls.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                ForEach(venues[venue].halls.indices, id: \.self) { i in
-                                    let h = venues[venue].halls[i], n = stops.filter { s in store.loc(store.ex(s.n)).map { h.1.contains($0.hall) } ?? false }.count
-                                    Button(h.0 + (n > 0 && h.0 != "전체" ? " \(n)" : "")) { hall = i; sel = nil; withAnimation(.snappy) { fit() } }
-                                        .font(.footnote.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, 7).buttonStyle(.plain)
-                                        .foregroundStyle(hall == i ? .white : .primary).background(hall == i ? AnyShapeStyle(Color.blue) : AnyShapeStyle(.regularMaterial), in: Capsule())
-                                }
-                            }
-                        }
-                    }
-                }.padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8).background(.regularMaterial)
-                    if !query.isEmpty {
-                        ScrollView { LazyVStack(alignment: .leading, spacing: 0) { results }.padding(.bottom, 340) }.scrollDismissesKeyboard(.immediately).background(Color(.systemBackground))
-                    }
-                }.frame(maxHeight: .infinity, alignment: .top)
+                floors(g.size.height)
+                topBar
             }
         }
         .ignoresSafeArea(.keyboard)
-        .onChange(of: venue) { if hall >= venues[venue].halls.count || sel == nil { hall = 0 }; if sel == nil { withAnimation(.snappy) { fit() } } }
         .onChange(of: store.focus) { openFocus() }
-        .onChange(of: store.ready) { fit(); openFocus() }
+        .onChange(of: store.ready) { openHall(hall); openFocus() }
         .sheet(item: $detail) { CompanyDetail(e: $0) }
+    }
+    private var topBar: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 8) { searchBar; venueBar }.padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8).background(.regularMaterial)
+            if !query.isEmpty {
+                ScrollView { LazyVStack(alignment: .leading, spacing: 0) { results }.padding(.bottom, 340) }.scrollDismissesKeyboard(.immediately).background(Color(.systemBackground))
+            } else {
+                Text(hallNames[hall] ?? "").font(.subheadline.weight(.bold)).padding(.horizontal, 11).padding(.vertical, 6).background(.regularMaterial, in: Capsule())
+                    .accessibilityIdentifier("hallname").padding(10).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
+            }
+        }.frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    // MARK: 전시장, 층 고르기
+    private var venueBar: some View {
+        let hotels = Array(venues.dropFirst(3)), on = hotels.contains { $0.id == venue.id }
+        return HStack(spacing: 4) {
+            ForEach(venues.prefix(3), id: \.id) { v in Button { pick(v) } label: { seg(v.name, venue.id == v.id) }.buttonStyle(.plain) }
+            Menu {
+                ForEach(hotels, id: \.id) { v in Button { pick(v) } label: { Text(v.name + (count(v.halls) > 0 ? "  \(count(v.halls))곳" : "")) } }
+            } label: { seg((on ? venue.name : "다른 호텔") + " ▾", on) }.accessibilityIdentifier("hotels")
+        }.padding(3).background(Color(.tertiarySystemFill), in: Capsule())
+    }
+    private func seg(_ t: String, _ on: Bool) -> some View {
+        Text(t).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(Color.primary).frame(maxWidth: .infinity).padding(.vertical, 7)
+            .background(on ? Color(.systemBackground) : Color.clear, in: Capsule()).contentShape(Capsule())
+    }
+    private func count(_ hs: [String]) -> Int { stops.filter { s in store.loc(store.ex(s.n)).map { hs.contains($0.hall) } ?? false }.count }
+    private func hasMeet(_ h: String) -> Bool { meets.contains { !$0.n.isEmpty && store.loc(store.ex($0.n))?.hall == h } }
+    private func pick(_ v: Venue) { sel = nil; openHall(v.halls.first { count([$0]) > 0 } ?? v.halls[0]) }
+    @ViewBuilder private func floors(_ H: CGFloat) -> some View {
+        if venue.halls.count > 1 && panel < 0.6 && query.isEmpty {
+            let room = max(90, H * (1 - panel) - 116 - (sel == nil ? 14 : 112))
+            VStack {
+                ScrollViewReader { r in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 2) { ForEach(venue.halls, id: \.self) { floorButton($0).id($0) } }.padding(3)
+                    }
+                    .onChange(of: hall) { _, h in withAnimation { r.scrollTo(h, anchor: .center) } }
+                }
+                .frame(width: 54, height: min(room, CGFloat(venue.halls.count) * 38 + 4))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13)).shadow(color: .black.opacity(0.14), radius: 5, y: 1)
+                Spacer(minLength: 0)
+            }.padding(.top, 108).padding(.trailing, 8).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+    private func floorButton(_ h: String) -> some View {
+        let on = h == hall, n = count([h]), t = hallTabs[h] ?? (hallNames[h] ?? h, "")
+        return Button { sel = nil; openHall(h) } label: {
+            VStack(spacing: 0) {
+                Text(t.0).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                if !t.1.isEmpty { Text(t.1).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+            }
+            .frame(width: 48, height: 36).foregroundStyle(on ? Color.white : Color.primary).background(on ? Color.blue : Color.clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+            .overlay(alignment: .topLeading) { badge(n, on, hasMeet(h)) }
+        }.buttonStyle(.plain).accessibilityIdentifier("hall." + h).accessibilityLabel((hallNames[h] ?? h) + (n > 0 ? " \(n)곳" : ""))
+    }
+    private func badge(_ n: Int, _ on: Bool, _ meet: Bool) -> some View {
+        HStack(spacing: 2) {
+            if n > 0 {
+                Text("\(n)").font(.system(size: 9, weight: .bold)).foregroundStyle(on ? dayColor(day) : Color.white).padding(.horizontal, 3.5).frame(minWidth: 14, minHeight: 14)
+                    .background(on ? Color.white : dayColor(day), in: Capsule())
+            }
+            if meet { Circle().fill(.pink).frame(width: 7, height: 7) }
+        }.offset(x: -1, y: -1)
+    }
+    private func openHall(_ h: String) {
+        hall = h; insets(h)
+        cam.world = store.data.halls[h]?.rect ?? .null
+        cam.fit(animated: false)
+    }
+    private func insets(_ h: String) {
+        let many = (venues.first { $0.halls.contains(h) }?.halls.count ?? 1) > 1
+        cam.inset = UIEdgeInsets(top: 150, left: 12, bottom: cam.size.height * min(panel, 0.6) + (sel == nil ? 14 : 108), right: many ? 68 : 12)
+    }
+    private func reframe(_ animated: Bool) {
+        insets(hall)
+        if sel != nil, let l = selLoc, l.hall == hall { zoomTo(l, animated) } else { cam.fit(animated: animated) }
+    }
+    private func zoomTo(_ l: Loc, _ animated: Bool) {
+        let pad = max(18, min(l.rect.width, l.rect.height) * 0.4)
+        cam.show(l.rect.insetBy(dx: -pad, dy: -min(pad, l.rect.height * 0.06)), max: 8, animated: animated)
     }
 
     // MARK: 지도
     private var map: some View {
-        let pins: [(Int, Stop, Loc)] = stops.enumerated().compactMap { i, s in store.loc(store.ex(s.n)).flatMap { l in halls.contains(l.hall) ? (i, s, l) : nil } }
-        return Canvas { ctx, sz in
-            guard scale > 0 else { return }
-            let tf = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: offset.width, ty: offset.height)
-            draw(ctx, CGRect(origin: .zero, size: sz), tf, pins)
-        }
-        .background(Color(.systemGroupedBackground))
-        .gesture(DragGesture(minimumDistance: 6).onChanged { v in
-            offset.width += v.translation.width - lastDrag.width; offset.height += v.translation.height - lastDrag.height; lastDrag = v.translation
-        }.onEnded { _ in lastDrag = .zero })
-        .simultaneousGesture(MagnifyGesture().onChanged { v in zoom(v.magnification / lastMag, v.startLocation); lastMag = v.magnification }.onEnded { _ in lastMag = 1 })
-        .simultaneousGesture(SpatialTapGesture().onEnded { tap($0.location) })
-        .clipped()
+        ZStack {
+            Canvas { ctx, sz in draw(ctx, CGRect(origin: .zero, size: sz)) }.background(cLand).accessibilityHidden(true)
+            MapGestures(cam: cam) { tap($0) }
+        }.clipped()
     }
     private struct Pin { var p: CGPoint; var idx: [Int]; var ids: [String] }
     private struct Tag { let t: GraphicsContext.ResolvedText; let r: CGRect; let bg: Color }
-    private func isBig(_ r: CGRect) -> Bool { r.width > 28 && r.height > 14 }
+    private func isBig(_ r: CGRect) -> Bool { r.width > 46 && r.height > 24 }
+    private func dot(_ c: Color) -> GraphicsContext.Shading { GraphicsContext.Shading.color(c) }
 
     /// 자리를 먼저 다 정하고 그려서 글자끼리 안 겹치게
-    private func draw(_ ctx: GraphicsContext, _ view: CGRect, _ tf: CGAffineTransform, _ pins: [(Int, Stop, Loc)]) {
-        var used: [CGRect] = [], marks: [(Pin, GraphicsContext.ResolvedText, CGRect)] = [], tags: [Tag] = [], titles: [(GraphicsContext.ResolvedText, CGRect)] = []
+    private func draw(_ ctx: GraphicsContext, _ view: CGRect) {
+        guard cam.scale > 0, let H = store.data.halls[hall] else { return }
+        let tf = cam.tf
+        let pins: [(Int, Stop, Loc)] = stops.enumerated().compactMap { i, s in store.loc(store.ex(s.n)).flatMap { l in l.hall == hall ? (i, s, l) : nil } }
+        let gap: CGFloat = min(1.2, max(0.4, cam.scale * 0.9))
+        drawFloor(ctx, H, tf, gap)
+        // 자리 잡기
+        var used: [CGRect] = [], marks: [(Pin, GraphicsContext.ResolvedText, CGRect)] = [], tags: [Tag] = []
         for g in clusters(pins, tf, view) {
             let t = ctx.resolve(Text(pinText(g)).font(.system(size: 11, weight: .bold)).foregroundStyle(.white))
-            let w = max(20, t.measure(in: CGSize(width: 200, height: 20)).width + 10), r = CGRect(x: g.p.x - w / 2, y: g.p.y - 10, width: w, height: 20)
+            let w: CGFloat = max(20, t.measure(in: CGSize(width: 200, height: 20)).width + 10)
+            let r = CGRect(x: g.p.x - w / 2, y: g.p.y - 10, width: w, height: 20)
             marks.append((g, t, r)); used.append(r.insetBy(dx: -2, dy: -2))
         }
-        for (name, box) in titleBoxes() {
-            let r = box.applying(tf)
-            guard r.intersects(view) else { continue }
-            let t = ctx.resolve(Text(name).font(.system(size: 11, weight: .bold)).foregroundStyle(Color.secondary)), m = t.measure(in: CGSize(width: 300, height: 20))
-            guard m.height <= 130 * scale + 3 else { continue }
-            let y = r.minY - 14 * scale - 1 - m.height
-            let spots = [r.minX, r.midX - m.width / 2, r.maxX - m.width].map { CGRect(x: $0, y: y, width: m.width, height: m.height) }
-            if let s = spots.first(where: { free($0, used) }) { titles.append((t, s)); used.append(s) }
+        let mtg: [(Meeting, Loc)] = meets.compactMap { m in m.n.isEmpty ? nil : store.loc(store.ex(m.n)).flatMap { l in l.hall == hall ? (m, l) : nil } }
+        for (m, l) in mtg { tag(ctx, "미팅 " + m.s, .white, .pink, l.rect.applying(tf), view, true, &used, &tags) }
+        if let sel, let l = selLoc, l.hall == hall, !isBig(l.rect.applying(tf)) {
+            tag(ctx, store.ex(sel).name, Color.primary, Color(.systemBackground), l.rect.applying(tf), view, true, &used, &tags)
         }
-        for m in meets {
-            guard !m.n.isEmpty, let l = store.loc(store.ex(m.n)), halls.contains(l.hall) else { continue }
-            tag(ctx, "미팅 " + m.s, .white, .pink, l.rect.applying(tf), view, tf, true, &used, &tags)
-        }
-        if let sel, let l = selLoc, halls.contains(l.hall) {
-            let r = l.rect.applying(tf)
-            if !isBig(r) { tag(ctx, store.ex(sel).name, Color.primary, Color(.systemBackground), r, view, tf, true, &used, &tags) }
-        } else if let n = next, let l = store.loc(store.ex(n.n)), halls.contains(l.hall) {
-            let r = l.rect.applying(tf)
-            if !isBig(r) { tag(ctx, n.n, Color.primary, Color(.systemBackground), r, view, tf, false, &used, &tags) }
-        }
-        let mine = Dictionary(pins.map { ("\($0.2.hall)/\($0.2.index)", ($0.0, $0.1)) }, uniquingKeysWith: { a, _ in a })
-        for h in halls { if let H = store.data.halls[h] { drawHall(ctx, H, view, tf, mine, tags.map(\.r)) } }
-        for (t, r) in titles { ctx.draw(t, in: r) }
+        drawNames(ctx, H, tf, view, pins, gap, used)
+        drawMarks(ctx, H, tf, view, &used)
         for (g, t, r) in marks {
             let done = g.ids.allSatisfy { store.isSeen($0) }, isNext = next.map { g.ids.contains($0.id) } ?? false
-            ctx.fill(Path(roundedRect: r.insetBy(dx: isNext ? -3.5 : -2, dy: isNext ? -3.5 : -2), cornerRadius: 14), with: .color(isNext ? dayColor(day).opacity(0.35) : .white))
-            ctx.fill(Path(roundedRect: r, cornerRadius: 10), with: .color(done ? .gray : dayColor(day)))
+            let grow: CGFloat = isNext ? -4 : -2
+            ctx.fill(Path(roundedRect: r.insetBy(dx: grow, dy: grow), cornerRadius: 14), with: dot(isNext ? dayColor(day).opacity(0.3) : .white))
+            ctx.fill(Path(roundedRect: r, cornerRadius: 10), with: dot(done ? .gray : dayColor(day)))
             ctx.draw(t, at: CGPoint(x: r.midX, y: r.midY))
         }
-        for m in meets { if !m.n.isEmpty, let l = store.loc(store.ex(m.n)), halls.contains(l.hall) { ctx.stroke(Path(l.rect.applying(tf)), with: .color(.pink), lineWidth: 2.5) } }
-        if sel != nil, let l = selLoc, halls.contains(l.hall) { ctx.stroke(Path(l.rect.applying(tf)), with: .color(.red), lineWidth: 3) }
+        for (_, l) in mtg { ctx.stroke(Path(l.rect.applying(tf)), with: dot(.pink), lineWidth: 2.5) }
+        if sel != nil, let l = selLoc, l.hall == hall { ctx.stroke(Path(roundedRect: l.rect.applying(tf), cornerRadius: 2), with: dot(.red), lineWidth: 3) }
         for g in tags {
-            ctx.fill(Path(roundedRect: g.r.insetBy(dx: -1.5, dy: -1.5), cornerRadius: 6), with: .color(.white))
-            ctx.fill(Path(roundedRect: g.r, cornerRadius: 5), with: .color(g.bg))
+            ctx.fill(Path(roundedRect: g.r.insetBy(dx: -1.5, dy: -1.5), cornerRadius: 6), with: dot(.white))
+            ctx.fill(Path(roundedRect: g.r, cornerRadius: 5), with: dot(g.bg))
             ctx.draw(g.t, in: g.r.insetBy(dx: 6, dy: 3))
+        }
+    }
+    private func drawFloor(_ ctx: GraphicsContext, _ H: Hall, _ tf: CGAffineTransform, _ gap: CGFloat) {
+        let base = H.floor.applying(tf), e = H.empty.applying(tf), t = H.taken.applying(tf)
+        var soft = ctx
+        soft.addFilter(.shadow(color: .black.opacity(0.13), radius: 7, y: 2))
+        soft.fill(base, with: dot(cFloor))
+        ctx.fill(e, with: dot(cEmpty)); ctx.stroke(e, with: dot(cEmptyLine), lineWidth: 0.5)
+        ctx.fill(t, with: dot(cBooth)); ctx.stroke(t, with: dot(cFloor), lineWidth: gap)
+        ctx.stroke(base, with: dot(cWall), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+    }
+    /// 내가 담은 부스 색칠 + 이름은 온전히 들어갈 때만
+    private func drawNames(_ ctx: GraphicsContext, _ H: Hall, _ tf: CGAffineTransform, _ view: CGRect, _ pins: [(Int, Stop, Loc)], _ gap: CGFloat, _ blocked: [CGRect]) {
+        var mine: [Int: (Int, Stop)] = [:]
+        for (i, s, l) in pins where mine[l.index] == nil { mine[l.index] = (i, s) }
+        for (i, my) in mine where H.booths.indices.contains(i) {
+            let p = H.booths[i].path.applying(tf)
+            ctx.fill(p, with: dot(store.isSeen(my.1.id) ? .gray : dayColor(day))); ctx.stroke(p, with: dot(cFloor), lineWidth: gap)
+        }
+        for (i, b) in H.booths.enumerated() {
+            let r = b.rect.applying(tf)
+            guard r.width > 24, r.height > 11, r.intersects(view) else { continue }
+            if let my = mine[i] {
+                guard isBig(r) else { continue }
+                let no = store.isSeen(my.1.id) ? "✓" : day == "pool" ? "" : "\(my.0 + 1)"
+                let full = no.isEmpty ? my.1.n : no + ". " + my.1.n
+                if !label(ctx, full, r, .white, .bold, 13) { _ = label(ctx, no.isEmpty ? "●" : no, r, .white, .bold, 15) }
+            } else if free(r, blocked) {
+                if b.ex >= 0 && b.ex < store.data.exNames.count { _ = label(ctx, store.data.exNames[b.ex], r, .primary, .medium, 13) }
+                else if r.width > 54 { _ = label(ctx, b.label.first?.isNumber == true ? "빈 부스" : b.label, r, Color(.tertiaryLabel), .regular, 11) }
+            }
+        }
+    }
+    /// 입구, 화장실 같은 표시
+    private func drawMarks(_ ctx: GraphicsContext, _ H: Hall, _ tf: CGAffineTransform, _ view: CGRect, _ used: inout [CGRect]) {
+        for (n, c) in H.doors {
+            let p = c.applying(tf)
+            guard view.contains(p) else { continue }
+            let t = ctx.resolve(Text(n + " 입구").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color.secondary)), m = t.measure(in: CGSize(width: 100, height: 20))
+            let r = CGRect(x: p.x - m.width / 2 - 5, y: p.y - m.height / 2 - 2, width: m.width + 10, height: m.height + 4)
+            guard free(r, used) else { continue }
+            used.append(r)
+            ctx.fill(Path(roundedRect: r, cornerRadius: 7), with: dot(cLand)); ctx.draw(t, at: CGPoint(x: r.midX, y: r.midY))
+        }
+        guard cam.zoomed > 1.5 else { return }
+        for (k, c) in H.icons {
+            let p = c.applying(tf), r = CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)
+            guard view.intersects(r), free(r, used), let s = markIcons[k] else { continue }
+            used.append(r)
+            ctx.fill(Path(ellipseIn: r), with: dot(s.1))
+            ctx.draw(ctx.resolve(Text(Image(systemName: s.0)).font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white)), at: p)
         }
     }
     private func free(_ r: CGRect, _ used: [CGRect]) -> Bool { !used.contains { $0.intersects(r) } }
     /// 이름표 자리: 위, 아래, 오른쪽, 왼쪽 순으로 빈 곳
-    private func tag(_ ctx: GraphicsContext, _ s: String, _ fg: Color, _ bg: Color, _ box: CGRect, _ view: CGRect, _ tf: CGAffineTransform, _ must: Bool, _ used: inout [CGRect], _ tags: inout [Tag]) {
+    private func tag(_ ctx: GraphicsContext, _ s: String, _ fg: Color, _ bg: Color, _ box: CGRect, _ view: CGRect, _ must: Bool, _ used: inout [CGRect], _ tags: inout [Tag]) {
         guard box.intersects(view) else { return }
         let t = ctx.resolve(Text(s).font(.system(size: 11, weight: .bold)).foregroundStyle(fg)), m = t.measure(in: CGSize(width: 190, height: 18))
         let w = m.width + 12, h = m.height + 6, dy = max(box.height / 2, 11) + 5, dx = max(box.width / 2, 12) + 5
         func at(_ x: CGFloat, _ y: CGFloat) -> CGRect { CGRect(x: min(max(x, 6), max(6, view.width - w - 6)), y: y, width: w, height: h) }
         let cx = box.midX, cy = box.midY
         let spots = [at(cx - w / 2, cy - dy - h), at(cx - w / 2, cy + dy), at(cx + dx, cy - h / 2), at(cx - dx - w, cy - h / 2), at(cx - w / 2, cy - dy - 2 * h - 6), at(cx - w / 2, cy + dy + h + 6)]
-        let others = halls.compactMap { store.data.halls[$0]?.rect.applying(tf) }.filter { !$0.contains(CGPoint(x: cx, y: cy)) }
-        guard let r = spots.first(where: { free($0, used) && free($0, others) }) ?? (must ? spots.first { free($0, used) } ?? spots[0] : nil) else { return }
+        guard let r = spots.first(where: { free($0, used) }) ?? (must ? spots[0] : nil) else { return }
         used.append(r); tags.append(Tag(t: t, r: r, bg: bg))
     }
     /// 붙어 있는 번호는 하나로 묶음 (2–5)
@@ -174,84 +283,42 @@ struct MapScreen: View {
         let a = g.idx.sorted()
         return a.last! - a.first! == a.count - 1 ? "\(a.first! + 1)–\(a.last! + 1)" : "\(a.first! + 1) 외 \(a.count - 1)"
     }
-    private func titleBoxes() -> [(String, CGRect)] {
-        let v = venues[venue]
-        if v.id == "HT" && scale < 0.16 {
-            return v.halls.dropFirst().map { c in (c.0, c.1.compactMap { store.data.halls[$0]?.rect }.reduce(CGRect.null) { $0.union($1) }) }.filter { !$0.1.isNull }
-        }
-        return halls.compactMap { store.data.halls[$0] }.map { ($0.name, $0.rect) }
-    }
-    private func drawHall(_ ctx: GraphicsContext, _ H: Hall, _ view: CGRect, _ tf: CGAffineTransform, _ mine: [String: (Int, Stop)], _ blocked: [CGRect]) {
-        let hr = H.rect.insetBy(dx: -14, dy: -14).applying(tf)
-        guard hr.intersects(view) else { return }
-        ctx.fill(Path(roundedRect: hr, cornerRadius: 6), with: .color(Color(.secondarySystemGroupedBackground)))
-        var empty = Path(), taken = Path()
-        var names: [(String, Bool, Bool, CGRect)] = []
-        for (i, b) in H.booths.enumerated() {
-            let r = b.rect.applying(tf)
-            guard r.intersects(view) else { continue }
-            let known = b.ex >= 0 && b.ex < store.data.exNames.count
-            let my = mine["\(H.id)/\(i)"]
-            if let my {
-                let c = store.isSeen(my.1.id) ? Color.gray : dayColor(day), p = b.path.applying(tf)
-                ctx.fill(p, with: .color(c)); ctx.stroke(p, with: .color(.white), lineWidth: 0.8)
-            } else if known { taken.addPath(b.path, transform: tf) } else { empty.addPath(b.path, transform: tf) }
-            guard isBig(r) else { continue }
-            if let my {
-                let no = store.isSeen(my.1.id) ? "✓ " : day == "pool" ? "" : "\(my.0 + 1). "
-                names.append((no + my.1.n, true, true, r))
-            } else { names.append((known ? store.data.exNames[b.ex] : b.label, known, false, r)) }
-        }
-        ctx.fill(empty, with: .color(Color(.systemGray6))); ctx.stroke(empty, with: .color(Color(.systemGray4)), lineWidth: 0.5)
-        ctx.fill(taken, with: .color(Color(.systemGray5))); ctx.fill(taken, with: .color(.blue.opacity(0.07))); ctx.stroke(taken, with: .color(Color(.systemGray2)), lineWidth: 0.5)
-        for (name, known, my, r) in names where free(r, blocked) { boothName(ctx, name, known, my, r) }
-    }
-    /// 단어 중간에서 안 끊기게 크기를 맞추고, 그래도 안 되면 한 줄로 줄임
-    private func boothName(_ ctx: GraphicsContext, _ s: String, _ known: Bool, _ my: Bool, _ r: CGRect) {
+    /// 이름이 온전히 들어가면 그리고, 안 들어가면 안 그림 (확대하면 나옴)
+    private func label(_ ctx: GraphicsContext, _ s: String, _ r: CGRect, _ color: Color, _ weight: Font.Weight, _ most: CGFloat) -> Bool {
         let box = r.insetBy(dx: 3, dy: 2)
-        var longest: CGFloat = 1
+        var longest: CGFloat = 1, total: CGFloat = 0
         for w in s.split(separator: " ") {
             var u: CGFloat = 0
-            for c in w.unicodeScalars { u += c.value < 0x2E80 ? 0.64 : 1.02 }
-            longest = max(longest, u)
+            for c in w.unicodeScalars { u += c.value < 0x2E80 ? 0.6 : 1.02 }
+            longest = max(longest, u); total += u + 0.3
         }
-        let want = min(known ? 12 : 8, box.width / longest), size = max(7, want)
-        let color: Color = my ? .white : known ? .primary : .secondary
-        let t = ctx.resolve(Text(s).font(.system(size: size, weight: my ? .bold : known ? .medium : .regular)).foregroundStyle(color))
-        let line = size * 1.35
-        let full = t.measure(in: CGSize(width: box.width, height: 400)).height
-        let h = want < 7 ? line : min(full, max(line, (box.height / line).rounded(.down) * line))
-        var c = ctx
-        c.clip(to: Path(r))
-        c.draw(t, in: CGRect(x: box.minX, y: box.midY - h / 2, width: box.width, height: h))
+        var size: CGFloat = min(most, box.width / longest)
+        while size >= 7 {
+            if total * size * size <= box.width * box.height * 1.15 {
+                let t = ctx.resolve(Text(s).font(.system(size: size, weight: weight)).foregroundStyle(color)), m = t.measure(in: CGSize(width: box.width, height: 500))
+                if m.height <= box.height + 1 && m.width <= box.width + 1 {
+                    ctx.draw(t, in: CGRect(x: box.midX - m.width / 2, y: box.midY - m.height / 2, width: m.width + 0.5, height: m.height))
+                    return true
+                }
+            }
+            size = size > 7 ? max(7, size - 1.5) : 0
+        }
+        return false
     }
-    private func zoom(_ f: CGFloat, _ a: CGPoint) {
-        let n = min(max(scale * f, 0.03), 8), k = n / scale
-        offset = CGSize(width: a.x - (a.x - offset.width) * k, height: a.y - (a.y - offset.height) * k); scale = n
-    }
-    private func frame(_ r: CGRect, _ maxScale: CGFloat = 6) {
-        guard size.width > 0, !r.isNull else { return }
-        let top: CGFloat = 146, h = max(120, size.height * (1 - min(panel, 0.6)) - top - (sel == nil ? 16 : 108)), w = size.width - 28
-        scale = min(w / max(r.width, 1), h / max(r.height, 1), maxScale)
-        offset = CGSize(width: size.width / 2 - r.midX * scale, height: top + h / 2 - r.midY * scale)
-    }
-    private func fit() { frame(framed.compactMap { store.data.halls[$0]?.rect }.reduce(.null) { $0.union($1) }) }
     private func tap(_ p: CGPoint) {
-        guard scale > 0 else { return }
-        let w = CGPoint(x: (p.x - offset.width) / scale, y: (p.y - offset.height) / scale)
-        for h in halls {
-            guard let H = store.data.halls[h], H.rect.contains(w), let i = H.booths.firstIndex(where: { $0.rect.contains(w) && $0.ex >= 0 && $0.ex < store.data.exNames.count }) else { continue }
-            let r = H.booths[i].rect
-            if min(r.width, r.height) * scale >= 20 { choose(H, i); return }
-        }
-        let near = stops.compactMap { s in store.loc(store.ex(s.n)).flatMap { l in halls.contains(l.hall) ? (s, hypot(l.c.x - w.x, l.c.y - w.y) * scale) : nil } }.filter { $0.1 < 18 }.min { $0.1 < $1.1 }
-        let around = stops.filter { s in store.loc(store.ex(s.n)).map { l in halls.contains(l.hall) && hypot(l.c.x - w.x, l.c.y - w.y) * scale < 26 && !isBig(CGRect(x: 0, y: 0, width: l.rect.width * scale, height: l.rect.height * scale)) } ?? false }
-        if around.count > 1 && scale < 2 { withAnimation(.snappy) { zoom(2.6, p) }; return }
-        if let near { spot = nil; sel = near.0.id; return }
-        for h in halls {
-            guard let H = store.data.halls[h], H.rect.contains(w) else { continue }
-            if scale < 0.2, let i = venues[venue].halls.firstIndex(where: { $0.0 != "전체" && $0.1.contains(h) }), i != hall { hall = i; withAnimation(.snappy) { fit() }; return }
-            if let i = H.booths.firstIndex(where: { $0.rect.contains(w) && $0.ex >= 0 && $0.ex < store.data.exNames.count }) { choose(H, i); return }
+        guard cam.scale > 0, let H = store.data.halls[hall] else { return }
+        if typing { typing = false }
+        let w = cam.point(p), s = cam.scale
+        let hit = H.booths.firstIndex { $0.rect.contains(w) && $0.ex >= 0 && $0.ex < store.data.exNames.count }
+        if let i = hit, min(H.booths[i].rect.width, H.booths[i].rect.height) * s >= 20 { choose(H, i); return }
+        var near: [(Stop, CGFloat)] = []
+        for x in stops { if let l = store.loc(store.ex(x.n)), l.hall == hall { let d = hypot(l.c.x - w.x, l.c.y - w.y) * s; if d < 26 { near.append((x, d)) } } }
+        near.sort { $0.1 < $1.1 }
+        if near.count > 1 && s < 3 { cam.zoom(2.8, p); return }
+        if let n = near.first { spot = nil; sel = n.0.id; return }
+        if let i = hit { choose(H, i); return }
+        if let b = H.booths.first(where: { $0.rect.contains(w) && $0.ex < 0 }), b.rect.width * s > 24 {
+            store.say(b.label.first?.isNumber == true ? "\(b.label) · 아직 업체가 안 올라온 빈 부스" : "\(b.label) · 업체 부스가 아닌 방")
         }
         sel = nil
     }
@@ -261,11 +328,11 @@ struct MapScreen: View {
     }
     private func show(_ id: String) {
         query = ""; typing = false; spot = nil
-        if panel > 0.6 { panel = 0.46 }
-        guard let l = store.loc(store.ex(id)), let v = venues.firstIndex(where: { $0.halls.contains { $0.1.contains(l.hall) } }) else { sel = id; store.say("부스 번호가 없어서 지도에 표시 못 해 · " + store.place(store.ex(id))); return }
+        if panel > 0.6 { withAnimation(.snappy) { panel = 0.4 } }
         sel = id
-        let i = venues[v].halls.firstIndex { $0.0 != "전체" && $0.1.contains(l.hall) } ?? 0
-        withAnimation(.snappy) { venue = v; hall = i; let pad = max(18, min(l.rect.width, l.rect.height) * 0.4); frame(l.rect.insetBy(dx: -pad, dy: -min(pad, l.rect.height * 0.06)), 8) }
+        guard let l = store.loc(store.ex(id)) else { store.say("부스 번호가 없어서 지도에 표시 못 해 · " + store.place(store.ex(id))); return }
+        if l.hall != hall { openHall(l.hall) } else { insets(hall) }
+        zoomTo(l, true)
     }
     private func openFocus() {
         guard store.ready, let f = store.focus else { return }
@@ -274,8 +341,8 @@ struct MapScreen: View {
         DispatchQueue.main.async { show(f) }
     }
     private func showDay() {
-        if let l = stops.first(where: { !store.isSeen($0.id) }).flatMap({ store.loc(store.ex($0.n)) }), let v = venues.firstIndex(where: { $0.halls.contains { $0.1.contains(l.hall) } }) { venue = v; hall = 0 }
-        withAnimation(.snappy) { fit() }
+        let l = next.flatMap { store.loc(store.ex($0.n)) }
+        openHall(l?.hall ?? hall)
     }
 
     // MARK: 검색, 누른 기업
@@ -314,8 +381,8 @@ struct MapScreen: View {
     private func sheet(_ H: CGFloat) -> some View {
         VStack(spacing: 0) {
             Capsule().fill(Color(.systemGray3)).frame(width: 38, height: 5).padding(.vertical, 9).frame(maxWidth: .infinity).contentShape(Rectangle())
-                .gesture(DragGesture(coordinateSpace: .global).onChanged { v in if panelStart == nil { panelStart = panel }; panel = min(max((panelStart ?? panel) - v.translation.height / H, 0.2), 0.86) }
-                    .onEnded { v in let e = (panelStart ?? panel) - v.predictedEndTranslation.height / H; panelStart = nil; withAnimation(.snappy) { panel = [0.22, 0.46, 0.86].min { abs($0 - e) < abs($1 - e) }! } })
+                .gesture(DragGesture(coordinateSpace: .global).onChanged { v in if panelStart == nil { panelStart = panel }; panel = min(max((panelStart ?? panel) - v.translation.height / H, 0.16), 0.86) }
+                    .onEnded { v in let e = (panelStart ?? panel) - v.predictedEndTranslation.height / H; panelStart = nil; withAnimation(.snappy) { panel = [0.18, 0.4, 0.86].min { abs($0 - e) < abs($1 - e) }! }; reframe(true) })
             HStack(spacing: 8) {
                 ForEach(store.routeDays + ["pool"], id: \.self) { d in
                     let n = d == "pool" ? store.route.pool.count : store.route.days[d]?.count ?? 0
