@@ -322,7 +322,8 @@ struct MapScreen: View {
         while size >= 7 {
             if total * size * size <= box.width * box.height * 1.15 {
                 let t = ctx.resolve(Text(s).font(.system(size: size, weight: weight)).foregroundStyle(color)), m = t.measure(in: CGSize(width: box.width, height: 500))
-                if m.height <= box.height + 1 && m.width <= box.width + 1 {
+                let wide = s.split(separator: " ").map { ctx.resolve(Text(String($0)).font(.system(size: size, weight: weight))).measure(in: CGSize(width: 2000, height: 100)).width }.max() ?? 0
+                if wide <= box.width && m.height <= box.height + 1 && m.width <= box.width + 1 {
                     ctx.draw(t, in: CGRect(x: box.midX - m.width / 2, y: box.midY - m.height / 2, width: m.width + 0.5, height: m.height))
                     return true
                 }
