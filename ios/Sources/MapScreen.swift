@@ -64,7 +64,6 @@ struct MapScreen: View {
         .onChange(of: venue) { if hall >= venues[venue].halls.count || sel == nil { hall = 0 }; if sel == nil { withAnimation(.snappy) { fit() } } }
         .onChange(of: store.focus) { openFocus() }
         .onChange(of: store.ready) { fit(); openFocus() }
-        .onChange(of: day) { selecting = false; picked = []; sel = nil; showDay() }
         .sheet(item: $detail) { CompanyDetail(e: $0) }
     }
 
@@ -107,14 +106,14 @@ struct MapScreen: View {
         }
         for m in meets {
             guard !m.n.isEmpty, let l = store.loc(store.ex(m.n)), halls.contains(l.hall) else { continue }
-            tag(ctx, "미팅 " + m.s, .white, .pink, l.rect.applying(tf), view, true, &used, &tags)
+            tag(ctx, "미팅 " + m.s, .white, .pink, l.rect.applying(tf), view, tf, true, &used, &tags)
         }
         if let sel, let l = store.loc(store.ex(sel)), halls.contains(l.hall) {
             let r = l.rect.applying(tf)
-            if !isBig(r) { tag(ctx, store.ex(sel).name, Color.primary, Color(.systemBackground), r, view, true, &used, &tags) }
+            if !isBig(r) { tag(ctx, store.ex(sel).name, Color.primary, Color(.systemBackground), r, view, tf, true, &used, &tags) }
         } else if let n = next, let l = store.loc(store.ex(n.n)), halls.contains(l.hall) {
             let r = l.rect.applying(tf)
-            if !isBig(r) { tag(ctx, n.n, Color.primary, Color(.systemBackground), r, view, false, &used, &tags) }
+            if !isBig(r) { tag(ctx, n.n, Color.primary, Color(.systemBackground), r, view, tf, false, &used, &tags) }
         }
         let mine = Dictionary(pins.map { ("\($0.2.hall)/\($0.2.index)", ($0.0, $0.1)) }, uniquingKeysWith: { a, _ in a })
         for h in halls { if let H = store.data.halls[h] { drawHall(ctx, H, view, tf, mine, tags.map(\.r)) } }
@@ -135,14 +134,15 @@ struct MapScreen: View {
     }
     private func free(_ r: CGRect, _ used: [CGRect]) -> Bool { !used.contains { $0.intersects(r) } }
     /// 이름표 자리: 위, 아래, 오른쪽, 왼쪽 순으로 빈 곳
-    private func tag(_ ctx: GraphicsContext, _ s: String, _ fg: Color, _ bg: Color, _ box: CGRect, _ view: CGRect, _ must: Bool, _ used: inout [CGRect], _ tags: inout [Tag]) {
+    private func tag(_ ctx: GraphicsContext, _ s: String, _ fg: Color, _ bg: Color, _ box: CGRect, _ view: CGRect, _ tf: CGAffineTransform, _ must: Bool, _ used: inout [CGRect], _ tags: inout [Tag]) {
         guard box.intersects(view) else { return }
         let t = ctx.resolve(Text(s).font(.system(size: 11, weight: .bold)).foregroundStyle(fg)), m = t.measure(in: CGSize(width: 190, height: 18))
         let w = m.width + 12, h = m.height + 6, dy = max(box.height / 2, 11) + 5, dx = max(box.width / 2, 12) + 5
         func at(_ x: CGFloat, _ y: CGFloat) -> CGRect { CGRect(x: min(max(x, 6), max(6, view.width - w - 6)), y: y, width: w, height: h) }
         let cx = box.midX, cy = box.midY
         let spots = [at(cx - w / 2, cy - dy - h), at(cx - w / 2, cy + dy), at(cx + dx, cy - h / 2), at(cx - dx - w, cy - h / 2), at(cx - w / 2, cy - dy - 2 * h - 6), at(cx - w / 2, cy + dy + h + 6)]
-        guard let r = spots.first(where: { free($0, used) }) ?? (must ? spots[0] : nil) else { return }
+        let others = halls.compactMap { store.data.halls[$0]?.rect.applying(tf) }.filter { !$0.contains(CGPoint(x: cx, y: cy)) }
+        guard let r = spots.first(where: { free($0, used) && free($0, others) }) ?? (must ? spots.first { free($0, used) } ?? spots[0] : nil) else { return }
         used.append(r); tags.append(Tag(t: t, r: r, bg: bg))
     }
     /// 붙어 있는 번호는 하나로 묶음 (2–5)
@@ -248,7 +248,7 @@ struct MapScreen: View {
     }
     private func openFocus() {
         guard store.ready, let f = store.focus else { return }
-        if let d = store.dayOf(f), d != day { day = d }
+        if let d = store.dayOf(f), d != day { day = d; selecting = false; picked = [] }
         store.focus = nil
         DispatchQueue.main.async { show(f) }
     }
@@ -266,7 +266,7 @@ struct MapScreen: View {
             HStack(spacing: 8) {
                 ForEach(store.routeDays + ["pool"], id: \.self) { d in
                     let n = d == "pool" ? store.route.pool.count : store.route.days[d]?.count ?? 0
-                    Button("\(dayLabel(d)) \(n)") { day = d }.font(.subheadline.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, 6).buttonStyle(.plain)
+                    Button("\(dayLabel(d)) \(n)") { day = d; selecting = false; picked = []; sel = nil; showDay() }.font(.subheadline.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, 6).buttonStyle(.plain)
                         .foregroundStyle(day == d ? .white : .primary).background(day == d ? dayColor(d) : Color(.tertiarySystemFill), in: Capsule())
                 }
                 Spacer(minLength: 0)
