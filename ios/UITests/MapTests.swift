@@ -49,7 +49,7 @@ final class MapTests: XCTestCase {
         XCTAssertEqual(f.value as? String, "기업, 부스 번호 검색", "검색창이 안 닫힘")
         // 전시장, 층 바꾸기
         app.buttons["LVCC"].tap(); sleep(3)
-        for (n, h) in [("6-west", "NN"), ("7-north", "A"), ("8-central", "B"), ("9-south3", "C")] {
+        for (n, h) in [("6-west", "NN"), ("7-north", "A"), ("8-central", "B"), ("8-south1", "D"), ("9-south3", "C")] {
             app.buttons["hall." + h].tap(); sleep(4); shot(n)
         }
         XCTAssertEqual(app.staticTexts["hallname"].label, "사우스홀 3 (2층)")
