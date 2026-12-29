@@ -24,7 +24,13 @@ struct CompanyList: View {
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
 
-    private var chips: [Filter] {
+    /// 국가·전시장으로 들어와도 지금 조건이 버튼에 보이게
+    private var chips: [Filter] { var c = base; if !c.contains(initial) { c.insert(initial, at: 1) }; return c }
+    private var heading: String {
+        guard !big, initial != .all, let f = filter, f != initial else { return title }
+        return f == .all ? "전체 기업" : f.label
+    }
+    private var base: [Filter] {
         big ? [.all] + fieldOrder.map(Filter.field) + [.mine]
             : [.all, .strategy, .invest, .top, .mine, .unseen, .country("South Korea"), .country("United States"), .country("China"), .tag("로보틱스"), .tag("물류"), .tag("혁신상")]
     }
@@ -80,7 +86,7 @@ struct CompanyList: View {
         }
         .listSectionSpacing(.compact)
         .overlay { if store.ready && list.isEmpty { ContentUnavailableView("조건에 맞는 기업이 없어", systemImage: "magnifyingglass") } else if !store.ready { ProgressView() } }
-        .navigationTitle(title)
+        .navigationTitle(heading)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "기업, 분야, 부스")
         .autocorrectionDisabled()
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } } }

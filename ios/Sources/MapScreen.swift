@@ -38,7 +38,7 @@ struct MapScreen: View {
     @EnvironmentObject var store: Store
     @StateObject var cam = MapCamera()
     @State var hall = UserDefaults.standard.string(forKey: "hall") ?? "NN"
-    @State var day = "d6"
+    @State var day = boothDay()
     @State var sel: String?
     @State var spot: Loc?
     @State var panel: CGFloat = 0.4
@@ -70,6 +70,7 @@ struct MapScreen: View {
         }
         .ignoresSafeArea(.keyboard)
         .onChange(of: store.focus) { openFocus() }
+        .onChange(of: store.today) { if day != boothDay() { day = boothDay(); selecting = false; picked = []; sel = nil; showDay() } }
         .onChange(of: store.ready) { start(); openFocus() }
         .sheet(item: $detail) { CompanyDetail(e: $0) }
     }
@@ -364,7 +365,7 @@ struct MapScreen: View {
     }
     private func openFocus() {
         guard store.ready, let f = store.focus else { return }
-        if let d = store.dayOf(f), d != day { day = d; selecting = false; picked = [] }
+        if let d = store.dayOf(f) ?? store.meetings.first(where: { !$0.n.isEmpty && norm($0.n) == f && boothDays.contains($0.d) })?.d, d != day { day = d; selecting = false; picked = [] }
         store.focus = nil
         DispatchQueue.main.async { show(f) }
     }

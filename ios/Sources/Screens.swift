@@ -34,7 +34,7 @@ struct SettingsView: View {
 
 struct ScheduleView: View {
     @EnvironmentObject var store: Store
-    @State var day = "d6"
+    @State var day = tripDay()
     @State var show = 0
     @State var selecting = false
     @State var picked = Set<String>()
@@ -65,10 +65,14 @@ struct ScheduleView: View {
             }
             .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, visible: stops.map(\.id)) } }
             .onChange(of: day) { selecting = false; picked = [] }
+            .onChange(of: store.today) { day = store.today }
+            .onChange(of: store.calDay) { openDay() }
+            .onAppear { openDay() }
             .sheet(item: $detail) { CompanyDetail(e: $0) }
-            .sheet(item: $meeting) { MeetingEditor(m: $0) }
+            .sheet(item: $meeting) { MeetingEditor(m: $0, mapLink: true) }
         }
     }
+    private func openDay() { if let d = store.calDay { day = d; show = 0; store.calDay = nil } }
     private func head(_ t: String, _ n: Int, _ c: Color) -> some View {
         HStack(spacing: 7) { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 15); Text("\(t) \(n)").font(.headline).foregroundStyle(Color.primary) }.textCase(nil)
     }
@@ -102,26 +106,31 @@ struct MeetingEditor: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var dismiss
     @State var m: Meeting
+    var mapLink = false
     @State var confirm = false
     private func time(_ k: WritableKeyPath<Meeting, String>) -> Binding<Date> {
         Binding(get: { let v = Int(minutes(m[keyPath: k])); return Calendar.current.date(bySettingHour: v / 60, minute: v % 60, second: 0, of: Date()) ?? Date() },
-                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); m[keyPath: k] = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) })
+                set: {
+                    let c = Calendar.current.dateComponents([.hour, .minute], from: $0); m[keyPath: k] = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+                    if k == \Meeting.s, badTime { let v = min(Int(minutes(m.s)) + 60, 1439); m.e = String(format: "%02d:%02d", v / 60, v % 60) }
+                })
     }
+    private var badTime: Bool { !m.e.isEmpty && minutes(m.e) < minutes(m.s) }
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("제목 (예: Rhoda 저녁)", text: $m.title); if !m.n.isEmpty { LabeledContent("기업", value: m.n) } }
+                Section { TextField("제목 (예: Rhoda 저녁)", text: $m.title); if !m.n.isEmpty { LabeledContent("기업", value: m.n); if mapLink && store.loc(store.ex(m.n)) != nil { Button { dismiss(); store.focus = store.ex(m.n).id; store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") } } } }
                 Section {
                     Picker("날짜", selection: $m.d) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) (\(dayWeek($0)))").tag($0) } }
                     DatePicker("시작", selection: time(\.s), displayedComponents: .hourAndMinute)
                     DatePicker("종료", selection: time(\.e), displayedComponents: .hourAndMinute)
                     TextField("장소", text: $m.place); TextField("참석", text: $m.who)
-                }
+                } footer: { if badTime { Text("종료가 시작보다 빨라.").foregroundStyle(.red) } }
                 Section { TextField("메모", text: $m.memo, axis: .vertical).lineLimit(3...8) } footer: { Text("미팅은 팀 전체가 같이 봐. 메모도 공유 기록에 올라가니까 민감한 내용은 적지 마.") }
                 if store.meetings.contains(where: { $0.id == m.id }) { Button("미팅 삭제", role: .destructive) { confirm = true } }
             }
             .navigationTitle("미팅").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("저장") { if m.title.isEmpty { m.title = "미팅" }; store.save(m); dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("저장") { if m.title.isEmpty { m.title = "미팅" }; store.save(m); dismiss() }.disabled(badTime) } }
             .confirmationDialog("팀 전체 일정에서 지워져.", isPresented: $confirm, titleVisibility: .visible) { Button("삭제", role: .destructive) { store.delete(m); dismiss() } }
         }
     }

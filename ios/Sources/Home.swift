@@ -42,12 +42,12 @@ struct SummaryView: View {
         VStack(alignment: .leading, spacing: 10) { v() }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous)).contentShape(Rectangle())
     }
-    private func title(_ t: String, _ icon: String, _ c: Color, go: Bool = true) -> some View {
+    private func title(_ t: String, _ icon: String, go: Bool = true) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon); Text(t)
             Spacer(minLength: 0)
             if go { Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Color(.tertiaryLabel)) }
-        }.font(.subheadline.weight(.semibold)).foregroundStyle(c)
+        }.font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
     }
     private func big(_ s: String, _ size: CGFloat = 32) -> some View { Text(s).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(Color.primary) }
 
@@ -104,7 +104,7 @@ struct SummaryView: View {
             store.tab = .map
         } label: {
             card {
-                title("다음 볼 곳", "mappin.and.ellipse", .blue)
+                title("다음 볼 곳", "mappin.and.ellipse")
                 if let (d, s) = nextStop {
                     Text(s.n).font(.headline).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
@@ -114,25 +114,25 @@ struct SummaryView: View {
         }.buttonStyle(.plain).accessibilityIdentifier("home.next")
     }
     private var meetCard: some View {
-        Button { store.tab = .cal } label: {
+        Button { store.calDay = nextMeeting?.d; store.tab = .cal } label: {
             card {
-                title("다음 미팅", "person.2.fill", .pink)
+                title("다음 미팅", "person.2.fill")
                 if let m = nextMeeting {
                     HStack(alignment: .firstTextBaseline, spacing: 5) { big(m.s, 26); Text(dayLabel(m.d)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
                     Spacer(minLength: 0)
                     Text(m.title).font(.subheadline.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1)
-                    if store.meetings.count > 1 { Text("전체 \(store.meetings.count)건").font(.caption).foregroundStyle(.secondary) }
+                    if !m.place.isEmpty { Text(m.place).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 } else { Text("잡힌 미팅 없음").font(.subheadline).foregroundStyle(.secondary) }
             }
         }.buttonStyle(.plain).accessibilityIdentifier("home.meeting")
     }
     private func listCard(_ k: String, _ name: String, _ f: Filter) -> some View {
         let g = store.data.ex.filter { store.onList(k, $0) }
-        let parts: [(String, Int, Color)] = [("상", Color.red), ("중", Color.orange), ("하", Color(.systemGray2))].map { p in (p.0, g.filter { store.info($0)[k] == p.0 }.count, p.1) }
+        let parts: [(String, Int, Color)] = [("상", Color.blue), ("중", Color.blue.opacity(0.5)), ("하", Color.blue.opacity(0.2))].map { p in (p.0, g.filter { store.info($0)[k] == p.0 }.count, p.1) }
         let sum = max(parts.reduce(0) { $0 + $1.1 }, 1)
         return NavigationLink { CompanyList(title: name + " 리스트", big: false, initial: f) } label: {
             card {
-                title(name + " 리스트", k == "s" ? "star.fill" : "chart.line.uptrend.xyaxis", k == "s" ? .indigo : .teal)
+                title(name + " 리스트", k == "s" ? "star.fill" : "chart.line.uptrend.xyaxis")
                 HStack(alignment: .firstTextBaseline, spacing: 2) { big("\(g.count)"); Text("곳").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
                 GeometryReader { r in
                     HStack(spacing: 2) { ForEach(parts, id: \.0) { p in if p.1 > 0 { Rectangle().fill(p.2).frame(width: max(3, (r.size.width - 4) * CGFloat(p.1) / CGFloat(sum))) } } }
@@ -142,15 +142,16 @@ struct SummaryView: View {
         }.buttonStyle(.plain).accessibilityIdentifier("home." + k)
     }
     private var fields: some View {
-        card {
-            title("빅테크·대기업", "building.2.fill", .purple, go: false)
+        let num = Dictionary(grouping: store.data.ex.compactMap { store.info($0)["f"] }, by: { $0 }).mapValues(\.count)
+        return card {
+            title("빅테크·대기업", "building.2.fill", go: false)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(fieldOrder, id: \.self) { f in
                     NavigationLink { CompanyList(title: "빅테크", big: true, initial: .field(f)) } label: {
                         HStack(spacing: 4) {
                             Text(f).font(.footnote.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.7)
                             Spacer(minLength: 0)
-                            Text("\(store.team.values.filter { $0["f"] == f }.count)").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.purple)
+                            Text("\(num[f] ?? 0)").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.blue)
                         }.padding(.horizontal, 11).padding(.vertical, 10).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     }.buttonStyle(.plain)
                 }
@@ -168,15 +169,15 @@ struct SummaryView: View {
         let z = Dictionary(grouping: store.data.ex, by: \.zone).mapValues(\.count), show = ["LW", "LN", "LC", "LS", "VE", "FO"]
         let most = show.compactMap { z[$0] }.max() ?? 1
         return card {
-            title("전시장별 기업", "map.fill", .blue, go: false)
+            title("전시장별 기업", "map.fill", go: false)
             VStack(spacing: 2) { ForEach(show, id: \.self) { k in NavigationLink { CompanyList(title: zoneNames[k] ?? k, big: false, initial: .zone(k)) } label: { bar(zoneNames[k] ?? k, z[k] ?? 0, most, .blue) }.buttonStyle(.plain) } }
         }
     }
     private var nations: some View {
         let n = Array(Dictionary(grouping: store.data.ex, by: \.country).mapValues(\.count).sorted { $0.value > $1.value }.prefix(6))
         return card {
-            title("국가별 기업", "globe.asia.australia.fill", .green, go: false)
-            VStack(spacing: 2) { ForEach(n, id: \.key) { k, v in NavigationLink { CompanyList(title: countryKR[k] ?? k, big: false, initial: .country(k)) } label: { bar(countryKR[k] ?? k, v, n.first?.value ?? 1, .green) }.buttonStyle(.plain) } }
+            title("국가별 기업", "globe.asia.australia.fill", go: false)
+            VStack(spacing: 2) { ForEach(n, id: \.key) { k, v in NavigationLink { CompanyList(title: countryKR[k] ?? k, big: false, initial: .country(k)) } label: { bar(countryKR[k] ?? k, v, n.first?.value ?? 1, .blue) }.buttonStyle(.plain) } }
         }
     }
 }

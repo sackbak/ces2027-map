@@ -2,6 +2,15 @@ import SwiftUI
 
 enum Tab: String { case sum, find, big, cal, map }
 
+/// 라스베이거스 오늘. 출장 전이면 1/6, 끝나면 1/7
+func tripDay() -> String {
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current
+    let p = c.dateComponents([.year, .month, .day], from: Date()), d = p.day ?? 6
+    guard p.year == 2027, p.month == 1 else { return (p.year ?? 0) < 2027 ? "d6" : "d7" }
+    return d < 4 ? "d6" : d > 7 ? "d7" : "d\(d)"
+}
+func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d : "d6" }
+
 @MainActor final class Store: ObservableObject {
     @Published var tab: Tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .sum
     @Published var who: String = UserDefaults.standard.string(forKey: "who") ?? ""
@@ -17,6 +26,9 @@ enum Tab: String { case sum, find, big, cal, map }
     @Published var online = true
     @Published var focus: String? = UserDefaults.standard.string(forKey: "focus")
     @Published var lastSync: Date?
+    @Published var today = tripDay()
+    /// 일정 탭을 이 날짜로 열기
+    @Published var calDay: String?
 
     private var exMap: [String: Exhibitor] = [:]
     private var listOps: [String: [String: Bool]] = ["s": [:], "i": [:]]
@@ -78,6 +90,7 @@ enum Tab: String { case sum, find, big, cal, map }
 
     // MARK: sync (웹과 같은 공유 기록)
     func sync() async {
+        let t = tripDay(); if t != today { today = t }
         guard ready, let u = URL(string: logURL + "&_=" + String(Int(nowMS()))) else { return }
         do {
             var rq = URLRequest(url: u); rq.cachePolicy = .reloadIgnoringLocalCacheData; rq.timeoutInterval = 15
