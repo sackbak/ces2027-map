@@ -15,7 +15,7 @@ enum Tab: String { case sum, find, big, cal, map }
     @Published var seen: [String: Double] = UserDefaults.standard.dictionary(forKey: "seen") as? [String: Double] ?? [:]
     @Published var toast = ""
     @Published var online = true
-    @Published var focus: String?
+    @Published var focus: String? = UserDefaults.standard.string(forKey: "focus")
     @Published var lastSync: Date?
 
     private var exMap: [String: Exhibitor] = [:]
@@ -200,6 +200,8 @@ enum Tab: String { case sum, find, big, cal, map }
         }
         return nil
     }
+    /// 예전에 1/5에 담아둔 게 있으면 옮길 수 있게 그때만 보여줌
+    var routeDays: [String] { (route.days["d5"]?.isEmpty == false ? ["d5"] : []) + boothDays }
     func isSeen(_ id: String) -> Bool { seen[id] != nil }
     func meetings(on d: String) -> [Meeting] { meetings.filter { $0.d == d } }
 

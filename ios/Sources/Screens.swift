@@ -22,7 +22,7 @@ struct SummaryView: View {
                             Gauge(value: Double(done), in: 0...Double(max(all.count, 1))) { EmptyView() } currentValueLabel: { Text("\(done)") }.gaugeStyle(.accessoryCircularCapacity).tint(.blue)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(all.count)곳 중 \(done)곳 방문").font(.headline).foregroundStyle(Color.primary)
-                                Text(dayKeys.map { "\(dayLabel($0)) \(store.route.days[$0]?.count ?? 0)" }.joined(separator: " · ") + " · 미정 \(store.route.pool.count)").font(.subheadline).foregroundStyle(.secondary)
+                                Text(store.routeDays.map { "\(dayLabel($0)) \(store.route.days[$0]?.count ?? 0)" }.joined(separator: " · ") + " · 미정 \(store.route.pool.count)").font(.subheadline).foregroundStyle(.secondary)
                             }
                         }.padding(.vertical, 4)
                     }
@@ -106,8 +106,8 @@ struct ScheduleView: View {
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
                 Section {
                     ForEach(rows.filter { r in if case .event = r.kind { show != 2 && !selecting } else { show != 1 } }) { r in row(r, stops.count) }
-                    if rows.isEmpty { Text(day == "d4" ? "잡힌 미팅 없음" : "아직 비어 있어. 기업이나 빅테크 탭에서 담아줘.").foregroundStyle(.secondary) }
-                } footer: { if day == "d5" { Text("1/5는 전시장이 안 열어. 호텔 미팅만 가능해.") } else if !stops.isEmpty { Text("담을 때마다 미팅 시간에 맞춰 순서가 다시 짜져. 길게 누르면 순서를 직접 옮길 수 있어.") } }
+                    if rows.isEmpty { Text(!boothDays.contains(day) ? "잡힌 미팅 없음" : "아직 비어 있어. 기업이나 빅테크 탭에서 담아줘.").foregroundStyle(.secondary) }
+                } footer: { if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이라 전시장이 안 열어. 미팅만 잡을 수 있어.") } else if !stops.isEmpty { Text("담을 때마다 미팅 시간에 맞춰 순서가 다시 짜져. 길게 누르면 순서를 직접 옮길 수 있어.") } }
             }
             .navigationTitle("일정")
             .toolbar {

@@ -74,6 +74,7 @@ struct MapScreen: View {
                 guard hr.intersects(view) else { continue }
                 ctx.fill(Path(roundedRect: hr, cornerRadius: 6), with: .color(Color(.secondarySystemGroupedBackground)))
                 var plain = Path()
+                var names: [(Booth, CGRect)] = []
                 for (i, b) in H.booths.enumerated() {
                     let r = b.rect.applying(tf)
                     guard r.intersects(view) else { continue }
@@ -81,21 +82,32 @@ struct MapScreen: View {
                         let c = store.isSeen(s.id) ? Color.gray : dayColor(day), p = b.path.applying(tf)
                         ctx.fill(p, with: .color(c.opacity(0.55))); ctx.stroke(p, with: .color(c), lineWidth: 1.2)
                     } else { plain.addPath(b.path, transform: tf) }
-                    if r.width > 46, r.height > 13, b.ex >= 0, b.ex < store.data.exNames.count {
-                        var t = ctx; t.clip(to: Path(r.insetBy(dx: 1, dy: 1)))
-                        t.draw(Text(store.data.exNames[b.ex]).font(.system(size: min(11, r.width / 7))).foregroundStyle(Color.primary), in: r.insetBy(dx: 3, dy: 2))
-                    }
+                    if r.width > 28, r.height > 14 { names.append((b, r)) }
                 }
                 ctx.fill(plain, with: .color(Color(.systemGray5))); ctx.stroke(plain, with: .color(Color(.systemGray3)), lineWidth: 0.5)
+                // 이름은 부스를 다 칠한 뒤에 써야 가려지지 않음
+                for (b, r) in names {
+                    let known = b.ex >= 0 && b.ex < store.data.exNames.count
+                    let size = min(12, max(7, r.width / 6))
+                    let text = Text(known ? store.data.exNames[b.ex] : b.label).font(.system(size: known ? size : 7, weight: known ? .medium : .regular)).foregroundStyle(known ? Color.primary : Color.secondary)
+                    let box = r.insetBy(dx: 2, dy: 2)
+                    var t = ctx
+                    t.clip(to: Path(box))
+                    let m = t.resolve(text)
+                    let fit = m.measure(in: CGSize(width: box.width, height: 400))
+                    let h = min(fit.height, max(box.height, size * 1.3))
+                    t.draw(m, in: CGRect(x: box.minX, y: box.midY - h / 2, width: box.width, height: h))
+                }
                 if halls.count > 1, scale < 0.35, let n = hallNames[h] { ctx.draw(Text(n).font(.system(size: 13, weight: .bold)).foregroundStyle(Color.secondary), at: CGPoint(x: hr.midX, y: hr.midY)) }
             }
             for (i, s, l) in pins.reversed() {
-                let p = l.c.applying(tf), nx = s.id == next?.id, r: CGFloat = nx ? 14 : 10
+                let br = l.rect.applying(tf), zoomed = br.width > 28 && br.height > 14
+                let p = zoomed ? CGPoint(x: br.minX, y: br.minY) : l.c.applying(tf), nx = s.id == next?.id, r: CGFloat = nx && !zoomed ? 14 : 10
                 guard view.insetBy(dx: -20, dy: -20).contains(p) else { continue }
                 let c = store.isSeen(s.id) ? Color.gray : dayColor(day), box = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
                 ctx.fill(Path(ellipseIn: box.insetBy(dx: -2, dy: -2)), with: .color(.white)); ctx.fill(Path(ellipseIn: box), with: .color(c))
                 ctx.draw(Text(store.isSeen(s.id) ? "✓" : day == "pool" ? "·" : "\(i + 1)").font(.system(size: nx ? 14 : 11, weight: .bold)).foregroundStyle(.white), at: p)
-                if nx && sel == nil { label(&ctx, s.n, p, r) }
+                if nx && sel == nil && !zoomed { label(&ctx, s.n, p, r) }
             }
             if let l = selLoc, halls.contains(l.hall), let sel {
                 ctx.stroke(Path(l.rect.applying(tf)), with: .color(.red), lineWidth: 3)
@@ -143,7 +155,7 @@ struct MapScreen: View {
         sel = id
         let i = venues[v].halls.firstIndex { $0.0 != "전체" && $0.1.contains(l.hall) } ?? 0
         if panel > 0.6 { panel = 0.46 }
-        withAnimation(.snappy) { venue = v; hall = i; frame(l.rect.insetBy(dx: -90, dy: -90)) }
+        withAnimation(.snappy) { venue = v; hall = i; frame(l.rect.insetBy(dx: -52, dy: -52)) }
     }
     private func openFocus() {
         guard store.ready, let f = store.focus else { return }
@@ -163,7 +175,7 @@ struct MapScreen: View {
                 .gesture(DragGesture(coordinateSpace: .global).onChanged { v in if panelStart == nil { panelStart = panel }; panel = min(max((panelStart ?? panel) - v.translation.height / H, 0.2), 0.86) }
                     .onEnded { v in let e = (panelStart ?? panel) - v.predictedEndTranslation.height / H; panelStart = nil; withAnimation(.snappy) { panel = [0.22, 0.46, 0.86].min { abs($0 - e) < abs($1 - e) }! } })
             HStack(spacing: 8) {
-                ForEach(dayKeys + ["pool"], id: \.self) { d in
+                ForEach(store.routeDays + ["pool"], id: \.self) { d in
                     let n = d == "pool" ? store.route.pool.count : store.route.days[d]?.count ?? 0
                     Button("\(dayLabel(d)) \(n)") { day = d }.font(.subheadline.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, 6).buttonStyle(.plain)
                         .foregroundStyle(day == d ? .white : .primary).background(day == d ? dayColor(d) : Color(.tertiarySystemFill), in: Capsule())

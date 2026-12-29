@@ -111,7 +111,7 @@ struct DayMenu: View {
     var body: some View {
         let d = store.dayOf(e.id)
         Menu {
-            ForEach(dayKeys + ["pool"], id: \.self) { k in Button { store.assign([e.id], to: k) } label: { if d == k { Label(dayLabel(k), systemImage: "checkmark") } else { Text(dayLabel(k)) } } }
+            ForEach(boothDays + ["pool"], id: \.self) { k in Button { store.assign([e.id], to: k) } label: { if d == k { Label(dayLabel(k), systemImage: "checkmark") } else { Text(dayLabel(k)) } } }
             if d != nil { Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } }
         } label: {
             Text(d.map(dayLabel) ?? "담기").font(.subheadline.weight(.semibold)).foregroundStyle(d.map(dayColor) ?? .blue)
@@ -137,7 +137,7 @@ struct CompanyDetail: View {
                     if store.loc(e) != nil { Button { dismiss(); store.focus = e.id; store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") } }
                 }
                 Section("내 동선") {
-                    ForEach(dayKeys + ["pool"], id: \.self) { k in
+                    ForEach(boothDays + ["pool"], id: \.self) { k in
                         Button { store.assign([e.id], to: k) } label: { HStack { Circle().fill(dayColor(k)).frame(width: 9); Text(k == "pool" ? "날짜 미정" : "\(dayLabel(k)) (\(dayWeek(k)))").foregroundStyle(Color.primary); Spacer(); if d == k { Image(systemName: "checkmark").fontWeight(.semibold) } } }
                     }
                     if d != nil {

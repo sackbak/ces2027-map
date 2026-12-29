@@ -75,6 +75,8 @@ struct Hall { let id: String; let booths: [Booth]; let rect: CGRect }
 struct Loc: Hashable { let hall: String; let index: Int; let rect: CGRect; var c: CGPoint { CGPoint(x: rect.midX, y: rect.midY) } }
 
 let dayKeys = ["d5", "d6", "d7"]
+/// 전시장이 여는 날만 (1/4, 1/5는 미디어데이)
+let boothDays = ["d6", "d7"]
 let allDays = ["d4", "d5", "d6", "d7"]
 func dayLabel(_ d: String) -> String { ["d4": "1/4", "d5": "1/5", "d6": "1/6", "d7": "1/7", "pool": "미정"][d] ?? "" }
 func dayWeek(_ d: String) -> String { ["d4": "월", "d5": "화", "d6": "수", "d7": "목"][d] ?? "" }

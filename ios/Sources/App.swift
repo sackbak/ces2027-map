@@ -76,7 +76,7 @@ struct BulkBar: View {
                 Button(picked.count == visible.count && !visible.isEmpty ? "전체 해제" : "전체 선택") { picked = picked.count == visible.count ? [] : Set(visible) }.font(.subheadline)
             }
             HStack(spacing: 8) {
-                ForEach(dayKeys + ["pool"], id: \.self) { d in Button(dayLabel(d)) { go(d) }.tint(dayColor(d)) }
+                ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayLabel(d)) { go(d) }.tint(dayColor(d)) }
                 Button("빼기", role: .destructive) { confirm = true }
             }.buttonStyle(.bordered).font(.subheadline.weight(.semibold)).disabled(picked.isEmpty)
         }
