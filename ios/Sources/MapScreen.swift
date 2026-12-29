@@ -244,7 +244,7 @@ struct MapScreen: View {
         sel = id
         let i = venues[v].halls.firstIndex { $0.0 != "전체" && $0.1.contains(l.hall) } ?? 0
         if panel > 0.6 { panel = 0.46 }
-        withAnimation(.snappy) { venue = v; hall = i; frame(l.rect.insetBy(dx: -52, dy: -52)) }
+        withAnimation(.snappy) { venue = v; hall = i; let pad = max(18, min(l.rect.width, l.rect.height) * 0.4); frame(l.rect.insetBy(dx: -pad, dy: -pad), 8) }
     }
     private func openFocus() {
         guard store.ready, let f = store.focus else { return }
