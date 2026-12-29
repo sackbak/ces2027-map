@@ -34,7 +34,12 @@ final class MapTests: XCTestCase {
         XCTAssertEqual(d7.value as? String, "담김", "안 담김")
         shot("3-added")
         let f = app.textFields["mapsearch"]
-        f.tap(); sleep(3); f.typeText("samsung semi"); sleep(4)
+        for k in 1...4 {
+            f.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 15) { print("NEIGHBOR keyboard", k); break }
+            shot("4-nokeyboard\(k)")
+        }
+        f.typeText("samsung semi"); sleep(4)
         shot("4-search")
         let hit = app.staticTexts["Samsung Semiconductor, Inc"].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 20), "검색 결과 없음")
