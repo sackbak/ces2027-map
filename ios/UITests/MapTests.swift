@@ -47,5 +47,24 @@ final class MapTests: XCTestCase {
         shot("5-found")
         XCTAssertEqual(name.label, "Samsung Semiconductor, Inc")
         XCTAssertEqual(f.value as? String, "기업, 부스 번호 검색", "검색창이 안 닫힘")
+        // 전시장, 층 바꾸기
+        app.buttons["LVCC"].tap(); sleep(3)
+        for (n, h) in [("6-west", "NN"), ("7-north", "A"), ("8-central", "B"), ("9-south3", "C")] {
+            app.buttons["hall." + h].tap(); sleep(4); shot(n)
+        }
+        XCTAssertEqual(app.staticTexts["hallname"].label, "사우스홀 3 (2층)")
+        // 확대
+        let map = app.otherElements["map"]
+        func z() -> Int { Int(map.value as? String ?? "") ?? -1 }
+        XCTAssertEqual(z(), 100)
+        let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.36))
+        c.doubleTap(); sleep(4)
+        let z1 = z(); XCTAssertGreaterThan(z1, 180, "두 번 눌러 확대 안 됨"); shot("a-doubletap")
+        map.pinch(withScale: 2, velocity: 2); sleep(4)
+        let z2 = z(); XCTAssertGreaterThan(z2, z1, "두 손가락 확대 안 됨"); shot("b-pinch")
+        print("NEIGHBOR zoom", z1, z2)
+        app.buttons["베네시안"].tap(); sleep(5); shot("c-venetian")
+        app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4)
+        shot("d-wynn")
     }
 }
