@@ -140,7 +140,7 @@ struct MapScreen: View {
         let r = H.rect.applying(tf)
         let t = ctx.resolve(Text(H.name).font(.system(size: 11, weight: .bold)).foregroundStyle(Color.secondary))
         let m = t.measure(in: CGSize(width: 300, height: 20))
-        guard m.width <= r.width + 130 * scale * 0.8, m.height <= 130 * scale + 2 || scale > 0.075 else { return }
+        guard H.id == "RR" || m.width <= r.width + 130 * scale * 0.8, m.height <= 130 * scale + 2 || scale > 0.075 else { return }
         ctx.draw(t, at: CGPoint(x: r.minX, y: r.minY - 14 * scale - 1), anchor: .bottomLeading)
     }
     /// 미팅은 번호 핀과 다르게 분홍 시간표로
