@@ -48,7 +48,7 @@ struct MapScreen: View {
                             }
                         }
                     }
-                }.padding(.horizontal, 12).padding(.top, 6).frame(maxHeight: .infinity, alignment: .top)
+                }.padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8).background(.regularMaterial).frame(maxHeight: .infinity, alignment: .top)
                 sheet(g.size.height)
             }
         }
@@ -74,7 +74,7 @@ struct MapScreen: View {
                 guard hr.intersects(view) else { continue }
                 ctx.fill(Path(roundedRect: hr, cornerRadius: 6), with: .color(Color(.secondarySystemGroupedBackground)))
                 var plain = Path()
-                var names: [(Booth, CGRect)] = []
+                var names: [(String, Bool, CGRect)] = []
                 for (i, b) in H.booths.enumerated() {
                     let r = b.rect.applying(tf)
                     guard r.intersects(view) else { continue }
@@ -82,14 +82,18 @@ struct MapScreen: View {
                         let c = store.isSeen(s.id) ? Color.gray : dayColor(day), p = b.path.applying(tf)
                         ctx.fill(p, with: .color(c.opacity(0.55))); ctx.stroke(p, with: .color(c), lineWidth: 1.2)
                     } else { plain.addPath(b.path, transform: tf) }
-                    if r.width > 28, r.height > 14 { names.append((b, r)) }
+                    if r.width > 28, r.height > 14 {
+                        // 공동관이어도 내가 담은 기업 이름이 먼저
+                        let known = b.ex >= 0 && b.ex < store.data.exNames.count
+                        if let s = mine["\(h)/\(i)"] { names.append((s.n, true, r)) }
+                        else { names.append((known ? store.data.exNames[b.ex] : b.label, known, r)) }
+                    }
                 }
                 ctx.fill(plain, with: .color(Color(.systemGray5))); ctx.stroke(plain, with: .color(Color(.systemGray3)), lineWidth: 0.5)
                 // 이름은 부스를 다 칠한 뒤에 써야 가려지지 않음
-                for (b, r) in names {
-                    let known = b.ex >= 0 && b.ex < store.data.exNames.count
+                for (name, known, r) in names {
                     let size = min(12, max(7, r.width / 6))
-                    let text = Text(known ? store.data.exNames[b.ex] : b.label).font(.system(size: known ? size : 7, weight: known ? .medium : .regular)).foregroundStyle(known ? Color.primary : Color.secondary)
+                    let text = Text(name).font(.system(size: known ? size : 7, weight: known ? .medium : .regular)).foregroundStyle(known ? Color.primary : Color.secondary)
                     let box = r.insetBy(dx: 2, dy: 2)
                     var t = ctx
                     t.clip(to: Path(box))
