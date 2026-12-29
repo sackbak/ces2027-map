@@ -43,27 +43,10 @@ jobs:
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']][-1])")
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
-          APP=dd/Build/Products/Debug-iphonesimulator/CESRoute.app
-          xcrun simctl install $ID $APP
-          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          go() {
-            N=$1; shift
-            lim 40 xcrun simctl terminate $ID com.sackbak.cesroute > /dev/null 2>&1 || true
-            lim 90 xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -AppleLanguages "(ko)" "$@" || echo "launch 멈춤 $N"
-            for k in 1 2 3 4 5; do
-              sleep 8
-              lim 30 xcrun simctl io $ID screenshot out/$N.png > /dev/null 2>&1 || echo "screenshot 멈춤 $N $k"
-              S=$(stat -f%z out/$N.png 2>/dev/null || echo 0)
-              if [ $S -gt 200000 ]; then sleep 6; lim 30 xcrun simctl io $ID screenshot out/$N.png > /dev/null 2>&1 || true; echo "ok $N $k"; return 0; fi
-            done
-            P=$(pgrep -x CESRoute | tail -1); echo "빈 화면 $N pid=$P"; ps -o %cpu,rss,time -p $P || true
-            lim 40 sample $P 4 -file out/sample-$N.txt > /dev/null 2>&1 || true
-          }
-          lim 90 xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -tab map || true
-          sleep 60
-          go map -tab map
-          for f in jatenrobotautomationinc openai; do go $f -tab map -focus $f; sleep 25; lim 30 xcrun simctl io $ID screenshot out/$f-late.png > /dev/null 2>&1 || true; done
-          cp ~/Library/Logs/DiagnosticReports/CESRoute* out/ 2>/dev/null || true
+          set -o pipefail
+          TEST_RUNNER_OUT=$PWD/out xcodebuild -project CESRoute.xcodeproj -scheme CESRoute -configuration Debug -destination "id=$ID" -derivedDataPath dd -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test > out/test.log 2>&1 && R=0 || R=1
+          grep -E "error:|NEIGHBOR|Test Case|TEST (SUCC|FAIL)" out/test.log | sort -u | head -40 | tee out/result.txt
+          exit $R
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: out, path: ios/out }
