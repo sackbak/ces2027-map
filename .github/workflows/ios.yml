@@ -62,12 +62,6 @@ jobs:
           lim 90 xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -tab map || true
           sleep 60
           go win -tab map -venue 3 -hall 1
-          go encore -tab map -venue 3 -hall 2
-          go openai -tab map -focus openai
-          go wynnsuite -tab map -venue 3 -hall 3
-          go hotels -tab map -venue 3 -hall 0
-          go vesuite -tab map -venue 1 -hall 5
-          go samsung -tab map -focus samsungsemiconductorinc
           go jaten -tab map -focus jatenrobotautomationinc
           cp ~/Library/Logs/DiagnosticReports/CESRoute* out/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
