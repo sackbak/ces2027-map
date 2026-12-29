@@ -56,14 +56,18 @@ jobs:
             done
           }
           shot map
-          for f in googlellc jatenrobotautomationinc; do
+          for f in openai samsungsemiconductorinc jatenrobotautomationinc; do
             xcrun simctl terminate $ID com.sackbak.cesroute || true
             xcrun simctl launch $ID $L -tab map -focus $f
             shot zoom-$f
           done
           xcrun simctl terminate $ID com.sackbak.cesroute || true
-          xcrun simctl launch $ID $L -tab cal
-          shot cal
+          for v in "0 6" "1 0" "2 0" "3 0" "3 1" "3 2" "3 3"; do
+            set -- $v
+            xcrun simctl launch $ID $L -tab map -venue $1 -hall $2
+            shot hall-$1-$2
+            xcrun simctl terminate $ID com.sackbak.cesroute || true
+          done
           cp ~/Library/Logs/DiagnosticReports/CESRoute* out/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
