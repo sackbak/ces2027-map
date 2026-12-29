@@ -15,6 +15,8 @@ targets:
     sources:
       - path: Sources
       - path: Assets.xcassets
+      - path: plan.json
+        buildPhase: resources
       - path: ../exhibitors.json
         buildPhase: resources
       - path: ../floorplan-data.json
