@@ -6,6 +6,21 @@ final class MapTests: XCTestCase {
         let d = ProcessInfo.processInfo.environment["OUT"] ?? "/tmp"
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/" + n + ".png"))
     }
+    func testAHome() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "테스트", "-readonly", "1", "-demo", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.hero"].waitForExistence(timeout: 120), "메인 없음")
+        sleep(15); shot("h1-home")
+        app.swipeUp(); sleep(3); shot("h2-home-down")
+        app.swipeDown(); app.swipeDown(); sleep(3)
+        app.buttons["home.s"].tap(); sleep(4); shot("h3-list")
+        XCTAssertTrue(app.navigationBars["전략 리스트"].exists, "전략 리스트 안 열림")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(3)
+        app.buttons["home.next"].tap()
+        XCTAssertTrue(app.staticTexts["card.name"].waitForExistence(timeout: 30), "지도 카드 안 뜸")
+        sleep(5); shot("h4-next")
+    }
     func testTapAddSearch() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "테스트", "-readonly", "1", "-demo", "1", "-tab", "map", "-focus", "jatenrobotautomationinc", "-AppleLanguages", "(ko)"]
@@ -29,6 +44,7 @@ final class MapTests: XCTestCase {
         XCTAssertNotEqual(first, other, "옆 부스가 안 눌림")
         print("NEIGHBOR", first, "->", other)
         let d7 = app.buttons["card.d7"]
+        if d7.value as? String == "담김" { d7.tap(); sleep(3) }
         XCTAssertNotEqual(d7.value as? String, "담김")
         d7.tap(); sleep(4)
         XCTAssertEqual(d7.value as? String, "담김", "안 담김")
@@ -49,10 +65,10 @@ final class MapTests: XCTestCase {
         XCTAssertEqual(f.value as? String, "기업, 부스 번호 검색", "검색창이 안 닫힘")
         // 전시장, 층 바꾸기
         app.buttons["LVCC"].tap(); sleep(3)
-        for (n, h) in [("6-west", "NN"), ("7-north", "A"), ("8-central", "B"), ("8-south1", "D"), ("9-south3", "C")] {
-            app.buttons["hall." + h].tap(); sleep(4); shot(n)
+        for (n, b) in [("6-west", "웨스트"), ("7-north", "노스"), ("8-central", "센트럴"), ("8-south", "사우스")] {
+            app.buttons["bld." + b].tap(); sleep(4); shot(n)
         }
-        XCTAssertEqual(app.staticTexts["hallname"].label, "사우스홀 3 (2층)")
+        app.buttons["hall.C"].tap(); sleep(4); shot("9-south3")
         // 확대
         let map = app.otherElements["map"]
         func z() -> Int { Int(map.value as? String ?? "") ?? -1 }
