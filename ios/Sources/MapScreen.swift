@@ -265,7 +265,7 @@ struct MapScreen: View {
         guard let l = store.loc(store.ex(id)), let v = venues.firstIndex(where: { $0.halls.contains { $0.1.contains(l.hall) } }) else { sel = id; store.say("부스 번호가 없어서 지도에 표시 못 해 · " + store.place(store.ex(id))); return }
         sel = id
         let i = venues[v].halls.firstIndex { $0.0 != "전체" && $0.1.contains(l.hall) } ?? 0
-        withAnimation(.snappy) { venue = v; hall = i; let pad = max(18, min(l.rect.width, l.rect.height) * 0.4); frame(l.rect.insetBy(dx: -pad, dy: -pad), 8) }
+        withAnimation(.snappy) { venue = v; hall = i; let pad = max(18, min(l.rect.width, l.rect.height) * 0.4); frame(l.rect.insetBy(dx: -pad, dy: -min(pad, l.rect.height * 0.06)), 8) }
     }
     private func openFocus() {
         guard store.ready, let f = store.focus else { return }
@@ -296,7 +296,7 @@ struct MapScreen: View {
                 Button { sel = nil } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel("닫기")
             }
             HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 3) { PriorityTags(e: e); Text(store.loc(e) == nil && spot == nil ? "지도에 없음" : store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                VStack(alignment: .leading, spacing: 3) { HStack(spacing: 5) { PriorityTags(e: e) }; Text(store.loc(e) == nil && spot == nil ? "지도에 없음" : store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer(minLength: 4)
                 ForEach(boothDays + ["pool"], id: \.self) { d in
                     Button { store.assign([e.id], to: on == d ? nil : d) } label: {
