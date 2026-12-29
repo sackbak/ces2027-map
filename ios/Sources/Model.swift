@@ -103,7 +103,7 @@ func zoneOf(_ area: String) -> String {
     if h("mandalay") { return "MB" }
     return "X"
 }
-let hallZone: [String: String] = ["NN": "LW", "EE": "LW", "RR": "LW", "B": "LC", "L": "LC", "A": "LN", "E": "LN", "D": "LS", "C": "LS", "X": "VE", "M": "VE", "H": "VE", "Y": "VE", "J": "VE", "K": "VE", "U": "VE", "AAA": "FO", "F": "FO", "FF": "FO", "FFF": "FO", "G": "FO", "O": "FO", "PP": "WY", "QQ": "WY", "P": "WY", "N": "WG", "TT": "RW", "W": "X"]
+let hallZone: [String: String] = ["NN": "LW", "EE": "LW", "RR": "LW", "B": "LC", "L": "LC", "A": "LN", "E": "LN", "D": "LS", "C": "LS", "X": "VE", "M": "VE", "H": "VE", "Y": "VE", "J": "VE", "K": "VE", "U": "VE", "AAA": "FO", "F": "FO", "FF": "FO", "FFF": "FO", "G": "FO", "O": "FO", "PP": "WY", "QQ": "WY", "P": "WY", "N": "WG", "TT": "RW", "W": "WY"]
 let moveTable: [String: [String: Double]] = [
     "LW": ["LC": 10, "LN": 12, "LS": 15, "VE": 30, "FO": 12, "WG": 15, "AR": 35, "WY": 25, "RW": 20, "MB": 30, "HO": 18],
     "LC": ["LN": 7, "LS": 8, "VE": 28, "FO": 15, "WG": 12, "AR": 35, "WY": 25, "RW": 22, "MB": 30, "HO": 15],
@@ -118,6 +118,20 @@ func moveTime(_ a: String, _ b: String) -> Double {
     if a == b { return 3 }
     if a == "X" || b == "X" { return 20 }
     return moveTable[a]?[b] ?? moveTable[b]?[a] ?? 25
+}
+
+/// 방 번호가 공개 안 된 호텔 스위트. 원본이 큰 네모 하나라 업체 목록 칸으로 바꿔 그림
+private let suiteHalls = ["U": "venetian palazzo", "O": "fontainebleau", "AA": "aria", "BB": "vdara", "P": "wynn encore", "ZZ": "cosmopolitan", "MM": "bellagio", "N": "westgate", "TT": "resorts world"]
+private func suiteOf(_ token: String) -> String? {
+    var t = token.lowercased().trimmingCharacters(in: .whitespaces)
+    while let c = t.last, c.isNumber || c == " " { t.removeLast() }
+    guard t.hasSuffix(" hospitality suites") else { return nil }
+    let head = String(t.dropLast(" hospitality suites".count))
+    return suiteHalls.first { $0.value == head }?.key
+}
+private func suiteCell(_ i: Int, _ n: Int) -> CGRect {
+    let cols = n > 40 ? 6 : n > 12 ? 5 : 4
+    return CGRect(x: Double(i % cols) * 212, y: Double(i / cols) * 92, width: 200, height: 80)
 }
 
 private func planBox(_ booths: [[Any]]) -> CGRect {
@@ -137,19 +151,23 @@ private func mapLayout(_ box: [String: CGRect]) -> [String: CGPoint] {
         "NN": CGPoint(x: 0, y: 0), "EE": CGPoint(x: 0, y: 1700), "RR": CGPoint(x: 960, y: 1700), "L": CGPoint(x: 1850, y: 1470),
         "E": CGPoint(x: 2440, y: 0), "A": CGPoint(x: 2440, y: 541), "B": CGPoint(x: 2440, y: 1470), "D": CGPoint(x: 2440, y: 2428), "C": CGPoint(x: 2440, y: 2981)]
     let gap: CGFloat = 130
+    func pack(_ g: [String], _ limit: CGFloat, _ at: CGPoint) -> CGSize {
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, wide: CGFloat = 0
+        for id in g {
+            guard let b = box[id] else { continue }
+            if x > 0 && x + b.width > limit { x = 0; y += row + gap; row = 0 }
+            out[id] = CGPoint(x: at.x + x, y: at.y + y)
+            x += b.width + gap; row = max(row, b.height); wide = max(wide, x - gap)
+        }
+        return CGSize(width: wide, height: y + row)
+    }
     for v in venues where v.id != "LV" {
-        let groups: [[String]] = v.id == "HT" ? v.halls.dropFirst().map { $0.1 } : [v.halls[0].1]
-        let limit: CGFloat = v.id == "VE" ? 2700 : v.id == "FO" ? 1850 : 1750
-        var y: CGFloat = 0
-        for g in groups {
-            var x: CGFloat = 0, row: CGFloat = 0
-            for id in g {
-                guard let b = box[id] else { continue }
-                if x > 0 && x + b.width > limit { x = 0; y += row + gap; row = 0 }
-                out[id] = CGPoint(x: x, y: y)
-                x += b.width + gap; row = max(row, b.height)
-            }
-            y += row + gap
+        if v.id != "HT" { _ = pack(v.halls[0].1, v.id == "VE" ? 2700 : 1850, .zero); continue }
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        for c in v.halls.dropFirst() {
+            var s = pack(c.1, 1800, CGPoint(x: x, y: y))
+            if x > 0 && x + s.width > 4300 { x = 0; y += row + 240; row = 0; s = pack(c.1, 1800, CGPoint(x: x, y: y)) }
+            x += s.width + 240; row = max(row, s.height)
         }
     }
     return out
@@ -160,6 +178,7 @@ struct Bundled {
     var halls: [String: Hall] = [:]
     var exNames: [String] = []
     var booths: [String: [Loc]] = [:]
+    var suites: [String: Loc] = [:]
 
     static func load() -> Bundled {
         var o = Bundled()
@@ -178,15 +197,35 @@ struct Bundled {
         }
         let f = json("floorplan-data")
         o.exNames = (f["ex"] as? [[Any]] ?? []).map { $0.first as? String ?? "" }
+        // 스위트 업체 모으기 + 평면도에 이름이 빠진 방 채우기
+        var guests: [String: [Exhibitor]] = [:], owner: [String: String] = [:]
+        for e in o.ex where !e.id.contains("hospitalitysuites") {
+            var put = Set<String>()
+            for t in e.booth.split(whereSeparator: { $0 == "," || $0 == ";" }) {
+                let k = t.trimmingCharacters(in: .whitespaces)
+                if let h = suiteOf(k) { if put.insert(h).inserted { guests[h, default: []].append(e) } } else if owner[k] == nil { owner[k] = e.name }
+            }
+        }
         let plans = f["h"] as? [[String: Any]] ?? []
         var raw: [String: CGRect] = [:]
         for h in plans { if let id = h["id"] as? String { raw[id] = planBox(h["b"] as? [[Any]] ?? []) } }
+        for (h, g) in guests { raw[h] = g.indices.map { suiteCell($0, g.count) }.reduce(CGRect.null) { $0.union($1) } }
         let origin = mapLayout(raw)
         for h in plans {
             guard let id = h["id"] as? String else { continue }
             let dx = (origin[id]?.x ?? 0) - (raw[id]?.minX ?? 0), dy = (origin[id]?.y ?? 0) - (raw[id]?.minY ?? 0)
             var list: [Booth] = []
             var box = CGRect.null
+            if let g = guests[id] {
+                for (i, e) in g.enumerated() {
+                    let r = suiteCell(i, g.count).offsetBy(dx: dx, dy: dy)
+                    box = box.union(r)
+                    if o.suites[e.id] == nil { o.suites[e.id] = Loc(hall: id, index: i, rect: r) }
+                    list.append(Booth(label: "", ex: o.exNames.count, path: Path(r), rect: r)); o.exNames.append(e.name)
+                }
+                o.halls[id] = Hall(id: id, name: hallNames[id] ?? id, booths: list, rect: box)
+                continue
+            }
             for (i, b) in (h["b"] as? [[Any]] ?? []).enumerated() {
                 guard b.count >= 3, let p = b[2] as? [NSNumber], p.count >= 6 else { continue }
                 var path = Path()
@@ -199,7 +238,9 @@ struct Bundled {
                 box = box.union(r)
                 let label = b[0] as? String ?? ""
                 o.booths[label, default: []].append(Loc(hall: id, index: list.count, rect: r))
-                list.append(Booth(label: label, ex: (b[1] as? NSNumber)?.intValue ?? -1, path: path, rect: r))
+                var who = (b[1] as? NSNumber)?.intValue ?? -1
+                if who < 0, let n = owner[label] { who = o.exNames.count; o.exNames.append(n) }
+                list.append(Booth(label: label, ex: who, path: path, rect: r))
                 _ = i
             }
             o.halls[id] = Hall(id: id, name: hallNames[id] ?? id, booths: list, rect: box)

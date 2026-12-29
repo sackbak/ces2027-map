@@ -200,7 +200,7 @@ enum Tab: String { case sum, find, big, cal, map }
             if let m = c.first(where: { (hallZone[$0.hall] ?? "AR") == e.zone }) { return m }
             if other == nil { other = c.first }
         }
-        return other
+        return data.suites[e.id] ?? other
     }
     /// 예전에 1/5에 담아둔 게 있으면 옮길 수 있게 그때만 보여줌
     var routeDays: [String] { (route.days["d5"]?.isEmpty == false ? ["d5"] : []) + boothDays }
