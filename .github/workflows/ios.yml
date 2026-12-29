@@ -61,8 +61,8 @@ jobs:
           }
           lim 90 xcrun simctl launch $ID com.sackbak.cesroute -who 테스트 -readonly 1 -demo 1 -tab map || true
           sleep 60
-          go win -tab map -venue 3 -hall 1
-          go jaten -tab map -focus jatenrobotautomationinc
+          go map -tab map
+          for f in jatenrobotautomationinc openai; do go $f -tab map -focus $f; sleep 25; lim 30 xcrun simctl io $ID screenshot out/$f-late.png > /dev/null 2>&1 || true; done
           cp ~/Library/Logs/DiagnosticReports/CESRoute* out/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
