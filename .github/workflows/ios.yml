@@ -44,7 +44,16 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']][-1])")
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false; xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           set -o pipefail
-          TEST_RUNNER_OUT=$PWD/out xcodebuild -project CESRoute.xcodeproj -scheme CESRoute -configuration Debug -destination "id=$ID" -derivedDataPath dd -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test > out/test.log 2>&1 && R=0 || R=1
+          T="-project CESRoute.xcodeproj -scheme CESRoute -configuration Debug -derivedDataPath dd -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO"
+          xcodebuild $T -destination "id=$ID" build-for-testing > out/bft.log 2>&1 || { grep error: out/bft.log; exit 1; }
+          xcrun simctl launch $ID com.apple.Preferences > /dev/null 2>&1 || true
+          sleep 90
+          R=1
+          for k in 1 2 3; do
+            TEST_RUNNER_OUT=$PWD/out perl -e 'alarm shift; exec @ARGV' 600 xcodebuild $T -destination "id=$ID" test-without-building > out/test.log 2>&1 && { R=0; break; }
+            grep -q "Test Case.*failed" out/test.log && break
+            echo "시작 실패 $k"; sleep 20
+          done
           grep -E "error:|NEIGHBOR|Test Case|TEST (SUCC|FAIL)" out/test.log | sort -u | head -40 | tee out/result.txt
           exit $R
       - uses: actions/upload-artifact@v4
