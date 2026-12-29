@@ -1,17 +1,22 @@
 import SwiftUI
 
-struct Venue { let id, name: String; let halls: [String] }
+struct Venue {
+    let id, name: String
+    /// 건물마다 층 도면
+    let builds: [(String, [String])]
+    var halls: [String] { builds.flatMap { $0.1 } }
+}
 let venues: [Venue] = [
-    Venue(id: "LV", name: "LVCC", halls: ["NN", "EE", "RR", "A", "E", "B", "D", "C", "L"]),
-    Venue(id: "VE", name: "베네시안", halls: ["M", "X", "H", "Y", "J", "K", "U"]),
-    Venue(id: "FO", name: "퐁텐블로", halls: ["F", "FF", "FFF", "AAA", "G", "O"]),
-    Venue(id: "WY", name: "윈·앙코르", halls: ["PP", "QQ", "W", "P"]),
-    Venue(id: "AR", name: "ARIA", halls: ["GG", "Z", "CC", "DD", "UU", "SS", "II", "AA"]),
-    Venue(id: "VD", name: "Vdara", halls: ["JJ", "BB"]),
-    Venue(id: "CO", name: "코스모폴리탄", halls: ["YY", "ZZ"]),
-    Venue(id: "BE", name: "벨라지오", halls: ["MM"]),
-    Venue(id: "WG", name: "웨스트게이트", halls: ["N"]),
-    Venue(id: "RW", name: "리조트월드", halls: ["TT"])]
+    Venue(id: "LV", name: "LVCC", builds: [("웨스트", ["NN", "EE", "RR"]), ("노스", ["A", "E"]), ("센트럴", ["B"]), ("사우스", ["D", "C"]), ("플라자", ["L"])]),
+    Venue(id: "VE", name: "베네시안", builds: [("베네시안", ["M", "X", "H", "Y", "J", "K", "U"])]),
+    Venue(id: "FO", name: "퐁텐블로", builds: [("퐁텐블로", ["F", "FF", "FFF", "AAA", "G", "O"])]),
+    Venue(id: "WY", name: "윈·앙코르", builds: [("윈", ["PP", "QQ"]), ("앙코르", ["W"]), ("스위트", ["P"])]),
+    Venue(id: "AR", name: "ARIA", builds: [("이스트", ["GG", "Z", "CC", "DD"]), ("웨스트", ["UU", "SS", "II"]), ("스위트", ["AA"])]),
+    Venue(id: "VD", name: "Vdara", builds: [("회의실", ["JJ"]), ("스위트", ["BB"])]),
+    Venue(id: "CO", name: "코스모폴리탄", builds: [("회의실", ["YY"]), ("스위트", ["ZZ"])]),
+    Venue(id: "BE", name: "벨라지오", builds: [("스위트", ["MM"])]),
+    Venue(id: "WG", name: "웨스트게이트", builds: [("스위트", ["N"])]),
+    Venue(id: "RW", name: "리조트월드", builds: [("스위트", ["TT"])])]
 let hallNames: [String: String] = [
     "NN": "웨스트홀 1층", "EE": "웨스트홀 2층 회의실", "RR": "웨스트홀 3층 회의실", "A": "노스홀 1층", "E": "노스홀 2층 회의실", "B": "센트럴홀", "D": "사우스홀 1·2 (1층)", "C": "사우스홀 3 (2층)", "L": "센트럴 플라자",
     "M": "베네시안 1층 유레카파크", "X": "베네시안 2층 A–D홀", "H": "베네시안 3층", "Y": "베네시안 4층", "J": "베네시안 29·30층 스위트", "K": "베네시안 34·35층 스위트", "U": "베네시안 스위트 (방 번호 없음)",
@@ -19,14 +24,11 @@ let hallNames: [String: String] = [
     "PP": "윈 아래층", "QQ": "윈 위층", "W": "앙코르 회의실", "P": "윈·앙코르 스위트 (방 번호 없음)",
     "GG": "ARIA 이스트 플라자층", "Z": "ARIA 이스트 1층", "CC": "ARIA 이스트 2층", "DD": "ARIA 이스트 3층", "UU": "ARIA 웨스트 1층", "SS": "ARIA 웨스트 2층", "II": "ARIA 웨스트 3층", "AA": "ARIA 스위트 (방 번호 없음)",
     "JJ": "Vdara 회의실", "BB": "Vdara 스위트 (방 번호 없음)", "YY": "코스모폴리탄 회의실", "ZZ": "코스모폴리탄 스위트 (방 번호 없음)", "MM": "벨라지오 스위트 (방 번호 없음)", "N": "웨스트게이트 스위트 (방 번호 없음)", "TT": "리조트월드 스위트 (방 번호 없음)"]
-/// 오른쪽 층 버튼 글자 (윗줄, 아랫줄)
-let hallTabs: [String: (String, String)] = [
-    "NN": ("웨스트", "1F"), "EE": ("웨스트", "2F"), "RR": ("웨스트", "3F"), "A": ("노스", "1F"), "E": ("노스", "2F"), "B": ("센트럴", "1F"), "D": ("사우스", "1F"), "C": ("사우스", "2F"), "L": ("플라자", "야외"),
-    "M": ("유레카", "1F"), "X": ("A–D홀", "2F"), "H": ("회의실", "3F"), "Y": ("회의실", "4F"), "J": ("스위트", "29F"), "K": ("스위트", "34F"), "U": ("스위트", "기타"),
-    "F": ("회의실", "2F"), "FF": ("회의실", "2M"), "FFF": ("회의실", "3F"), "AAA": ("파운드리", "4F"), "G": ("회의실", "6F"), "O": ("스위트", "기타"),
-    "PP": ("윈", "아래"), "QQ": ("윈", "위"), "W": ("앙코르", "회의실"), "P": ("스위트", "기타"),
-    "GG": ("이스트", "플라자"), "Z": ("이스트", "1F"), "CC": ("이스트", "2F"), "DD": ("이스트", "3F"), "UU": ("웨스트", "1F"), "SS": ("웨스트", "2F"), "II": ("웨스트", "3F"), "AA": ("스위트", "기타"),
-    "JJ": ("회의실", ""), "BB": ("스위트", "기타"), "YY": ("회의실", ""), "ZZ": ("스위트", "기타")]
+/// 오른쪽 층 버튼 글자
+let floorTabs: [String: String] = [
+    "NN": "1F", "EE": "2F", "RR": "3F", "A": "1F", "E": "2F", "D": "1F", "C": "2F",
+    "M": "1F", "X": "2F", "H": "3F", "Y": "4F", "J": "29F", "K": "34F", "U": "기타", "F": "2F", "FF": "2M", "FFF": "3F", "AAA": "4F", "G": "6F", "O": "기타",
+    "PP": "아래", "QQ": "위", "GG": "광장", "Z": "1F", "CC": "2F", "DD": "3F", "UU": "1F", "SS": "2F", "II": "3F"]
 private func rgb(_ v: UInt) -> UIColor { UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
 private func col(_ l: UInt, _ d: UInt) -> Color { Color(UIColor { $0.userInterfaceStyle == .dark ? rgb(d) : rgb(l) }) }
 private let cLand = col(0xE9ECF1, 0x111214), cFloor = col(0xFFFFFF, 0x1F2023), cWall = col(0xAEB6C2, 0x55595F), cBooth = col(0xD3DFF0, 0x36445A), cEmpty = col(0xF4F5F7, 0x27282B), cEmptyLine = col(0xE1E4E9, 0x34363A)
@@ -48,6 +50,7 @@ struct MapScreen: View {
     @State var detail: Exhibitor?
 
     private var venue: Venue { venues.first { $0.halls.contains(hall) } ?? venues[0] }
+    private var build: [String] { venue.builds.first { $0.1.contains(hall) }?.1 ?? [hall] }
     private var meets: [Meeting] { day == "pool" ? [] : store.meetings(on: day) }
     private var stops: [Stop] { day == "pool" ? store.route.pool : store.route.days[day] ?? [] }
     /// 누른 그 부스. 부스가 여러 개인 회사도 누른 자리에 표시
@@ -76,8 +79,7 @@ struct MapScreen: View {
             if !query.isEmpty {
                 ScrollView { LazyVStack(alignment: .leading, spacing: 0) { results }.padding(.bottom, 340) }.scrollDismissesKeyboard(.immediately).background(Color(.systemBackground))
             } else {
-                Text(hallNames[hall] ?? "").font(.subheadline.weight(.bold)).padding(.horizontal, 11).padding(.vertical, 6).background(.regularMaterial, in: Capsule())
-                    .accessibilityIdentifier("hallname").padding(10).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
+                buildBar
             }
         }.frame(maxHeight: .infinity, alignment: .top)
     }
@@ -92,6 +94,30 @@ struct MapScreen: View {
             } label: { seg((on ? venue.name : "다른 호텔") + " ▾", on) }.accessibilityIdentifier("hotels")
         }.padding(3).background(Color(.tertiarySystemFill), in: Capsule())
     }
+    /// 건물 고르기. 건물이 하나뿐이면 이름만
+    @ViewBuilder private var buildBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if venue.builds.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(venue.builds, id: \.0) { b in
+                        let on = b.1.contains(hall), n = count(b.1)
+                        Button { sel = nil; openHall(b.1.first { count([$0]) > 0 } ?? b.1[0]) } label: {
+                            HStack(spacing: 4) {
+                                Text(b.0).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
+                                if n > 0 { badge(n, on) }
+                                if b.1.contains(where: hasMeet) { Circle().fill(.pink).frame(width: 6, height: 6) }
+                            }.padding(.horizontal, 10).padding(.vertical, 7).foregroundStyle(on ? Color.white : Color.primary)
+                                .background(on ? AnyShapeStyle(Color.blue) : AnyShapeStyle(.regularMaterial), in: Capsule()).contentShape(Capsule())
+                        }.buttonStyle(.plain).accessibilityIdentifier("bld." + b.0)
+                    }
+                }
+            }
+            let name = hallNames[hall] ?? ""
+            if venue.builds.count == 1 || name.contains("회의실") || name.contains("스위트") {
+                Text(name).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 5).background(.regularMaterial, in: Capsule()).allowsHitTesting(false)
+            }
+        }.padding(.horizontal, 10).padding(.top, 9).frame(maxWidth: .infinity, alignment: .leading)
+    }
     private func seg(_ t: String, _ on: Bool) -> some View {
         Text(t).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(Color.primary).frame(maxWidth: .infinity).padding(.vertical, 7)
             .background(on ? Color(.systemBackground) : Color.clear, in: Capsule()).contentShape(Capsule())
@@ -100,32 +126,29 @@ struct MapScreen: View {
     private func hasMeet(_ h: String) -> Bool { meets.contains { !$0.n.isEmpty && store.loc(store.ex($0.n))?.hall == h } }
     private func pick(_ v: Venue) { sel = nil; openHall(v.halls.first { count([$0]) > 0 } ?? v.halls[0]) }
     @ViewBuilder private func floors(_ H: CGFloat) -> some View {
-        if venue.halls.count > 1 && panel < 0.6 && query.isEmpty {
-            let room = max(90, H * (1 - panel) - 116 - (sel == nil ? 14 : 112))
+        if build.count > 1 && panel < 0.6 && query.isEmpty {
+            let room = max(90, H * (1 - panel) - 164 - (sel == nil ? 14 : 112))
             VStack {
                 ScrollViewReader { r in
                     ScrollView(showsIndicators: false) {
-                        VStack(spacing: 2) { ForEach(venue.halls, id: \.self) { floorButton($0).id($0) } }.padding(3)
+                        VStack(spacing: 2) { ForEach(build, id: \.self) { floorButton($0).id($0) } }.padding(3)
                     }
                     .onChange(of: hall) { _, h in withAnimation { r.scrollTo(h, anchor: .center) } }
                 }
-                .frame(width: 54, height: min(room, CGFloat(venue.halls.count) * 38 + 4))
+                .frame(width: 50, height: min(room, CGFloat(build.count) * 44 + 4))
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13)).shadow(color: .black.opacity(0.14), radius: 5, y: 1)
                 Spacer(minLength: 0)
-            }.padding(.top, 108).padding(.trailing, 8).frame(maxWidth: .infinity, alignment: .trailing)
+            }.padding(.top, 156).padding(.trailing, 8).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
     private func floorButton(_ h: String) -> some View {
-        let on = h == hall, n = count([h]), t = hallTabs[h] ?? (hallNames[h] ?? h, "")
+        let on = h == hall, n = count([h])
         return Button { sel = nil; openHall(h) } label: {
-            VStack(spacing: 0) {
-                Text(t.0).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
-                HStack(spacing: 3) {
-                    if !t.1.isEmpty { Text(t.1).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }
-                    if n > 0 { badge(n, on) }
-                }
+            VStack(spacing: 1) {
+                Text(floorTabs[h] ?? "").font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                if n > 0 { badge(n, on) }
             }
-            .frame(width: 48, height: 36).foregroundStyle(on ? Color.white : Color.primary).background(on ? Color.blue : Color.clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+            .frame(width: 44, height: 42).foregroundStyle(on ? Color.white : Color.primary).background(on ? Color.blue : Color.clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
             .overlay(alignment: .topTrailing) { if hasMeet(h) { Circle().fill(.pink).frame(width: 7, height: 7).padding(2) } }
         }.buttonStyle(.plain).accessibilityIdentifier("hall." + h).accessibilityLabel((hallNames[h] ?? h) + (n > 0 ? " \(n)곳" : ""))
     }
@@ -136,15 +159,20 @@ struct MapScreen: View {
     private func openHall(_ h: String) {
         hall = h; insets(h)
         cam.world = store.data.halls[h]?.rect ?? .null
-        cam.fit(animated: false)
+        goHome(false)
+    }
+    /// 화면을 꽉 채우고, 이 홀에 갈 곳이 있으면 거기부터 보이게
+    private func goHome(_ animated: Bool) {
+        let at = stops.lazy.filter { !store.isSeen($0.id) }.compactMap { store.loc(store.ex($0.n)) }.first { $0.hall == hall }?.c
+        cam.home(at: at, animated: animated)
     }
     private func insets(_ h: String) {
-        let many = (venues.first { $0.halls.contains(h) }?.halls.count ?? 1) > 1
-        cam.inset = UIEdgeInsets(top: 150, left: 12, bottom: cam.size.height * min(panel, 0.6) + (sel == nil ? 14 : 108), right: many ? 68 : 12)
+        let many = (venues.flatMap(\.builds).first { $0.1.contains(h) }?.1.count ?? 1) > 1
+        cam.inset = UIEdgeInsets(top: 150, left: 12, bottom: cam.size.height * min(panel, 0.6) + (sel == nil ? 14 : 108), right: many ? 62 : 12)
     }
     private func reframe(_ animated: Bool) {
         insets(hall)
-        if sel != nil, let l = selLoc, l.hall == hall { zoomTo(l, animated) } else { cam.fit(animated: animated) }
+        if sel != nil, let l = selLoc, l.hall == hall { zoomTo(l, animated) } else { goHome(animated) }
     }
     private func zoomTo(_ l: Loc, _ animated: Bool) {
         let pad = max(18, min(l.rect.width, l.rect.height) * 0.4)

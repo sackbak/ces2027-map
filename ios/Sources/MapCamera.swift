@@ -8,12 +8,13 @@ import SwiftUI
     var inset = UIEdgeInsets.zero
     var world = CGRect.null
     private(set) var fitScale: CGFloat = 0.2
+    private(set) var homeScale: CGFloat = 0.2
     private var link: CADisplayLink?
     private var step: ((CFTimeInterval) -> Bool)?
     private var last: CFTimeInterval = 0
 
     var tf: CGAffineTransform { CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: offset.width, ty: offset.height) }
-    var zoomed: CGFloat { scale / max(fitScale, 0.0001) }
+    var zoomed: CGFloat { scale / max(homeScale, 0.0001) }
     func point(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - offset.width) / scale, y: (p.y - offset.height) / scale) }
     private var area: CGRect { CGRect(x: inset.left, y: inset.top, width: max(80, size.width - inset.left - inset.right), height: max(80, size.height - inset.top - inset.bottom)) }
 
@@ -35,6 +36,19 @@ import SwiftUI
         }
         let dx = shift(r.minX, r.maxX, a.minX, a.maxX), dy = shift(r.minY, r.maxY, a.minY - 30, a.maxY)
         if abs(dx) + abs(dy) > 1 { fly(scale, CGSize(width: offset.width + dx, height: offset.height + dy)) }
+    }
+    /// 처음 보이는 크기: 화면을 채움. 아주 긴 건물은 전체의 2.6배까지만
+    func home(at c: CGPoint?, animated: Bool) {
+        guard size.width > 0, !world.isNull else { return }
+        let a = area
+        fitScale = target(world, 8).0
+        let s = min(max(a.width / world.width, a.height / world.height), fitScale * 2.6), p = c ?? CGPoint(x: world.midX, y: world.midY)
+        homeScale = s
+        func place(_ mid: CGFloat, _ lo: CGFloat, _ hi: CGFloat, _ from: CGFloat, _ to: CGFloat, _ at: CGFloat) -> CGFloat {
+            (hi - lo) * s <= to - from ? mid - (lo + hi) / 2 * s : min(max(mid - at * s, to - hi * s), from - lo * s)
+        }
+        let o = CGSize(width: place(a.midX, world.minX, world.maxX, a.minX, a.maxX, p.x), height: place(a.midY, world.minY, world.maxY, a.minY, a.maxY, p.y))
+        if animated && scale > 0 { fly(s, o) } else { stop(); scale = s; offset = o }
     }
     func fit(animated: Bool) { show(world, animated: animated) }
     func fly(_ s1: CGFloat, _ o1: CGSize) {
