@@ -28,7 +28,19 @@ final class MapTests: XCTestCase {
         app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
         app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
     }
-    func testTeam() {
+    func testFill() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.s"].waitForExistence(timeout: 120), "메인 없음")
+        sleep(12); shot("x1-home"); app.buttons["home.s"].tap(); sleep(4); shot("x2-list")
+        app.buttons["fill"].firstMatch.tap(); sleep(3); shot("x3-menu")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '상·중'")).firstMatch.tap(); sleep(5); shot("x4-added")
+        app.tabBars.buttons["일정"].tap(); sleep(4); shot("x5-cal")
+        app.tabBars.buttons["지도"].tap(); sleep(5); shot("x6-map")
+        app.tabBars.buttons["요약"].tap(); sleep(4); shot("x7-home")
+    }
+    func skipTeam() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "kang", "-readonly", "1", "-demo", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
         app.launch()
