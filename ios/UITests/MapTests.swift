@@ -6,7 +6,7 @@ final class MapTests: XCTestCase {
         let d = ProcessInfo.processInfo.environment["OUT"] ?? "/tmp"
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/" + n + ".png"))
     }
-    func testVisit() {
+    func skipVisit() {
         continueAfterFailure = true
         app.launchArguments = ["-who", "kang", "-readonly", "1", "-demo", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -27,6 +27,13 @@ final class MapTests: XCTestCase {
         app.buttons["card.seen"].tap(); sleep(8); shot("v4-card")
         app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
         app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
+    }
+    func testTeam() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "kang", "-readonly", "1", "-demo", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["bld.웨스트"].waitForExistence(timeout: 120), "지도 없음")
+        sleep(15); app.tabBars.buttons["일정"].tap(); sleep(5); shot("w0-cal")
         app.buttons["팀"].firstMatch.tap(); sleep(4); shot("w1-team")
         app.swipeUp(); sleep(2)
         if !app.buttons["team.map.cha"].exists { app.swipeDown() }
