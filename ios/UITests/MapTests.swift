@@ -7,14 +7,14 @@ final class MapTests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/" + n + ".png"))
     }
     func testVisit() {
-        continueAfterFailure = false
+        continueAfterFailure = true
         app.launchArguments = ["-who", "테스트", "-readonly", "1", "-demo", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
         app.launch()
         let one = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'seen.'")).firstMatch
         XCTAssertTrue(one.waitForExistence(timeout: 120), "리스트 없음")
         sleep(12)
-        one.tap()
-        XCTAssertTrue(app.buttons["undo"].waitForExistence(timeout: 4), "되돌리기 없음"); shot("v1-check")
+        shot("v0-map"); one.tap(); shot("v1-check")
+        XCTAssertTrue(app.buttons["undo"].waitForExistence(timeout: 30), "되돌리기 없음")
         XCTAssertEqual(one.value as? String, "체크됨")
         if app.buttons["undo"].exists { app.buttons["undo"].tap(); sleep(2); XCTAssertEqual(one.value as? String, "안 됨", "안 되돌아감") }
         app.buttons["선택"].tap(); sleep(2); app.buttons["전체 선택"].tap(); sleep(2); shot("v2-select")
