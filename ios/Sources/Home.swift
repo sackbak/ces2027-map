@@ -77,7 +77,7 @@ struct SummaryView: View {
 
     // MARK: 카드
     private var hero: some View {
-        Button { store.tab = .map } label: {
+        Button { store.showOnMap(nil) } label: {
             card {
                 HStack(spacing: 22) {
                     ZStack {
@@ -105,8 +105,7 @@ struct SummaryView: View {
     }
     private var stopCard: some View {
         Button {
-            if let n = nextStop { store.focus = n.1.id }
-            store.tab = .map
+            store.showOnMap(nextStop?.1.id)
         } label: {
             card {
                 title("다음 방문", "mappin.and.ellipse")

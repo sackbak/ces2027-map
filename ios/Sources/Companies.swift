@@ -145,7 +145,7 @@ struct CompanyDetail: View {
                     HStack { PriorityTags(e: e); Text(countryKR[e.country] ?? e.country).foregroundStyle(.secondary) }
                     LabeledContent("구역", value: store.area(e))
                     LabeledContent("부스") { Text(e.booth.isEmpty ? "미정" : e.booth).multilineTextAlignment(.trailing) }
-                    if store.loc(e) != nil { Button { dismiss(); store.focus = e.id; store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") } }
+                    if store.loc(e) != nil { Button { dismiss(); store.showOnMap(e.id, detail: true) } label: { Label("지도에서 보기", systemImage: "map") } }
                 }
                 Section("내 동선") {
                     ForEach(boothDays + ["pool"], id: \.self) { k in

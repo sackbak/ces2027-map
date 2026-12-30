@@ -84,7 +84,17 @@ struct MapScreen: View {
     }
     private var topBar: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 8) { searchBar; venueBar }.padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8).background(.regularMaterial)
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    if store.back != nil {
+                        Button { typing = false; query = ""; sel = nil; store.goBack() } label: {
+                            HStack(spacing: 3) { Image(systemName: "chevron.left").fontWeight(.semibold); Text("뒤로") }.fixedSize().padding(.vertical, 8).contentShape(Rectangle())
+                        }.accessibilityIdentifier("mapback")
+                    }
+                    searchBar
+                }
+                venueBar
+            }.padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8).background(.regularMaterial)
             if !query.isEmpty {
                 ScrollView { LazyVStack(alignment: .leading, spacing: 0) { results }.padding(.bottom, 340) }.scrollDismissesKeyboard(.immediately).background(Color(.systemBackground))
             } else {

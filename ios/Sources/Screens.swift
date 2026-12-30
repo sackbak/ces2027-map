@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) var dismiss
     @State var target: RouteSnapshot?
     @State var asking = false
+    @State var reset: String?
     @State var newPin = ""
     private func when(_ t: Double) -> String { Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.month().day().hour().minute()) }
     private func counts(_ r: RouteState) -> String { dayKeys.map { "\(dayLabel($0)) \(r.days[$0]?.count ?? 0)" }.joined(separator: " · ") + " · 미정 \(r.pool.count)" }
@@ -13,6 +14,8 @@ struct SettingsView: View {
             Form {
                 Section { LabeledContent("계정", value: "\(store.who) · \(accountRole[store.who] ?? "")"); Button("비밀번호 변경") { newPin = ""; asking = true }; Button("계정 전환") { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { store.setWho("") } } }
                     footer: { Text(store.online ? "15초마다 자동으로 동기화됩니다." : "오프라인입니다. 기기에 저장된 내용을 표시합니다.") }
+                Section { ForEach(store.others.filter { store.pins[$0] != nil }, id: \.self) { a in Button("\(a) 비밀번호 초기화") { reset = a } } }
+                    footer: { if store.others.contains(where: { store.pins[$0] != nil }) { Text("팀원이 비밀번호를 잊었을 때 사용합니다. 동선은 그대로 유지됩니다.") } }
                 Section {
                     NavigationLink("동선 저장 기록") {
                         List(store.history.prefix(60)) { h in Button { target = h } label: { VStack(alignment: .leading) { Text(when(h.id)).foregroundStyle(Color.primary); Text(counts(h.state)).font(.caption).foregroundStyle(.secondary) } } }
@@ -30,6 +33,10 @@ struct SettingsView: View {
                     }
                 }
             }.navigationTitle("설정").navigationBarTitleDisplayMode(.inline)
+                .alert("\(reset ?? "") 비밀번호를 초기화할까요?", isPresented: Binding(get: { reset != nil }, set: { if !$0 { reset = nil } }), presenting: reset) { a in
+                    Button("취소", role: .cancel) {}
+                    Button("초기화", role: .destructive) { store.resetPin(a) }
+                } message: { _ in Text("다음 로그인 때 새 비밀번호를 만들게 됩니다.") }
                 .alert("새 비밀번호 4자리", isPresented: $asking) {
                     TextField("숫자 4자리", text: $newPin).keyboardType(.numberPad)
                     Button("취소", role: .cancel) {}
@@ -108,7 +115,7 @@ struct ScheduleView: View {
                             }.contentShape(Rectangle()).onTapGesture { detail = e }
                         }
                     } label: { Text("방문 예정 \(st.count) · 방문완료 \(st.filter { store.seenBy(a, $0.id) }.count)").fontWeight(.medium) }
-                    Button { store.openMap = MapOpen(who: a, day: day); store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("team.map." + a)
+                    Button { store.openMap = MapOpen(who: a, day: day); store.showOnMap(nil) } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("team.map." + a)
                 }
             } header: {
                 HStack(spacing: 6) { Text(a).font(.headline).foregroundStyle(Color.primary); Text((accountRole[a] ?? "") + (a == store.who ? " · 나" : "")).font(.subheadline) }.textCase(nil)
@@ -142,7 +149,7 @@ struct ScheduleView: View {
             .onTapGesture { if selecting { if picked.remove(s.id) == nil { picked.insert(s.id) } } else { detail = e } }
             .swipeActions(edge: .leading) { if !selecting { Button(store.isSeen(s.id) ? "완료 취소" : "방문완료") { store.toggleSeen(s.id) }.tint(.green) } }
             .swipeActions { if !selecting { Button("빼기", role: .destructive) { store.assign([s.id], to: nil) }; Button("미정") { store.assign([s.id], to: "pool") } } }
-            .contextMenu { Button("여러 개 선택") { withAnimation { selecting = true }; picked = [s.id] }; if i > 1 { Button("맨 위로") { store.moveStop(day, i, to: 0) } }; if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; if i < n - 2 { Button("맨 아래로") { store.moveStop(day, i, to: n - 1) } }; Button("지도에서 보기") { store.focus = s.id; store.tab = .map } }
+            .contextMenu { Button("여러 개 선택") { withAnimation { selecting = true }; picked = [s.id] }; if i > 1 { Button("맨 위로") { store.moveStop(day, i, to: 0) } }; if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; if i < n - 2 { Button("맨 아래로") { store.moveStop(day, i, to: n - 1) } }; Button("지도에서 보기") { store.showOnMap(s.id) } }
         }
     }
 }
@@ -164,7 +171,7 @@ struct MeetingEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("제목 (예: Rhoda 저녁)", text: $m.title); if !m.n.isEmpty { LabeledContent("기업", value: m.n); if mapLink && store.loc(store.ex(m.n)) != nil { Button { dismiss(); store.focus = store.ex(m.n).id; store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") } } } }
+                Section { TextField("제목 (예: Rhoda 저녁)", text: $m.title); if !m.n.isEmpty { LabeledContent("기업", value: m.n); if mapLink && store.loc(store.ex(m.n)) != nil { Button { dismiss(); store.showOnMap(store.ex(m.n).id) } label: { Label("지도에서 보기", systemImage: "map") } } } }
                 Section {
                     Picker("날짜", selection: $m.d) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) (\(dayWeek($0)))").tag($0) } }
                     DatePicker("시작", selection: time(\.s), displayedComponents: .hourAndMinute)

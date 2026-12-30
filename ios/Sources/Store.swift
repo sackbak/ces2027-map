@@ -3,6 +3,8 @@ import CryptoKit
 
 let accounts = ["kang", "cha", "yoon"]
 let accountRole = ["kang": "전략", "cha": "투자", "yoon": "실장님"]
+/// 지도로 넘어오기 전 화면
+struct Back: Equatable { let tab: Tab; let company: String? }
 struct MapOpen: Equatable { let who, day: String }
 
 enum Tab: String { case sum, find, big, cal, map }
@@ -29,6 +31,9 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     @Published var teamRoutes: [String: RouteState] = [:]
     @Published var teamSeen: [String: [String: Double]] = [:]
     @Published var openMap: MapOpen?
+    @Published var back: Back?
+    /// 뒤로 왔을 때 다시 여는 기업 정보
+    @Published var reopen: Exhibitor?
     private var teamDay: [String: [String: String]] = [:]
     @Published var ready = false
     @Published var data = Bundled()
@@ -89,6 +94,18 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         loadLocalRoute(); rebuild()
         Task { await sync() }
     }
+    // MARK: 지도로 갔다가 돌아오기
+    func showOnMap(_ id: String?, detail: Bool = false) {
+        if tab != .map { back = Back(tab: tab, company: detail ? id : nil) }
+        if let id { focus = id }
+        tab = .map
+    }
+    func goBack() {
+        guard let b = back else { return }
+        back = nil; tab = b.tab
+        if let c = b.company { Task { try? await Task.sleep(for: .milliseconds(350)); reopen = ex(c) } }
+    }
+
     // MARK: 계정
     private static func hash(_ a: String, _ pin: String) -> String { SHA256.hash(data: Data("ces2027|\(a)|\(pin)".utf8)).map { String(format: "%02x", $0) }.joined() }
     /// 이름으로 쓰던 때 이 폰에 담아둔 동선
@@ -112,6 +129,8 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         return true
     }
     func changePin(_ pin: String) { send(["kind": "pin", "h": Self.hash(who, pin)]); say("비밀번호를 변경했습니다") }
+    /// 팀원이 비밀번호를 잊었을 때. 동선은 그대로
+    func resetPin(_ a: String) { send(["kind": "pin", "for": a, "h": ""]); say("\(a) 비밀번호를 초기화했습니다") }
     var others: [String] { accounts.filter { $0 != who } }
     func routeOf(_ a: String) -> RouteState { a == who ? route : teamRoutes[a] ?? RouteState() }
     func seenBy(_ a: String, _ id: String) -> Bool { a == who ? isSeen(id) : teamSeen[a]?[id] != nil }
@@ -208,7 +227,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
                 let r = RouteState(s); rt[by] = r
                 if by == who { hs.append(RouteSnapshot(id: ts(o), state: r)) }
             case "pin":
-                if let by = o["by"] as? String, accounts.contains(by), let h = o["h"] as? String { pn[by] = h }
+                if let a = o["for"] as? String ?? o["by"] as? String, accounts.contains(a), let h = o["h"] as? String { pn[a] = h.isEmpty ? nil : h }
             case "visit":
                 guard let by = o["by"] as? String, let ids = o["ids"] as? [String] else { continue }
                 let on = o["on"] as? Bool ?? true

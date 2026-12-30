@@ -31,6 +31,8 @@ struct RootView: View {
         }
         .animation(.snappy, value: store.toast)
         .sheet(isPresented: Binding(get: { store.who.isEmpty }, set: { _ in })) { WhoView().interactiveDismissDisabled() }
+        .sheet(item: $store.reopen) { CompanyDetail(e: $0) }
+        .onChange(of: store.tab) { _, t in if t != .map { store.back = nil } }
         .onChange(of: phase) { _, p in if p == .active { Task { await store.sync() } } }
     }
 }
@@ -68,6 +70,7 @@ struct WhoView: View {
                             VStack(spacing: 14) {
                                 Text(prompt).font(.subheadline.weight(.semibold))
                                 HStack(spacing: 18) { ForEach(0..<4, id: \.self) { i in Circle().fill(i < pin.count ? Color.blue : Color(.systemGray4)).frame(width: 15, height: 15) } }
+                                if !fresh { Text("잊었다면 팀원 기기의 설정에서 초기화할 수 있습니다.").font(.caption).foregroundStyle(.secondary) }
                                 if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.red) }
                             }
                             .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()).onTapGesture { typing = true }
