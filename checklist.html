@@ -299,8 +299,8 @@ const dayL=d=>d==='pool'?'미정':d==='all'?'전체':(DAYS.find(x=>x.k===d)||{l:
 function toggleSeen(n){ const k=norm(n); if(SEEN[k]) delete SEEN[k]; else SEEN[k]=Date.now(); localStorage.setItem('seen',JSON.stringify(SEEN)); if(SEEN[k]){ navigator.vibrate&&navigator.vibrate(10); toast('방문 완료',true); } render(); }
 // ---------- shared route ----------
 async function loadRoute(){ try{ const r=await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&gid='+LOG_GID+'&_='+Date.now()); const rows=parseCSV(await r.text()).slice(1); let last=null; const hist=[]; const pn={};
-  const ops=[]; rows.forEach(x=>{ let o; try{o=JSON.parse(x[1]);}catch(e){return;} if(!o) return; if(o.kind==='pin'&&ACCTS[o.by]&&o.h&&(!pn[o.by]||o.ts>=pn[o.by].ts)) pn[o.by]=o; if(o.kind==='listop'||o.kind==='mtg'||o.kind==='base') ops.push(o); if(o.kind==='route3'&&o.by===WHO&&o.state){ hist.push(o); if(!last||o.ts>=last.ts) last=o; } });
-  PINS=pn; PINOK=true;
+  const ops=[]; rows.forEach(x=>{ let o; try{o=JSON.parse(x[1]);}catch(e){return;} if(!o) return; if(o.kind==='pin'){ const a=o.for||o.by; if(ACCTS[a]&&(!pn[a]||o.ts>=pn[a].ts)) pn[a]=o; } if(o.kind==='listop'||o.kind==='mtg'||o.kind==='base') ops.push(o); if(o.kind==='route3'&&o.by===WHO&&o.state){ hist.push(o); if(!last||o.ts>=last.ts) last=o; } });
+  for(const a in pn) if(!pn[a].h) delete pn[a]; PINS=pn; PINOK=true;
   RHIST=hist.sort((a,b)=>b.ts-a.ts);
   const prevK=new Set(OPS.map(o=>o.ts+'|'+o.by)); if(prevK.size){ const nw=ops.filter(o=>o.kind==='listop'&&o.by!==WHO&&!prevK.has(o.ts+'|'+o.by)); if(nw.length){ const o=nw[nw.length-1]; setTimeout(()=>toast(o.by+'님이 '+LNAME[o.l]+' 리스트'+(o.op==='add'?'에 ':'에서 ')+o.n.slice(0,18)+(o.op==='add'?' 추가':' 뺌')+(nw.length>1?' 외 '+(nw.length-1)+'건':'')),300); } }
   OPS=ops; localStorage.setItem('ops3',JSON.stringify(ops)); const have=new Set(ops.map(o=>o.ts+'|'+o.by)); PEND=PEND.filter(o=>!have.has(o.ts+'|'+o.by)&&Date.now()-o.ts<36e5); localStorage.setItem('pend3',JSON.stringify(PEND)); rebuildOps(); const sig=ops.length+':'+(last?last.ts:0); const changed=sig!==loadRoute.sig; loadRoute.sig=sig;
