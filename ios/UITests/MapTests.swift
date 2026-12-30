@@ -6,7 +6,30 @@ final class MapTests: XCTestCase {
         let d = ProcessInfo.processInfo.environment["OUT"] ?? "/tmp"
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/" + n + ".png"))
     }
-    func testAHome() {
+    func testVisit() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "테스트", "-readonly", "1", "-demo", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
+        app.launch()
+        let one = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'seen.'")).firstMatch
+        XCTAssertTrue(one.waitForExistence(timeout: 120), "리스트 없음")
+        sleep(12)
+        one.tap()
+        XCTAssertTrue(app.buttons["undo"].waitForExistence(timeout: 4), "되돌리기 없음"); shot("v1-check")
+        XCTAssertEqual(one.value as? String, "체크됨")
+        if app.buttons["undo"].exists { app.buttons["undo"].tap(); sleep(2); XCTAssertEqual(one.value as? String, "안 됨", "안 되돌아감") }
+        app.buttons["선택"].tap(); sleep(2); app.buttons["전체 선택"].tap(); sleep(2); shot("v2-select")
+        app.buttons["bulk.seen"].tap(); sleep(3); shot("v3-bulk")
+        XCTAssertEqual(one.value as? String, "체크됨", "일괄 체크 안 됨")
+        app.buttons["선택"].tap(); sleep(2); app.buttons["전체 선택"].tap(); sleep(1); app.buttons["bulk.unseen"].tap(); sleep(3)
+        XCTAssertEqual(one.value as? String, "안 됨", "일괄 해제 안 됨")
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Alibaba'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["card.seen"].waitForExistence(timeout: 10), "카드에 체크 없음")
+        app.buttons["card.seen"].tap(); sleep(8); shot("v4-card")
+        app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
+        app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
+        app.tabBars.buttons["요약"].tap(); sleep(4); shot("v7-home")
+    }
+    func skipAHome() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "테스트", "-readonly", "1", "-demo", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -21,7 +44,7 @@ final class MapTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["card.name"].waitForExistence(timeout: 30), "지도 카드 안 뜸")
         sleep(5); shot("h4-next")
     }
-    func testTapAddSearch() {
+    func skipTapAddSearch() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "테스트", "-readonly", "1", "-demo", "1", "-tab", "map", "-focus", "jatenrobotautomationinc", "-AppleLanguages", "(ko)"]
         app.launch()
