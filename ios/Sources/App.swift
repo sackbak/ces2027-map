@@ -43,13 +43,14 @@ struct WhoView: View {
     @State var note = ""
     @State var bring = true
     @State var busy = false
+    @FocusState var at: String?
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("이름", text: $name).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("login.name")
-                    code("비밀번호 숫자 4자리", $pin).accessibilityIdentifier("login.pin")
-                    if fresh { code("비밀번호 한 번 더", $again).accessibilityIdentifier("login.again") }
+                    TextField("이름", text: $name).focused($at, equals: "name").autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("login.name")
+                    code("비밀번호 숫자 4자리", $pin).focused($at, equals: "pin").accessibilityIdentifier("login.pin")
+                    if fresh { code("비밀번호 한 번 더", $again).focused($at, equals: "again").accessibilityIdentifier("login.again") }
                 } footer: {
                     if note.isEmpty { Text("처음이면 사용할 이름과 비밀번호를 정하세요. 이름은 팀원에게 보이며 별명도 괜찮습니다.") } else { Text(note).foregroundStyle(fresh ? Color.blue : Color.red) }
                 }
@@ -67,15 +68,16 @@ struct WhoView: View {
     private func code(_ t: String, _ b: Binding<String>) -> some View {
         SecureField(t, text: Binding(get: { b.wrappedValue }, set: { b.wrappedValue = String($0.filter { $0.isASCII && $0.isNumber }.prefix(4)) })).keyboardType(.numberPad).textContentType(.oneTimeCode)
     }
+    private func move(_ f: String) { Task { try? await Task.sleep(for: .seconds(0.3)); at = f } }
     private func start() async {
         busy = true; await store.sync(); busy = false
         guard store.online else { note = "인터넷 연결을 확인하세요."; return }
         let id = store.find(name)
         if let id, store.pins[id] != nil {
-            if !store.login(id, pin, bring: false) { fresh = false; pin = ""; again = ""; note = "비밀번호가 맞지 않습니다. 처음이라면 이미 있는 이름이니 다른 이름을 쓰세요. 잊었다면 팀원 기기의 설정에서 초기화할 수 있습니다." }
+            if !store.login(id, pin, bring: false) { fresh = false; pin = ""; again = ""; move("pin"); note = "비밀번호가 맞지 않습니다. 처음이라면 이미 있는 이름이니 다른 이름을 쓰세요. 잊었다면 팀원 기기의 설정에서 초기화할 수 있습니다." }
         } else if !fresh {
-            fresh = true; note = id == nil ? "처음 사용하는 이름입니다. 비밀번호를 한 번 더 입력하면 새로 만들어집니다." : "비밀번호가 초기화된 이름입니다. 새 비밀번호를 한 번 더 입력하세요."
-        } else if again != pin { again = ""; note = "두 번호가 다릅니다. 다시 입력하세요." } else { _ = store.login(id ?? Store.clean(name), pin, bring: bring) }
+            fresh = true; move("again"); note = id == nil ? "처음 사용하는 이름입니다. 비밀번호를 한 번 더 입력하면 새로 만들어집니다." : "비밀번호가 초기화된 이름입니다. 새 비밀번호를 한 번 더 입력하세요."
+        } else if again != pin { again = ""; move("again"); note = "두 번호가 다릅니다. 다시 입력하세요." } else { _ = store.login(id ?? Store.clean(name), pin, bring: bring) }
     }
 }
 
