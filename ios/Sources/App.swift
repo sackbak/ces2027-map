@@ -18,11 +18,15 @@ struct RootView: View {
             ScheduleView().tabItem { Label("일정", systemImage: "calendar") }.tag(Tab.cal)
             MapScreen().tabItem { Label("지도", systemImage: "map") }.tag(Tab.map)
         }
-        .overlay(alignment: .top) {
+        .overlay(alignment: .bottom) {
             if !store.toast.isEmpty {
-                Text(store.toast).font(.subheadline.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 11)
-                    .background(.regularMaterial, in: Capsule()).shadow(color: .black.opacity(0.12), radius: 10, y: 3).padding(.top, 6)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                HStack(spacing: 14) {
+                    Text(store.toast).lineLimit(1)
+                    if store.undo != nil { Button("되돌리기") { store.runUndo() }.foregroundStyle(.blue).fixedSize().accessibilityIdentifier("undo") }
+                }
+                .font(.subheadline.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(.regularMaterial, in: Capsule()).shadow(color: .black.opacity(0.16), radius: 10, y: 3).padding(.horizontal, 20).padding(.bottom, 66)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.snappy, value: store.toast)
@@ -62,26 +66,49 @@ struct PriorityTags: View {
         }
     }
 }
-/// 여러 개 골라서 한 번에 담기·빼기
+/// 다녀왔는지 한 번에 체크
+struct SeenButton: View {
+    @EnvironmentObject var store: Store
+    let id: String
+    var body: some View {
+        let on = store.isSeen(id)
+        Button { store.toggleSeen(id) } label: { Check(on: on, color: .green).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel("다녀옴").accessibilityValue(on ? "체크됨" : "안 됨").accessibilityIdentifier("seen." + id)
+    }
+}
+/// 여러 개 골라서 한 번에 담기·빼기·체크
 struct BulkBar: View {
     @EnvironmentObject var store: Store
     @Binding var picked: Set<String>
+    @Binding var selecting: Bool
     var visible: [String]
-    @State var confirm = false
+    @State var ask: (() -> Void)?
+    private var ids: [String] { visible.filter(picked.contains) + picked.subtracting(visible) }
+    private var every: Bool { !visible.isEmpty && visible.allSatisfy(picked.contains) }
     var body: some View {
+        let seen = picked.filter { store.isSeen($0) }.count
         VStack(spacing: 10) {
             HStack {
                 Text(picked.isEmpty ? "기업을 눌러서 골라줘" : "\(picked.count)곳 선택").font(.subheadline.weight(.semibold))
                 Spacer()
-                Button(picked.count == visible.count && !visible.isEmpty ? "전체 해제" : "전체 선택") { picked = picked.count == visible.count ? [] : Set(visible) }.font(.subheadline)
+                Button(every ? "전체 해제" : "전체 선택") { picked = every ? [] : Set(visible) }.font(.subheadline)
             }
             HStack(spacing: 8) {
-                ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayLabel(d)) { go(d) }.tint(dayColor(d)) }
-                Button("빼기", role: .destructive) { confirm = true }
+                Button { let a = ids; run { store.mark(a, true) } } label: { Label("다녀옴", systemImage: "checkmark").frame(maxWidth: .infinity) }.tint(.green).disabled(seen == picked.count).accessibilityIdentifier("bulk.seen")
+                Button { let a = ids; run { store.mark(a, false) } } label: { Text("체크 해제").frame(maxWidth: .infinity) }.tint(.gray).disabled(seen == 0).accessibilityIdentifier("bulk.unseen")
+            }.buttonStyle(.bordered).font(.subheadline.weight(.semibold))
+            HStack(spacing: 8) {
+                ForEach(boothDays + ["pool"], id: \.self) { d in Button { go(d) } label: { Text(dayLabel(d)).frame(maxWidth: .infinity) }.tint(dayColor(d)) }
+                Button(role: .destructive) { go(nil) } label: { Text("빼기").frame(maxWidth: .infinity) }
             }.buttonStyle(.bordered).font(.subheadline.weight(.semibold)).disabled(picked.isEmpty)
         }
         .padding(14).background(.regularMaterial)
-        .confirmationDialog("\(picked.count)곳을 내 동선에서 뺄까? 팀 리스트는 그대로야.", isPresented: $confirm, titleVisibility: .visible) { Button("빼기", role: .destructive) { go(nil) } }
+        .confirmationDialog("\(picked.count)곳을 한 번에 바꿀까?", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) { Button("바꾸기") { ask?() } }
     }
-    private func go(_ d: String?) { store.assign(visible.filter(picked.contains) + picked.subtracting(visible), to: d); picked = [] }
+    private func go(_ d: String?) { let a = ids; run { store.assign(a, to: d) } }
+    /// 너무 많을 때만 한 번 묻고, 끝나면 선택 모드도 닫음
+    private func run(_ f: @escaping () -> Void) {
+        let all = { f(); picked = []; withAnimation { selecting = false } }
+        if picked.count > 30 { ask = all } else { all() }
+    }
 }

@@ -90,7 +90,7 @@ struct CompanyList: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "기업, 분야, 부스")
         .autocorrectionDisabled()
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } } }
-        .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, visible: list.map(\.id)) } }
+        .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: list.map(\.id)) } }
         .sheet(item: $detail) { CompanyDetail(e: $0) }
     }
     private func row(_ e: Exhibitor) -> some View {
@@ -108,6 +108,7 @@ struct CompanyList: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { if selecting { if picked.remove(e.id) == nil { picked.insert(e.id) } } else { detail = e } }
+        .contextMenu { if !selecting { Button("여러 개 선택") { withAnimation { selecting = true }; picked = [e.id] } } }
     }
 }
 
@@ -118,9 +119,9 @@ struct DayMenu: View {
         let d = store.dayOf(e.id)
         Menu {
             ForEach(boothDays + ["pool"], id: \.self) { k in Button { store.assign([e.id], to: k) } label: { if d == k { Label(dayLabel(k), systemImage: "checkmark") } else { Text(dayLabel(k)) } } }
-            if d != nil { Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } }
+            if d != nil { Button(store.isSeen(e.id) ? "다녀옴 체크 해제" : "다녀옴 체크") { store.toggleSeen(e.id) }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } }
         } label: {
-            Text(d.map(dayLabel) ?? "담기").font(.subheadline.weight(.semibold)).foregroundStyle(d.map(dayColor) ?? .blue)
+            HStack(spacing: 4) { if store.isSeen(e.id) { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.green) }; Text(d.map(dayLabel) ?? "담기") }.font(.subheadline.weight(.semibold)).foregroundStyle(d.map(dayColor) ?? .blue)
                 .padding(.horizontal, 13).padding(.vertical, 6).background(Color(.tertiarySystemFill), in: Capsule()).fixedSize()
         }
     }
@@ -138,7 +139,7 @@ struct CompanyDetail: View {
             List {
                 Section {
                     HStack { PriorityTags(e: e); Text(countryKR[e.country] ?? e.country).foregroundStyle(.secondary) }
-                    LabeledContent("구역", value: zoneNames[e.zone] ?? "기타")
+                    LabeledContent("구역", value: store.area(e))
                     LabeledContent("부스") { Text(e.booth.isEmpty ? "미정" : e.booth).multilineTextAlignment(.trailing) }
                     if store.loc(e) != nil { Button { dismiss(); store.focus = e.id; store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") } }
                 }
@@ -148,7 +149,7 @@ struct CompanyDetail: View {
                     }
                     if d != nil {
                         Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) }
-                        Button(store.isSeen(e.id) ? "방문 체크 취소" : "방문 완료로 체크") { store.toggleSeen(e.id) }
+                        Button(store.isSeen(e.id) ? "다녀옴 체크 해제" : "다녀옴 체크") { store.toggleSeen(e.id) }
                     }
                 }
                 if !(t["pt"] ?? "").isEmpty || !(t["y"] ?? "").isEmpty {

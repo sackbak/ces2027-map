@@ -21,14 +21,14 @@ let hallNames: [String: String] = [
     "NN": "웨스트홀 1층", "EE": "웨스트홀 2층 회의실", "RR": "웨스트홀 3층 회의실", "A": "노스홀 1층", "E": "노스홀 2층 회의실", "B": "센트럴홀", "D": "사우스홀 1·2 (1층)", "C": "사우스홀 3 (2층)", "L": "센트럴 플라자",
     "M": "베네시안 1층 유레카파크", "X": "베네시안 2층 A–D홀", "H": "베네시안 3층", "Y": "베네시안 4층", "J": "베네시안 29·30층 스위트", "K": "베네시안 34·35층 스위트", "U": "베네시안 스위트 (방 번호 없음)",
     "F": "퐁텐블로 2층", "FF": "퐁텐블로 2M층", "FFF": "퐁텐블로 3층", "AAA": "퐁텐블로 4층 Foundry", "G": "퐁텐블로 6층", "O": "퐁텐블로 스위트 (방 번호 없음)",
-    "PP": "윈 아래층", "QQ": "윈 위층", "W": "앙코르 회의실", "P": "윈·앙코르 스위트 (방 번호 없음)",
-    "GG": "ARIA 이스트 플라자층", "Z": "ARIA 이스트 1층", "CC": "ARIA 이스트 2층", "DD": "ARIA 이스트 3층", "UU": "ARIA 웨스트 1층", "SS": "ARIA 웨스트 2층", "II": "ARIA 웨스트 3층", "AA": "ARIA 스위트 (방 번호 없음)",
+    "PP": "윈 Lower Level (한 층 아래)", "QQ": "윈 Upper Level (카지노 층)", "W": "앙코르 회의실", "P": "윈·앙코르 스위트 (방 번호 없음)",
+    "GG": "ARIA 이스트 Plaza Level", "Z": "ARIA 이스트 1층", "CC": "ARIA 이스트 2층", "DD": "ARIA 이스트 3층", "UU": "ARIA 웨스트 1층", "SS": "ARIA 웨스트 2층", "II": "ARIA 웨스트 3층", "AA": "ARIA 스위트 (방 번호 없음)",
     "JJ": "Vdara 회의실", "BB": "Vdara 스위트 (방 번호 없음)", "YY": "코스모폴리탄 회의실", "ZZ": "코스모폴리탄 스위트 (방 번호 없음)", "MM": "벨라지오 스위트 (방 번호 없음)", "N": "웨스트게이트 스위트 (방 번호 없음)", "TT": "리조트월드 스위트 (방 번호 없음)"]
 /// 오른쪽 층 버튼 글자
 let floorTabs: [String: String] = [
     "NN": "1F", "EE": "2F", "RR": "3F", "A": "1F", "E": "2F", "D": "1F", "C": "2F",
-    "M": "1F", "X": "2F", "H": "3F", "Y": "4F", "J": "29F", "K": "34F", "U": "기타", "F": "2F", "FF": "2M", "FFF": "3F", "AAA": "4F", "G": "6F", "O": "기타",
-    "PP": "아래", "QQ": "위", "GG": "광장", "Z": "1F", "CC": "2F", "DD": "3F", "UU": "1F", "SS": "2F", "II": "3F"]
+    "M": "1F", "X": "2F", "H": "3F", "Y": "4F", "J": "29F", "K": "34F", "U": "스위트", "F": "2F", "FF": "2M", "FFF": "3F", "AAA": "4F", "G": "6F", "O": "스위트",
+    "PP": "Lower", "QQ": "Upper", "GG": "Plaza", "Z": "1F", "CC": "2F", "DD": "3F", "UU": "1F", "SS": "2F", "II": "3F"]
 private func rgb(_ v: UInt) -> UIColor { UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
 private func col(_ l: UInt, _ d: UInt) -> Color { Color(UIColor { $0.userInterfaceStyle == .dark ? rgb(d) : rgb(l) }) }
 private let cLand = col(0xE9ECF1, 0x111214), cFloor = col(0xFFFFFF, 0x1F2023), cWall = col(0xAEB6C2, 0x55595F), cBooth = col(0xD3DFF0, 0x36445A), cEmpty = col(0xF4F5F7, 0x27282B), cEmptyLine = col(0xE1E4E9, 0x34363A)
@@ -114,7 +114,7 @@ struct MapScreen: View {
                 }
             }
             let name = hallNames[hall] ?? ""
-            if venue.builds.count == 1 || name.contains("회의실") || name.contains("스위트") {
+            if venue.builds.count == 1 || name.contains("회의실") || name.contains("스위트") || name.contains("Level") {
                 Text(name).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 5).background(.regularMaterial, in: Capsule()).allowsHitTesting(false)
             }
         }.padding(.horizontal, 10).padding(.top, 9).frame(maxWidth: .infinity, alignment: .leading)
@@ -393,6 +393,13 @@ struct MapScreen: View {
             HStack(spacing: 14) {
                 Text(e.name).font(.headline).lineLimit(1).accessibilityIdentifier("card.name")
                 Spacer(minLength: 0)
+                if on != nil {
+                    let s = store.isSeen(e.id)
+                    Button { store.toggleSeen(e.id) } label: {
+                        HStack(spacing: 4) { Image(systemName: s ? "checkmark.circle.fill" : "circle"); Text("다녀옴") }.font(.subheadline.weight(.semibold)).fixedSize()
+                            .foregroundStyle(s ? Color.green : Color.secondary)
+                    }.buttonStyle(.plain).accessibilityIdentifier("card.seen").accessibilityValue(s ? "체크됨" : "안 됨")
+                }
                 Button { detail = e } label: { Image(systemName: "info.circle") }.accessibilityLabel("정보 보기")
                 Button { sel = nil } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel("닫기")
             }
@@ -429,7 +436,7 @@ struct MapScreen: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) { route }.padding(.bottom, 16)
             }.scrollDismissesKeyboard(.immediately)
-            if selecting { BulkBar(picked: $picked, visible: stops.map(\.id)) }
+            if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id)) }
         }
         .frame(height: H * panel).frame(maxWidth: .infinity)
         .background(Color(.systemBackground), in: UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18)).shadow(color: .black.opacity(0.12), radius: 10, y: -2)
@@ -479,11 +486,11 @@ struct MapScreen: View {
                 HStack(spacing: 5) { PriorityTags(e: e); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1); if store.loc(e) == nil { Text("지도에 없음").font(.caption2.weight(.semibold)).foregroundStyle(.orange).fixedSize() } }
             }
             Spacer(minLength: 0)
-            if i != nil { if !selecting { Button { store.toggleSeen(e.id) } label: { Check(on: on, color: .green) }.buttonStyle(.plain) } }
+            if i != nil { if !selecting { SeenButton(id: e.id).padding(.trailing, -7) } }
             else { Button { store.assign([e.id], to: here ? nil : day) } label: { Image(systemName: here ? "checkmark.circle.fill" : "plus.circle.fill").font(.title2).foregroundStyle(here ? .green : .blue) }.buttonStyle(.plain) }
         }
         .padding(.horizontal, 16).padding(.vertical, 9).background(sel == e.id ? Color.blue.opacity(0.09) : .clear).contentShape(Rectangle())
         .onTapGesture { if selecting && i != nil { if picked.remove(e.id) == nil { picked.insert(e.id) } } else if sel == e.id && i != nil { detail = e } else { show(e.id) } }
-        .contextMenu { Button("정보 보기") { detail = e }; if i != nil { Button("미정으로") { store.assign([e.id], to: "pool") }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } } }
+        .contextMenu { Button("정보 보기") { detail = e }; if i != nil { Button(on ? "체크 해제" : "다녀옴 체크") { store.toggleSeen(e.id) }; Button("여러 개 선택") { withAnimation { selecting = true }; picked = [e.id] }; Button("미정으로") { store.assign([e.id], to: "pool") }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } } }
     }
 }

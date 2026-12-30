@@ -63,7 +63,7 @@ struct ScheduleView: View {
                     if !selecting { Menu { Button { var m = Meeting(); m.d = day; m.who = store.who; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 { Button { store.reoptimize(day) } label: { Label("추천 순서로 다시 짜기", systemImage: "arrow.triangle.swap") } } } label: { Image(systemName: "plus") } }
                 }
             }
-            .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, visible: stops.map(\.id)) } }
+            .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id)) } }
             .onChange(of: day) { selecting = false; picked = [] }
             .onChange(of: store.today) { day = store.today }
             .onChange(of: store.calDay) { openDay() }
@@ -90,14 +90,16 @@ struct ScheduleView: View {
             }.listRowBackground(Color.pink.opacity(0.08)).contentShape(Rectangle()).onTapGesture { meeting = m }
         case .stop(let i, let s, let e):
             HStack(spacing: 12) {
-                if selecting { Check(on: picked.contains(s.id)) } else { Button { store.toggleSeen(s.id) } label: { Check(on: store.isSeen(s.id), color: .green) }.buttonStyle(.plain) }
+                if selecting { Check(on: picked.contains(s.id)) }
                 VStack(alignment: .leading, spacing: 3) { Text("\(i + 1). \(e.name)").lineLimit(1).foregroundStyle(store.isSeen(s.id) ? .secondary : .primary); Text(store.place(e)).font(.caption).foregroundStyle(.secondary) }
                 Spacer(minLength: 0)
+                if !selecting { SeenButton(id: s.id).padding(.vertical, -6).padding(.trailing, -7) }
             }
             .contentShape(Rectangle())
             .onTapGesture { if selecting { if picked.remove(s.id) == nil { picked.insert(s.id) } } else { detail = e } }
+            .swipeActions(edge: .leading) { if !selecting { Button(store.isSeen(s.id) ? "체크 해제" : "다녀옴") { store.toggleSeen(s.id) }.tint(.green) } }
             .swipeActions { if !selecting { Button("빼기", role: .destructive) { store.assign([s.id], to: nil) }; Button("미정") { store.assign([s.id], to: "pool") } } }
-            .contextMenu { if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; Button("지도에서 보기") { store.focus = s.id; store.tab = .map } }
+            .contextMenu { Button("여러 개 선택") { withAnimation { selecting = true }; picked = [s.id] }; if i > 1 { Button("맨 위로") { store.moveStop(day, i, to: 0) } }; if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; if i < n - 2 { Button("맨 아래로") { store.moveStop(day, i, to: n - 1) } }; Button("지도에서 보기") { store.focus = s.id; store.tab = .map } }
         }
     }
 }

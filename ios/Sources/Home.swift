@@ -109,9 +109,16 @@ struct SummaryView: View {
                     Text(s.n).font(.headline).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Text(dayLabel(d) + " · " + store.place(store.ex(s.n))).font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                    if dayGap <= 0 { Color.clear.frame(height: 32) }
                 } else { Text("담아둔 곳 없음").font(.subheadline).foregroundStyle(.secondary) }
             }
         }.buttonStyle(.plain).accessibilityIdentifier("home.next")
+        .overlay(alignment: .bottom) {
+            if dayGap <= 0, let n = nextStop {
+                Button { store.mark([n.1.id], true) } label: { Label("다녀옴", systemImage: "checkmark").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 7).background(Color.blue.opacity(0.12), in: Capsule()).contentShape(Capsule()) }
+                    .buttonStyle(.plain).foregroundStyle(.blue).padding(14)
+            }
+        }
     }
     private var meetCard: some View {
         Button { store.calDay = nextMeeting?.d; store.tab = .cal } label: {

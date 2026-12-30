@@ -23,6 +23,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     @Published var history: [RouteSnapshot] = []
     @Published var seen: [String: Double] = UserDefaults.standard.dictionary(forKey: "seen") as? [String: Double] ?? [:]
     @Published var toast = ""
+    @Published var undo: (() -> Void)?
     @Published var online = true
     @Published var focus: String? = UserDefaults.standard.string(forKey: "focus")
     @Published var lastSync: Date?
@@ -65,7 +66,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         }
     }
     func setWho(_ n: String) {
-        saveTask?.cancel()
+        saveTask?.cancel(); undo = nil; toast = ""
         who = n; UserDefaults.standard.set(n, forKey: "who")
         loaded = false; dirty = false
         loadLocalRoute(); rebuild()
@@ -202,9 +203,14 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         for d in dayKeys where route.days[d]?.contains(where: { $0.id == id }) == true { return d }
         return route.pool.contains { $0.id == id } ? "pool" : nil
     }
+    /// 윈은 층이 갈려서 층 이름까지
+    func area(_ e: Exhibitor) -> String {
+        if e.zone == "WY", let h = loc(e)?.hall { if h == "PP" { return "윈 Lower Level" }; if h == "QQ" { return "윈 Upper Level" } }
+        return zoneNames[e.zone] ?? "기타"
+    }
     func place(_ e: Exhibitor) -> String {
         let b = e.booth.split(separator: ",").first.map(String.init) ?? ""
-        return [zoneNames[e.zone] ?? "기타", b].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [area(e), b].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     func loc(_ e: Exhibitor) -> Loc? {
         var other: Loc?
@@ -221,18 +227,29 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     func meetings(on d: String) -> [Meeting] { meetings.filter { $0.d == d } }
 
     // MARK: actions
-    func say(_ s: String) {
-        toast = s; toastTask?.cancel()
-        toastTask = Task { try? await Task.sleep(for: .seconds(2)); if !Task.isCancelled { toast = "" } }
+    func say(_ s: String, undo u: (() -> Void)? = nil) {
+        toast = s; undo = u; toastTask?.cancel()
+        toastTask = Task { try? await Task.sleep(for: .seconds(u == nil ? 2 : 5)); if !Task.isCancelled { toast = ""; undo = nil } }
     }
-    func toggleSeen(_ id: String) {
-        if seen[id] == nil { seen[id] = nowMS() } else { seen[id] = nil }
+    func runUndo() { let u = undo; undo = nil; u?(); say("되돌렸어") }
+    /// 다녀옴 체크·해제. 여러 곳 한 번에
+    func mark(_ ids: [String], _ on: Bool) {
+        let old = seen, change = ids.filter { isSeen($0) != on }
+        guard let one = change.first else { return }
+        for id in change { if on { seen[id] = nowMS() } else { seen[id] = nil } }
         UserDefaults.standard.set(seen, forKey: "seen")
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        say((change.count == 1 ? ex(one).name : "\(change.count)곳") + (on ? " 다녀옴" : " 체크 해제")) { [weak self] in
+            self?.seen = old; UserDefaults.standard.set(old, forKey: "seen")
+        }
     }
+    func toggleSeen(_ id: String) { mark([id], !isSeen(id)) }
+    private func back(_ old: RouteState) -> () -> Void { { [weak self] in self?.route = old; self?.saveRoute() } }
     /// day: d5·d6·d7·pool, nil이면 동선에서 빼기
     func assign(_ ids: [String], to day: String?) {
         let set = Set(ids)
         guard !set.isEmpty else { return }
+        let old = route
         for d in dayKeys { route.days[d]?.removeAll { set.contains($0.id) } }
         route.pool.removeAll { set.contains($0.id) }
         if let day {
@@ -240,14 +257,18 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
             if day == "pool" { route.pool += new } else { route.days[day, default: []] += new; optimize(day) }
         }
         saveRoute()
-        say(day == nil ? "\(ids.count)곳 동선에서 뺐어" : "\(ids.count)곳 \(dayLabel(day!))에 담았어")
+        say(day == nil ? "\(ids.count)곳 동선에서 뺐어" : "\(ids.count)곳 \(dayLabel(day!))에 담았어", undo: back(old))
     }
-    func reoptimize(_ d: String) { optimize(d); saveRoute(); say("추천 순서로 다시 짰어") }
+    func reoptimize(_ d: String) { let old = route; optimize(d); saveRoute(); say("추천 순서로 다시 짰어", undo: back(old)) }
     func shift(_ d: String, _ i: Int, _ by: Int) {
         guard var a = route.days[d], a.indices.contains(i), a.indices.contains(i + by) else { return }
         a.swapAt(i, i + by); route.days[d] = a; saveRoute()
     }
-    func restore(_ s: RouteSnapshot) { route = s.state; saveRoute(); say("되돌렸어") }
+    func moveStop(_ d: String, _ i: Int, to j: Int) {
+        guard var a = route.days[d], a.indices.contains(i), a.indices.contains(j) else { return }
+        let old = route, x = a.remove(at: i); a.insert(x, at: j); route.days[d] = a; saveRoute(); say("순서 옮겼어", undo: back(old))
+    }
+    func restore(_ s: RouteSnapshot) { let old = route; route = s.state; saveRoute(); say("그때 동선으로 바꿨어", undo: back(old)) }
     func setList(_ k: String, _ e: Exhibitor, _ on: Bool) { send(["kind": "listop", "l": k, "n": e.name, "op": on ? "add" : "rm"]) }
     func save(_ m: Meeting) { send(["kind": "mtg", "op": "set", "m": m.json]); say("미팅 저장") }
     func delete(_ m: Meeting) { send(["kind": "mtg", "op": "del", "m": ["id": m.id]]) }
