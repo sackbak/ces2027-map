@@ -4,7 +4,7 @@ enum Filter: Hashable {
     case all, mine, strategy, invest, top, unseen, country(String), zone(String), tag(String), field(String)
     var label: String {
         switch self {
-        case .all: "전체"; case .mine: "내 동선"; case .strategy: "전략"; case .invest: "투자"; case .top: "우선순위 상"; case .unseen: "안 가본 곳"
+        case .all: "전체"; case .mine: "내 동선"; case .strategy: "전략"; case .invest: "투자"; case .top: "우선순위 상"; case .unseen: "미방문"
         case .country(let c): countryKR[c] ?? c
         case .zone(let z): zoneNames[z] ?? z
         case .tag(let t): t
@@ -35,6 +35,7 @@ struct CompanyList: View {
             : [.all, .strategy, .invest, .top, .mine, .unseen, .country("South Korea"), .country("United States"), .country("China"), .tag("로보틱스"), .tag("물류"), .tag("혁신상")]
     }
     private var current: Filter { filter ?? initial }
+    private var fillKey: String? { switch current { case .strategy: "s"; case .invest: "i"; default: nil } }
     private func match(_ e: Exhibitor) -> Bool {
         switch current {
         case .all: true
@@ -77,6 +78,9 @@ struct CompanyList: View {
                     }
                 }.scrollClipDisabled().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } footer: { Text("\(list.count)곳") }
+            if let k = fillKey, !selecting, query.isEmpty, store.ready {
+                Section { FillMenu(lists: [k], title: "내 동선에 한 번에 담기") }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
             if big {
                 ForEach(fieldOrder, id: \.self) { f in
                     let g = list.filter { store.info($0)["f"] == f }
@@ -85,7 +89,7 @@ struct CompanyList: View {
             } else { Section { ForEach(list) { row($0) } } }
         }
         .listSectionSpacing(.compact)
-        .overlay { if store.ready && list.isEmpty { ContentUnavailableView("조건에 맞는 기업이 없어", systemImage: "magnifyingglass") } else if !store.ready { ProgressView() } }
+        .overlay { if store.ready && list.isEmpty { ContentUnavailableView("조건에 맞는 기업 없음", systemImage: "magnifyingglass") } else if !store.ready { ProgressView() } }
         .navigationTitle(heading)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "기업, 분야, 부스")
         .autocorrectionDisabled()
@@ -119,7 +123,7 @@ struct DayMenu: View {
         let d = store.dayOf(e.id)
         Menu {
             ForEach(boothDays + ["pool"], id: \.self) { k in Button { store.assign([e.id], to: k) } label: { if d == k { Label(dayLabel(k), systemImage: "checkmark") } else { Text(dayLabel(k)) } } }
-            if d != nil { Button(store.isSeen(e.id) ? "다녀옴 체크 해제" : "다녀옴 체크") { store.toggleSeen(e.id) }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } }
+            if d != nil { Button(store.isSeen(e.id) ? "방문완료 취소" : "방문완료") { store.toggleSeen(e.id) }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } }
         } label: {
             HStack(spacing: 4) { if store.isSeen(e.id) { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.green) }; Text(d.map(dayLabel) ?? "담기") }.font(.subheadline.weight(.semibold)).foregroundStyle(d.map(dayColor) ?? .blue)
                 .padding(.horizontal, 13).padding(.vertical, 6).background(Color(.tertiarySystemFill), in: Capsule()).fixedSize()
@@ -149,34 +153,34 @@ struct CompanyDetail: View {
                     }
                     if d != nil {
                         Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) }
-                        Button(store.isSeen(e.id) ? "다녀옴 체크 해제" : "다녀옴 체크") { store.toggleSeen(e.id) }
+                        Button(store.isSeen(e.id) ? "방문완료 취소" : "방문완료") { store.toggleSeen(e.id) }
                     }
                 }
                 if !(t["pt"] ?? "").isEmpty || !(t["y"] ?? "").isEmpty {
-                    Section("볼 포인트") {
+                    Section("주목 포인트") {
                         if let p = t["pt"], !p.isEmpty { Text(p) }
                         let m = ["y", "p", "g"].compactMap { t[$0] }.filter { !$0.isEmpty }.joined(separator: " · ")
                         if !m.isEmpty { Text(m).font(.subheadline).foregroundStyle(.secondary) }
                     }
                 }
-                Section("팀 리스트 (같이 봄)") {
+                Section("팀 리스트 (공유)") {
                     ForEach([("s", "전략 리스트"), ("i", "투자 리스트")], id: \.0) { k, l in
                         Toggle(l, isOn: Binding(get: { store.onList(k, e) }, set: { on in if on { store.setList(k, e, true) } else { removing = k } }))
                     }
                 }
                 if !store.mates(e.id).isEmpty {
-                    Section("다른 팀원") { ForEach(store.mates(e.id), id: \.who) { m in LabeledContent(m.who, value: m.text == "다녀옴" ? m.text : m.text == "미정" ? "담아둠 (날짜 미정)" : m.text + " 방문 예정") } }
+                    Section("다른 팀원") { ForEach(store.mates(e.id), id: \.who) { m in LabeledContent(m.who, value: m.text == "방문완료" ? m.text : m.text == "미정" ? "날짜 미정" : m.text + " 방문 예정") } }
                 }
                 Section("미팅") {
                     ForEach(store.meetings.filter { !$0.n.isEmpty && norm($0.n) == e.id }) { m in Button { meeting = m } label: { LabeledContent(m.title, value: "\(dayLabel(m.d)) \(m.s)") }.foregroundStyle(.primary) }
-                    Button { var m = Meeting(); m.n = e.name; m.title = e.name + " 미팅"; m.place = store.place(e); m.att = [store.who]; if let d, d != "pool" { m.d = d }; meeting = m } label: { Label("미팅 잡기", systemImage: "plus") }
+                    Button { var m = Meeting(); m.n = e.name; m.title = e.name + " 미팅"; m.place = store.place(e); m.att = [store.who]; if let d, d != "pool" { m.d = d }; meeting = m } label: { Label("미팅 추가", systemImage: "plus") }
                 }
                 if !e.intro.isEmpty { Section("소개") { Text(e.intro) } }
                 if !e.cats.isEmpty { Section("분야") { Text(e.cats.replacingOccurrences(of: ";", with: " ·")).font(.subheadline).foregroundStyle(.secondary) } }
             }
             .navigationTitle(e.name).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
-            .confirmationDialog("팀 전체 화면에서 빠져. 변경 기록에 남아.", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { k in Button("리스트에서 빼기", role: .destructive) { store.setList(k, e, false) } }
+            .confirmationDialog("팀 리스트에서 제외됩니다. 변경 기록은 남습니다.", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { k in Button("리스트에서 빼기", role: .destructive) { store.setList(k, e, false) } }
             .sheet(item: $meeting) { MeetingEditor(m: $0) }
         }
     }

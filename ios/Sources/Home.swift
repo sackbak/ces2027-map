@@ -56,6 +56,10 @@ struct SummaryView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     hero
+                    if store.ready && store.route.count == 0 {
+                        let k = store.who == "kang" ? ["s"] : store.who == "cha" ? ["i"] : ["s", "i"]
+                        FillMenu(lists: k, title: k.count > 1 ? "전략·투자 리스트로 동선 채우기" : k[0] == "s" ? "전략 리스트로 동선 채우기" : "투자 리스트로 동선 채우기")
+                    }
                     HStack(spacing: 12) { stopCard; meetCard }.fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 12) { listCard("s", "전략", .strategy); listCard("i", "투자", .invest) }.fixedSize(horizontal: false, vertical: true)
                     fields
@@ -105,18 +109,18 @@ struct SummaryView: View {
             store.tab = .map
         } label: {
             card {
-                title("다음 볼 곳", "mappin.and.ellipse")
+                title("다음 방문", "mappin.and.ellipse")
                 if let (d, s) = nextStop {
                     Text(s.n).font(.headline).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Text(dayLabel(d) + " · " + store.place(store.ex(s.n))).font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
                     if dayGap <= 0 { Color.clear.frame(height: 32) }
-                } else { Text("담아둔 곳 없음").font(.subheadline).foregroundStyle(.secondary) }
+                } else { Text("담은 곳 없음").font(.subheadline).foregroundStyle(.secondary) }
             }
         }.buttonStyle(.plain).accessibilityIdentifier("home.next")
         .overlay(alignment: .bottom) {
             if dayGap <= 0, let n = nextStop {
-                Button { store.mark([n.1.id], true) } label: { Label("다녀옴", systemImage: "checkmark").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 7).background(Color.blue.opacity(0.12), in: Capsule()).contentShape(Capsule()) }
+                Button { store.mark([n.1.id], true) } label: { Label("방문완료", systemImage: "checkmark").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 7).background(Color.blue.opacity(0.12), in: Capsule()).contentShape(Capsule()) }
                     .buttonStyle(.plain).foregroundStyle(.blue).padding(14)
             }
         }
@@ -130,7 +134,7 @@ struct SummaryView: View {
                     Spacer(minLength: 0)
                     Text(m.title).font(.subheadline.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1)
                     if !m.place.isEmpty { Text(m.place).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                } else { Text("잡힌 미팅 없음").font(.subheadline).foregroundStyle(.secondary) }
+                } else { Text("예정된 미팅 없음").font(.subheadline).foregroundStyle(.secondary) }
             }
         }.buttonStyle(.plain).accessibilityIdentifier("home.meeting")
     }

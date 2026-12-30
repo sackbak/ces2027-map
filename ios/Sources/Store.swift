@@ -111,14 +111,14 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         }
         return true
     }
-    func changePin(_ pin: String) { send(["kind": "pin", "h": Self.hash(who, pin)]); say("비번 바꿨어") }
+    func changePin(_ pin: String) { send(["kind": "pin", "h": Self.hash(who, pin)]); say("비밀번호를 변경했습니다") }
     var others: [String] { accounts.filter { $0 != who } }
     func routeOf(_ a: String) -> RouteState { a == who ? route : teamRoutes[a] ?? RouteState() }
     func seenBy(_ a: String, _ id: String) -> Bool { a == who ? isSeen(id) : teamSeen[a]?[id] != nil }
     /// 다른 사람이 이 기업에 가는지
     func mates(_ id: String) -> [(who: String, text: String)] {
         others.compactMap { a in
-            if teamSeen[a]?[id] != nil { return (a, "다녀옴") }
+            if teamSeen[a]?[id] != nil { return (a, "방문완료") }
             return teamDay[a]?[id].map { (a, dayLabel($0)) }
         }
     }
@@ -241,7 +241,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         var x = o; x["by"] = who.isEmpty ? "?" : who; x["ts"] = max(nowMS(), (pending.map(ts).max() ?? 0) + 1)
         pending.append(x); Self.write("pending", pending); rebuild()
         let msg = x
-        Task { if !(await post(msg)) { say("오프라인이야. 연결되면 자동으로 공유돼") } }
+        Task { if !(await post(msg)) { say("오프라인 · 연결되면 자동 공유") } }
     }
     private func saveRoute() {
         localTS = nowMS(); dirty = true
@@ -302,14 +302,14 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         toast = s; undo = u; toastTask?.cancel()
         toastTask = Task { try? await Task.sleep(for: .seconds(u == nil ? 2 : readonly ? 90 : 6)); if !Task.isCancelled { toast = ""; undo = nil } }
     }
-    func runUndo() { let u = undo; undo = nil; u?(); say("되돌렸어") }
-    /// 다녀옴 체크·해제. 여러 곳 한 번에
+    func runUndo() { let u = undo; undo = nil; u?(); say("되돌렸습니다") }
+    /// 방문완료·해제. 여러 곳 한 번에
     func mark(_ ids: [String], _ on: Bool) {
         let change = ids.filter { isSeen($0) != on }
         guard let one = change.first else { return }
         visit(change, on)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        say((change.count == 1 ? ex(one).name : "\(change.count)곳") + (on ? " 다녀옴" : " 체크 해제")) { [weak self] in self?.visit(change, !on) }
+        say((change.count == 1 ? ex(one).name : "\(change.count)곳") + (on ? " 방문완료" : " 완료 취소")) { [weak self] in self?.visit(change, !on) }
     }
     private func visit(_ ids: [String], _ on: Bool) {
         for k in stride(from: 0, to: ids.count, by: 40) { send(["kind": "visit", "ids": Array(ids[k..<min(k + 40, ids.count)]), "on": on]) }
@@ -328,20 +328,20 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
             if day == "pool" { route.pool += new } else { route.days[day, default: []] += new; optimize(day) }
         }
         saveRoute()
-        say(day == nil ? "\(ids.count)곳 동선에서 뺐어" : "\(ids.count)곳 \(dayLabel(day!))에 담았어", undo: back(old))
+        say(day == nil ? "\(ids.count)곳 제외" : "\(ids.count)곳 \(dayLabel(day!))에 추가", undo: back(old))
     }
-    func reoptimize(_ d: String) { let old = route; optimize(d); saveRoute(); say("추천 순서로 다시 짰어", undo: back(old)) }
+    func reoptimize(_ d: String) { let old = route; optimize(d); saveRoute(); say("추천 순서로 정렬했습니다", undo: back(old)) }
     func shift(_ d: String, _ i: Int, _ by: Int) {
         guard var a = route.days[d], a.indices.contains(i), a.indices.contains(i + by) else { return }
         a.swapAt(i, i + by); route.days[d] = a; saveRoute()
     }
     func moveStop(_ d: String, _ i: Int, to j: Int) {
         guard var a = route.days[d], a.indices.contains(i), a.indices.contains(j) else { return }
-        let old = route, x = a.remove(at: i); a.insert(x, at: j); route.days[d] = a; saveRoute(); say("순서 옮겼어", undo: back(old))
+        let old = route, x = a.remove(at: i); a.insert(x, at: j); route.days[d] = a; saveRoute(); say("순서를 변경했습니다", undo: back(old))
     }
-    func restore(_ s: RouteSnapshot) { let old = route; route = s.state; saveRoute(); say("그때 동선으로 바꿨어", undo: back(old)) }
+    func restore(_ s: RouteSnapshot) { let old = route; route = s.state; saveRoute(); say("이전 동선으로 되돌렸습니다", undo: back(old)) }
     func setList(_ k: String, _ e: Exhibitor, _ on: Bool) { send(["kind": "listop", "l": k, "n": e.name, "op": on ? "add" : "rm"]) }
-    func save(_ m: Meeting) { send(["kind": "mtg", "op": "set", "m": m.json]); say("미팅 저장") }
+    func save(_ m: Meeting) { send(["kind": "mtg", "op": "set", "m": m.json]); say("미팅을 저장했습니다") }
     func delete(_ m: Meeting) { send(["kind": "mtg", "op": "del", "m": ["id": m.id]]) }
 
     // MARK: route
@@ -405,14 +405,19 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         }
         route.days[d] = best
     }
-    func recommend(_ lists: [String]) {
-        func pr(_ e: Exhibitor) -> Double {
-            lists.map { k in
-                switch info(e)[k] { case "상": return 0; case "중": return 1; case "하": return 2; default: return onList(k, e) ? 1.5 : 9 }
-            }.min() ?? 9
-        }
+    private func grade(_ e: Exhibitor, _ lists: [String]) -> Double {
+        lists.filter { onList($0, e) }.map { k -> Double in
+            switch info(e)[k] { case "상": return 0; case "중": return 1; case "하": return 2; default: return 1.5 }
+        }.min() ?? 9
+    }
+    /// 아직 안 담은 곳 수. 0 상, 1 상·중, 2 전체
+    func fillCount(_ lists: [String], _ upTo: Double) -> Int { let have = Set(route.all.map(\.id)); return data.ex.filter { grade($0, lists) <= upTo && !have.contains($0.id) && !isSeen($0.id) }.count }
+    /// 리스트를 한 번에 담고 날짜를 나눔. 이미 담은 곳은 그대로
+    func recommend(_ lists: [String], upTo: Double = 2) {
+        func pr(_ e: Exhibitor) -> Double { grade(e, lists) }
+        let old = route
         let have = Set(route.all.map(\.id))
-        let cand = data.ex.filter { e in lists.contains { onList($0, e) } && !have.contains(e.id) && !isSeen(e.id) }.map { ($0, pr($0)) }.filter { $0.1 <= 2 }.sorted { $0.1 < $1.1 }
+        let cand = data.ex.filter { e in lists.contains { onList($0, e) } && !have.contains(e.id) && !isSeen(e.id) }.map { ($0, pr($0)) }.filter { $0.1 <= upTo }.sorted { $0.1 < $1.1 }
         for (e, p) in cand {
             let s = Stop(n: e.name, dur: p == 0 ? 20 : p <= 1.5 ? 12 : 8)
             if ["LW", "LN", "LC", "LS"].contains(e.zone), route.days["d6"]!.count < 30 { route.days["d6"]!.append(s) }
@@ -428,6 +433,8 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
                 route.pool.append(route.days[d]!.remove(at: i)); optimize(d)
             }
         }
-        saveRoute(); say("추천 동선을 채웠어")
+        saveRoute()
+        func add(_ a: [Stop]?) -> Int { (a ?? []).filter { !have.contains($0.id) }.count }
+        say("1/6 \(add(route.days["d6"]))곳 · 1/7 \(add(route.days["d7"]))곳 · 미정 \(add(route.pool))곳 추가", undo: back(old))
     }
 }

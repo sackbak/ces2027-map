@@ -48,7 +48,7 @@ struct MapScreen: View {
     @State var selecting = false
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
-    /// 다른 사람 동선 보는 중. 수정 안 됨
+    /// 다른 사람 동선. 수정 안 됨
     @State var them: String?
 
     private var rt: RouteState { store.routeOf(them ?? store.who) }
@@ -354,7 +354,7 @@ struct MapScreen: View {
         if let n = near.first { spot = nil; sel = n.0.id; insets(hall); if let l = selLoc { cam.reveal(l.rect) }; return }
         if let i = hit { choose(H, i); return }
         if let b = H.booths.first(where: { $0.rect.contains(w) && $0.ex < 0 }), b.rect.width * s > 24 {
-            store.say(b.label.first?.isNumber == true ? "\(b.label) · 아직 업체가 안 올라온 빈 부스" : "\(b.label) · 업체 부스가 아닌 방")
+            store.say(b.label.first?.isNumber == true ? "\(b.label) · 빈 부스 (업체 미정)" : "\(b.label) · 업체 부스 아님")
         }
         sel = nil
     }
@@ -367,7 +367,7 @@ struct MapScreen: View {
         query = ""; typing = false; spot = nil
         if panel > 0.6 { withAnimation(.snappy) { panel = 0.4 } }
         sel = id
-        guard let l = store.loc(store.ex(id)) else { store.say("부스 번호가 없어서 지도에 표시 못 해 · " + store.place(store.ex(id))); return }
+        guard let l = store.loc(store.ex(id)) else { store.say("부스 번호 미정 · " + store.place(store.ex(id))); return }
         if l.hall != hall { openHall(l.hall) } else { insets(hall) }
         zoomTo(l, true)
     }
@@ -413,7 +413,7 @@ struct MapScreen: View {
                 if on != nil {
                     let s = isSeen(e.id)
                     Button { store.toggleSeen(e.id) } label: {
-                        HStack(spacing: 4) { Image(systemName: s ? "checkmark.circle.fill" : "circle"); Text("다녀옴") }.font(.subheadline.weight(.semibold)).fixedSize()
+                        HStack(spacing: 4) { Image(systemName: s ? "checkmark.circle.fill" : "circle"); Text("방문완료") }.font(.subheadline.weight(.semibold)).fixedSize()
                             .foregroundStyle(s ? Color.green : Color.secondary)
                     }.buttonStyle(.plain).accessibilityIdentifier("card.seen").accessibilityValue(s ? "체크됨" : "안 됨")
                 }
@@ -421,7 +421,7 @@ struct MapScreen: View {
                 Button { sel = nil } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel("닫기")
             }
             HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 3) { HStack(spacing: 5) { PriorityTags(e: e) }; Text(store.loc(e) == nil && spot == nil ? "지도에 없음" : store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                VStack(alignment: .leading, spacing: 3) { HStack(spacing: 5) { PriorityTags(e: e) }; Text(store.loc(e) == nil && spot == nil ? "지도 미표시" : store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer(minLength: 4)
                 if them == nil { ForEach(boothDays + ["pool"], id: \.self) { d in
                     Button { store.assign([e.id], to: on == d ? nil : d) } label: {
@@ -444,7 +444,7 @@ struct MapScreen: View {
                     .onEnded { v in let e = (panelStart ?? panel) - v.predictedEndTranslation.height / H; panelStart = nil; withAnimation(.snappy) { panel = [0.18, 0.4, 0.86].min { abs($0 - e) < abs($1 - e) }! }; reframe(true) })
             if let them {
                 HStack {
-                    Text("\(them) 동선 보는 중").font(.subheadline.weight(.semibold)).accessibilityIdentifier("viewing")
+                    Text("\(them) 동선").font(.subheadline.weight(.semibold)).accessibilityIdentifier("viewing")
                     Spacer()
                     Button("내 동선으로") { self.them = nil; sel = nil; showDay() }.font(.subheadline.weight(.semibold))
                 }.padding(.horizontal, 12).padding(.vertical, 8).background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16).padding(.bottom, 8)
@@ -470,10 +470,10 @@ struct MapScreen: View {
         if !meets.isEmpty {
             head("미팅 \(meets.count)", .pink)
             ForEach(meets) { meetRow($0) }
-            head("볼 곳 \(stops.count)", dayColor(day))
+            head("방문 예정 \(stops.count)", dayColor(day))
         }
         if stops.isEmpty {
-            VStack(spacing: 12) { Text(them.map { $0 + " 동선은 아직 비어 있어." } ?? "아직 비어 있어. 위에서 검색하거나 지도에서 부스를 눌러줘.").font(.subheadline).foregroundStyle(.secondary); if them == nil && store.route.count == 0 { Menu("팀 리스트로 추천 동선 만들기") { Button("전략 리스트 기준") { store.recommend(["s"]); showDay() }; Button("투자 리스트 기준") { store.recommend(["i"]); showDay() }; Button("둘 다") { store.recommend(["s", "i"]); showDay() } }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
+            VStack(spacing: 12) { Text(them.map { $0 + " 동선이 비어 있습니다." } ?? "담은 곳이 없습니다. 검색하거나 지도에서 부스를 선택하세요.").font(.subheadline).foregroundStyle(.secondary); if them == nil && store.route.count == 0 { Menu("리스트 한 번에 담기") { Button("전략 리스트") { store.recommend(["s"]); showDay() }; Button("투자 리스트") { store.recommend(["i"]); showDay() }; Button("전략 + 투자") { store.recommend(["s", "i"]); showDay() } }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
         }
         let order = stops.map { store.ex($0.n).zone }
         ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
@@ -493,7 +493,7 @@ struct MapScreen: View {
             if on { Image(systemName: "mappin.circle").foregroundStyle(.pink) }
         }
         .padding(.horizontal, 16).padding(.vertical, 9).background(Color.pink.opacity(0.07)).contentShape(Rectangle())
-        .onTapGesture { if on { show(store.ex(m.n).id) } else { store.say("부스가 연결 안 된 미팅이야") } }
+        .onTapGesture { if on { show(store.ex(m.n).id) } else { store.say("부스 정보가 없는 미팅입니다") } }
     }
     @ViewBuilder private var results: some View {
         let q = norm(query)
@@ -508,7 +508,7 @@ struct MapScreen: View {
             else if let i { Text(on ? "✓" : day == "pool" ? "·" : "\(i + 1)").font(.caption.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(on ? .gray : dayColor(day), in: Circle()) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) { if e.id == next?.id && i != nil { Text(i == 0 ? "시작" : "다음").font(.caption2.weight(.bold)).foregroundStyle(dayColor(day)) }; Text(e.name).lineLimit(1).foregroundStyle(on ? .secondary : .primary) }
-                HStack(spacing: 5) { PriorityTags(e: e); if them == nil { MateTags(id: e.id) }; Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1); if store.loc(e) == nil { Text("지도에 없음").font(.caption2.weight(.semibold)).foregroundStyle(.orange).fixedSize() } }
+                HStack(spacing: 5) { PriorityTags(e: e); if them == nil { MateTags(id: e.id) }; Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1); if store.loc(e) == nil { Text("지도 미표시").font(.caption2.weight(.semibold)).foregroundStyle(.orange).fixedSize() } }
             }
             Spacer(minLength: 0)
             if i != nil { if them != nil { if on { Image(systemName: "checkmark").font(.subheadline.weight(.bold)).foregroundStyle(.green) } } else if !selecting { SeenButton(id: e.id).padding(.trailing, -7) } }
@@ -516,6 +516,6 @@ struct MapScreen: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 9).background(sel == e.id ? Color.blue.opacity(0.09) : .clear).contentShape(Rectangle())
         .onTapGesture { if selecting && i != nil { if picked.remove(e.id) == nil { picked.insert(e.id) } } else if sel == e.id && i != nil { detail = e } else { show(e.id) } }
-        .contextMenu { Button("정보 보기") { detail = e }; if i != nil && them == nil { Button(on ? "체크 해제" : "다녀옴 체크") { store.toggleSeen(e.id) }; Button("여러 개 선택") { withAnimation { selecting = true }; picked = [e.id] }; Button("미정으로") { store.assign([e.id], to: "pool") }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } } }
+        .contextMenu { Button("정보 보기") { detail = e }; if i != nil && them == nil { Button(on ? "완료 취소" : "방문완료") { store.toggleSeen(e.id) }; Button("여러 개 선택") { withAnimation { selecting = true }; picked = [e.id] }; Button("미정으로") { store.assign([e.id], to: "pool") }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } } }
     }
 }

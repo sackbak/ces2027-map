@@ -21,7 +21,7 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             if !store.toast.isEmpty {
                 HStack(spacing: 14) {
-                    Text(store.toast).lineLimit(1)
+                    Text(store.toast).lineLimit(1).minimumScaleFactor(0.8)
                     if store.undo != nil { Button("되돌리기") { store.runUndo() }.foregroundStyle(.blue).fixedSize().accessibilityIdentifier("undo") }
                 }
                 .font(.subheadline.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 12)
@@ -44,7 +44,7 @@ struct WhoView: View {
     @State var bring = true
     @FocusState var typing: Bool
     private var fresh: Bool { store.pins[pick] == nil }
-    private var prompt: String { !fresh ? "비번 4자리" : first.isEmpty ? "쓸 비번 4자리를 만들어줘" : "한 번 더 눌러줘" }
+    private var prompt: String { !fresh ? "비밀번호 4자리" : first.isEmpty ? "사용할 비밀번호 4자리" : "한 번 더 입력" }
     var body: some View {
         NavigationStack {
             Form {
@@ -59,10 +59,10 @@ struct WhoView: View {
                             }.contentShape(Rectangle())
                         }.accessibilityIdentifier("acct." + a)
                     }
-                } footer: { Text("동선은 각자 따로야. 서로 어디 가는지는 일정의 '팀'에서 볼 수 있어.") }
+                } footer: { Text("동선은 계정별로 저장됩니다. 팀원 동선은 일정의 '팀'에서 볼 수 있습니다.") }
                 if !pick.isEmpty {
                     if store.lastSync == nil {
-                        Section { HStack(spacing: 10) { ProgressView(); Text("연결 중. 처음 한 번은 인터넷이 필요해.").foregroundStyle(.secondary) } }
+                        Section { HStack(spacing: 10) { ProgressView(); Text("연결 중. 처음에는 인터넷이 필요합니다.").foregroundStyle(.secondary) } }
                     } else {
                         Section {
                             VStack(spacing: 14) {
@@ -72,12 +72,12 @@ struct WhoView: View {
                             }
                             .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()).onTapGesture { typing = true }
                             .background { TextField("", text: $pin).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($typing).opacity(0.02).accessibilityIdentifier("pin") }
-                        } footer: { if fresh { Text("처음 만든 비번을 계속 써. 이 폰에선 다시 안 물어봐. 폰 잠금이나 카드 비번이랑 다른 걸로 해줘.") } }
-                        if let old = store.legacy { Section { Toggle("이 폰에 담아둔 \(old.count)곳 가져오기", isOn: $bring) } }
+                        } footer: { if fresh { Text("다음부터 이 비밀번호로 들어갑니다. 이 기기에서는 다시 묻지 않습니다. 휴대폰이나 카드와 다른 번호를 권장합니다.") } }
+                        if let old = store.legacy { Section { Toggle("이 기기의 동선 \(old.count)곳 가져오기", isOn: $bring) } }
                     }
                 }
             }
-            .navigationTitle("누가 쓰는 거야?")
+            .navigationTitle("계정 선택")
             .onChange(of: pin) { typed() }
         }
     }
@@ -87,8 +87,8 @@ struct WhoView: View {
         if !d.isEmpty { note = "" }
         guard d.count == 4 else { return }
         if fresh && first.isEmpty { first = d; pin = ""; return }
-        if fresh && first != d { first = ""; pin = ""; note = "두 번이 달라. 처음부터 다시 만들어줘."; return }
-        if !store.login(pick, d, bring: bring) { pin = ""; note = "비번이 달라." }
+        if fresh && first != d { first = ""; pin = ""; note = "번호가 서로 다릅니다. 다시 입력해 주세요."; return }
+        if !store.login(pick, d, bring: bring) { pin = ""; note = "비밀번호가 맞지 않습니다." }
     }
 }
 
@@ -128,7 +128,7 @@ struct SeenButton: View {
     var body: some View {
         let on = store.isSeen(id)
         Button { store.toggleSeen(id) } label: { Check(on: on, color: .green).frame(width: 44, height: 44).contentShape(Rectangle()) }
-            .buttonStyle(.plain).accessibilityLabel("다녀옴").accessibilityValue(on ? "체크됨" : "안 됨").accessibilityIdentifier("seen." + id)
+            .buttonStyle(.plain).accessibilityLabel("방문완료").accessibilityValue(on ? "체크됨" : "안 됨").accessibilityIdentifier("seen." + id)
     }
 }
 /// 여러 개 골라서 한 번에 담기·빼기·체크
@@ -144,13 +144,13 @@ struct BulkBar: View {
         let seen = picked.filter { store.isSeen($0) }.count
         VStack(spacing: 10) {
             HStack {
-                Text(picked.isEmpty ? "기업을 눌러서 골라줘" : "\(picked.count)곳 선택").font(.subheadline.weight(.semibold))
+                Text(picked.isEmpty ? "기업을 선택하세요" : "\(picked.count)곳 선택").font(.subheadline.weight(.semibold))
                 Spacer()
                 Button(every ? "전체 해제" : "전체 선택") { picked = every ? [] : Set(visible) }.font(.subheadline)
             }
             HStack(spacing: 8) {
-                Button { let a = ids; run { store.mark(a, true) } } label: { Label("다녀옴", systemImage: "checkmark").frame(maxWidth: .infinity) }.tint(.green).disabled(seen == picked.count).accessibilityIdentifier("bulk.seen")
-                Button { let a = ids; run { store.mark(a, false) } } label: { Text("체크 해제").frame(maxWidth: .infinity) }.tint(.gray).disabled(seen == 0).accessibilityIdentifier("bulk.unseen")
+                Button { let a = ids; run { store.mark(a, true) } } label: { Label("방문완료", systemImage: "checkmark").frame(maxWidth: .infinity) }.tint(.green).disabled(seen == picked.count).accessibilityIdentifier("bulk.seen")
+                Button { let a = ids; run { store.mark(a, false) } } label: { Text("완료 취소").frame(maxWidth: .infinity) }.tint(.gray).disabled(seen == 0).accessibilityIdentifier("bulk.unseen")
             }.buttonStyle(.bordered).font(.subheadline.weight(.semibold))
             HStack(spacing: 8) {
                 ForEach(boothDays + ["pool"], id: \.self) { d in Button { go(d) } label: { Text(dayLabel(d)).frame(maxWidth: .infinity) }.tint(dayColor(d)) }
@@ -159,12 +159,33 @@ struct BulkBar: View {
         }
         .padding(14).background(.regularMaterial)
         .onAppear { store.toast = ""; store.undo = nil }
-        .confirmationDialog("\(picked.count)곳을 한 번에 바꿀까?", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) { Button("바꾸기") { ask?() } }
+        .confirmationDialog("\(picked.count)곳을 한 번에 변경할까요?", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) { Button("바꾸기") { ask?() } }
     }
     private func go(_ d: String?) { let a = ids; run { store.assign(a, to: d) } }
     /// 너무 많을 때만 한 번 묻고, 끝나면 선택 모드도 닫음
     private func run(_ f: @escaping () -> Void) {
         let all = { f(); picked = []; withAnimation { selecting = false } }
         if picked.count > 30 { ask = all } else { all() }
+    }
+}
+
+/// 리스트를 등급별로 한 번에 담기
+struct FillMenu: View {
+    @EnvironmentObject var store: Store
+    let lists: [String]
+    let title: String
+    var body: some View {
+        let n = [(0.0, "상"), (1.0, "상·중"), (2.0, "전체")].map { ($0.1, $0.0, store.fillCount(lists, $0.0)) }
+        let left = n.last?.2 ?? 0
+        Menu {
+            Section("1/6, 1/7로 자동 배분") {
+                ForEach(n, id: \.0) { g in if g.2 > 0 { Button("\(g.0) \(g.2)곳") { store.recommend(lists, upTo: g.1) } } }
+            }
+        } label: {
+            Label(left > 0 ? title : "모두 담았습니다", systemImage: left > 0 ? "plus.circle.fill" : "checkmark")
+                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13)
+                .foregroundStyle(left > 0 ? Color.white : Color.secondary)
+                .background(left > 0 ? Color.blue : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+        }.disabled(left == 0).accessibilityIdentifier("fill")
     }
 }
