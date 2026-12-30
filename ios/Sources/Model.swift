@@ -70,7 +70,7 @@ struct TimelineRow: Identifiable {
     let kind: Kind
 }
 struct RouteSnapshot: Identifiable { let id: Double; let state: RouteState }
-struct ListChange: Identifiable { let id: String; let list, name, by: String; let add: Bool; let ts: Double }
+struct ListChange: Identifiable { let id: String; let list, name, by: String; let add: Bool; let ts: Double; var grade = "" }
 
 struct Booth { let label: String; let ex: Int; let path: Path; let rect: CGRect }
 struct Hall {

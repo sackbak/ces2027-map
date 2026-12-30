@@ -104,6 +104,7 @@ import SwiftUI
 
 struct MapGestures: UIViewRepresentable {
     let cam: MapCamera
+    var edge = false
     let tap: (CGPoint) -> Void
     func makeCoordinator() -> C { C(cam) }
     func makeUIView(context: Context) -> UIView {
@@ -117,10 +118,11 @@ struct MapGestures: UIViewRepresentable {
         for g in [pan, pinch, two, out, one] as [UIGestureRecognizer] { g.delegate = c; v.addGestureRecognizer(g) }
         return v
     }
-    func updateUIView(_ v: UIView, context: Context) { context.coordinator.tap = tap; v.accessibilityValue = String(Int((cam.zoomed * 100).rounded())) }
+    func updateUIView(_ v: UIView, context: Context) { context.coordinator.tap = tap; context.coordinator.edge = edge; v.accessibilityValue = String(Int((cam.zoomed * 100).rounded())) }
     @MainActor final class C: NSObject, UIGestureRecognizerDelegate {
         let cam: MapCamera
         var tap: (CGPoint) -> Void = { _ in }
+        var edge = false
         init(_ c: MapCamera) { cam = c }
         @objc func pan(_ g: UIPanGestureRecognizer) {
             if g.state == .began || g.state == .changed { cam.drag(g.translation(in: g.view)); g.setTranslation(.zero, in: g.view) }
@@ -133,6 +135,8 @@ struct MapGestures: UIViewRepresentable {
         @objc func twice(_ g: UITapGestureRecognizer) { cam.zoom(2.4, g.location(in: g.view)) }
         @objc func zoomOut(_ g: UITapGestureRecognizer) { cam.zoom(1 / 2.4, g.location(in: g.view)) }
         @objc func once(_ g: UITapGestureRecognizer) { tap(g.location(in: g.view)) }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { !(edge && g is UIPanGestureRecognizer && t.location(in: g.view).x < 28) }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy o: UIGestureRecognizer) -> Bool { g is UIPanGestureRecognizer && o is UIPanGestureRecognizer && o.view !== g.view }
         func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
             (a is UIPanGestureRecognizer && b is UIPinchGestureRecognizer) || (a is UIPinchGestureRecognizer && b is UIPanGestureRecognizer)
         }

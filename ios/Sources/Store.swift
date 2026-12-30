@@ -3,11 +3,10 @@ import CryptoKit
 
 let accounts = ["kang", "cha", "yoon"]
 let accountRole = ["kang": "전략", "cha": "투자", "yoon": "실장님"]
-/// 지도로 넘어오기 전 화면
-struct Back: Equatable { let tab: Tab; let company: String? }
-struct MapOpen: Equatable { let who, day: String }
+/// 지도를 열 때 보여줄 것: 기업 하나, 또는 누군가의 하루
+struct MapGo: Hashable { var id: String?; var who: String?; var day: String? }
 
-enum Tab: String { case sum, find, big, cal, map }
+enum Tab: String { case sum, find, cal, map }
 
 /// 라스베이거스 오늘. 출장 전이면 1/6, 끝나면 1/7
 func tripDay() -> String {
@@ -30,10 +29,6 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     @Published var pins: [String: String] = [:]
     @Published var teamRoutes: [String: RouteState] = [:]
     @Published var teamSeen: [String: [String: Double]] = [:]
-    @Published var openMap: MapOpen?
-    @Published var back: Back?
-    /// 뒤로 왔을 때 다시 여는 기업 정보
-    @Published var reopen: Exhibitor?
     private var teamDay: [String: [String: String]] = [:]
     @Published var ready = false
     @Published var data = Bundled()
@@ -94,18 +89,6 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         loadLocalRoute(); rebuild()
         Task { await sync() }
     }
-    // MARK: 지도로 갔다가 돌아오기
-    func showOnMap(_ id: String?, detail: Bool = false) {
-        if tab != .map { back = Back(tab: tab, company: detail ? id : nil) }
-        if let id { focus = id }
-        tab = .map
-    }
-    func goBack() {
-        guard let b = back else { return }
-        back = nil; tab = b.tab
-        if let c = b.company { Task { try? await Task.sleep(for: .milliseconds(350)); reopen = ex(c) } }
-    }
-
     // MARK: 계정
     private static func hash(_ a: String, _ pin: String) -> String { SHA256.hash(data: Data("ces2027|\(a)|\(pin)".utf8)).map { String(format: "%02x", $0) }.joined() }
     /// 이름으로 쓰던 때 이 폰에 담아둔 동선
@@ -210,6 +193,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         var keys = Set<String>()
         let all = (log + pending).filter { keys.insert(Self.opKey($0) + ($0["kind"] as? String ?? "")).inserted }.sorted { ts($0) < ts($1) }
         var tm: [String: [String: String]] = [:], lo: [String: [String: Bool]] = ["s": [:], "i": [:]], mt: [String: Meeting] = [:], ch: [ListChange] = [], hs: [RouteSnapshot] = []
+        var gr: [String: [String: String]] = ["s": [:], "i": [:]]
         var pn: [String: String] = [:], rt: [String: RouteState] = [:], vs: [String: [String: Double]] = [:]
         for o in all {
             switch o["kind"] as? String {
@@ -219,6 +203,13 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
                 let add = o["op"] as? String == "add"
                 lo[l, default: [:]][norm(n)] = add
                 ch.append(ListChange(id: Self.opKey(o), list: l, name: n, by: o["by"] as? String ?? "", add: add, ts: ts(o)))
+            case "grade":
+                guard let l = o["l"] as? String, let g = o["g"] as? String, let ids = o["ids"] as? [String] else { continue }
+                for id in ids {
+                    lo[l, default: [:]][id] = !g.isEmpty
+                    if !g.isEmpty { gr[l, default: [:]][id] = g }
+                    ch.append(ListChange(id: Self.opKey(o) + id, list: l, name: ex(id).name, by: o["by"] as? String ?? "", add: !g.isEmpty, ts: ts(o), grade: g))
+                }
             case "mtg":
                 guard let j = o["m"] as? [String: Any], let id = j["id"] as? String else { continue }
                 if o["op"] as? String == "del" { mt[id] = nil } else if let m = Meeting(j) { mt[id] = m }
@@ -233,6 +224,11 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
                 let on = o["on"] as? Bool ?? true
                 for id in ids { vs[by, default: [:]][id] = on ? ts(o) : nil }
             default: break
+            }
+        }
+        for (l, m) in lo {
+            for (id, on) in m {
+                if !on { tm[id]?[l] = "" } else if let g = gr[l]?[id] { tm[id, default: [:]][l] = g == "-" ? "" : g }
             }
         }
         if demo && rt["cha"] == nil { rt["cha"] = route }
@@ -360,6 +356,23 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     }
     func restore(_ s: RouteSnapshot) { let old = route; route = s.state; saveRoute(); say("이전 동선으로 되돌렸습니다", undo: back(old)) }
     func setList(_ k: String, _ e: Exhibitor, _ on: Bool) { send(["kind": "listop", "l": k, "n": e.name, "op": on ? "add" : "rm"]) }
+    /// 상·중·하, "-"는 등급 없이 리스트에만, ""는 리스트에 없음
+    func gradeOf(_ k: String, _ e: Exhibitor) -> String {
+        guard onList(k, e) else { return "" }
+        let g = info(e)[k] ?? ""
+        return g.isEmpty ? "-" : g
+    }
+    func setGrade(_ k: String, _ ids: [String], _ g: String) {
+        let change = ids.filter { gradeOf(k, ex($0)) != g }
+        guard let one = change.first else { return }
+        let old = Dictionary(grouping: change, by: { gradeOf(k, ex($0)) })
+        sendGrade(k, change, g)
+        let name = change.count == 1 ? ex(one).name : "\(change.count)곳", list = k == "s" ? "전략" : "투자"
+        say(g.isEmpty ? "\(name) \(list) 리스트에서 제외" : "\(name) \(list) \(g)") { [weak self] in for (p, a) in old { self?.sendGrade(k, a, p) } }
+    }
+    private func sendGrade(_ k: String, _ ids: [String], _ g: String) {
+        for i in stride(from: 0, to: ids.count, by: 40) { send(["kind": "grade", "l": k, "g": g, "ids": Array(ids[i..<min(i + 40, ids.count)])]) }
+    }
     func save(_ m: Meeting) { send(["kind": "mtg", "op": "set", "m": m.json]); say("미팅을 저장했습니다") }
     func delete(_ m: Meeting) { send(["kind": "mtg", "op": "del", "m": ["id": m.id]]) }
 

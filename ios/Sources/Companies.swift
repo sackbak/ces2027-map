@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum Filter: Hashable {
-    case all, mine, strategy, invest, top, unseen, country(String), zone(String), tag(String), field(String)
+    case all, mine, strategy, invest, tech, unseen, country(String), zone(String), tag(String), field(String)
     var label: String {
         switch self {
-        case .all: "전체"; case .mine: "내 동선"; case .strategy: "전략"; case .invest: "투자"; case .top: "우선순위 상"; case .unseen: "미방문"
+        case .all: "전체"; case .mine: "내 동선"; case .strategy: "전략"; case .invest: "투자"; case .tech: "빅테크"; case .unseen: "미방문"
         case .country(let c): countryKR[c] ?? c
         case .zone(let z): zoneNames[z] ?? z
         case .tag(let t): t
@@ -26,25 +26,24 @@ struct CompanyList: View {
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
 
-    /// 국가·전시장으로 들어와도 지금 조건이 버튼에 보이게
-    private var chips: [Filter] { var c = base; if !c.contains(initial) { c.insert(initial, at: 1) }; return c }
-    private var heading: String {
-        guard !big, initial != .all, let f = filter, f != initial else { return title }
-        return f == .all ? "전체 기업" : f.label
-    }
     private var base: [Filter] {
         big ? [.all] + fieldOrder.map(Filter.field) + [.mine]
-            : [.all, .strategy, .invest, .top, .mine, .unseen, .country("South Korea"), .country("United States"), .country("China"), .tag("로보틱스"), .tag("물류"), .tag("혁신상")]
+            : [.all, .strategy, .invest, .tech, .mine, .unseen, .country("South Korea"), .country("United States"), .country("China"), .tag("로보틱스"), .tag("물류"), .tag("혁신상")]
     }
     private var current: Filter { filter ?? initial }
     private var fillKey: String? { switch current { case .strategy: "s"; case .invest: "i"; default: nil } }
+    private func levelText(_ g: String) -> String {
+        guard let k = fillKey else { return g }
+        let n = store.data.ex.filter { store.onList(k, $0) && (g.isEmpty || store.info($0)[k] == g) }.count
+        return "\(g.isEmpty ? "전체" : g) \(n)"
+    }
     private func match(_ e: Exhibitor) -> Bool {
         switch current {
         case .all: true
         case .mine: store.dayOf(e.id) != nil
         case .strategy: store.onList("s", e)
         case .invest: store.onList("i", e)
-        case .top: store.rank(e) == 0
+        case .tech: store.info(e)["f"] != nil
         case .unseen: !store.isSeen(e.id)
         case .country(let c): e.country == c
         case .zone(let z): e.zone == z
@@ -70,21 +69,21 @@ struct CompanyList: View {
     var body: some View {
         let list = items
         List {
-            Section {
+            if initial == .all { Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(chips, id: \.self) { c in
+                        ForEach(base, id: \.self) { c in
                             Button(c.label) { filter = c; level = "" }.font(.subheadline.weight(.medium)).padding(.horizontal, 13).padding(.vertical, 7)
                                 .foregroundStyle(current == c ? Color(.systemBackground) : .primary)
                                 .background(current == c ? Color.primary : Color(.secondarySystemGroupedBackground), in: Capsule()).buttonStyle(.plain)
                         }
                     }
                 }.scrollClipDisabled().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            } footer: { Text("\(list.count)곳") }
+            } }
             if fillKey != nil, store.ready {
                 Section {
                     VStack(spacing: 10) {
-                        Picker("등급", selection: $level) { Text("전체").tag(""); Text("상").tag("상"); Text("중").tag("중"); Text("하").tag("하") }.pickerStyle(.segmented)
+                        Picker("등급", selection: $level) { ForEach(["", "상", "중", "하"], id: \.self) { Text(levelText($0)).tag($0) } }.pickerStyle(.segmented)
                         if !selecting { AllBar(ids: list.map(\.id)) }
                     }
                 }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -94,27 +93,28 @@ struct CompanyList: View {
                     let g = list.filter { store.info($0)["f"] == f }
                     if !g.isEmpty { Section("\(f) \(g.count)") { ForEach(g) { row($0) } } }
                 }
-            } else { Section { ForEach(list) { row($0) } } }
+            } else { Section { ForEach(list) { row($0) } } header: { if fillKey == nil { Text("\(list.count)곳") } } }
         }
         .listSectionSpacing(.compact)
         .overlay { if store.ready && list.isEmpty { ContentUnavailableView("조건에 맞는 기업 없음", systemImage: "magnifyingglass") } else if !store.ready { ProgressView() } }
-        .navigationTitle(selecting ? (picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택") : heading)
+        .navigationTitle(selecting ? (picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택") : title)
         .navigationBarBackButtonHidden(selecting)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "기업, 분야, 부스")
         .autocorrectionDisabled()
         .toolbar {
             if selecting { ToolbarItem(placement: .topBarLeading) { SelectAll(picked: $picked, visible: list.map(\.id)) } }
             ToolbarItem(placement: .topBarTrailing) { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } } }
-        .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: list.map(\.id)) } }
-        .sheet(item: $detail) { CompanyDetail(e: $0) }
+        .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: list.map(\.id), list: fillKey) } }
+        .navigationDestination(item: $detail) { CompanyDetail(e: $0) }
     }
     private func row(_ e: Exhibitor) -> some View {
         let t = store.info(e), d = store.dayOf(e.id)
         return HStack(spacing: 12) {
             if selecting { Check(on: picked.contains(e.id)) }
+            else if let k = fillKey { GradeMenu(k: k, e: e) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.name).font(.body).lineLimit(1)
-                HStack(spacing: 5) { PriorityTags(e: e); MateTags(id: e.id); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                HStack(spacing: 5) { PriorityTags(e: e, skip: selecting ? "" : fillKey ?? ""); MateTags(id: e.id); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 if big, let p = t["pt"], !p.isEmpty { Text(p).font(.caption).foregroundStyle(.primary.opacity(0.75)).lineLimit(2) }
             }
             Spacer(minLength: 4)
@@ -144,19 +144,17 @@ struct DayMenu: View {
 
 struct CompanyDetail: View {
     @EnvironmentObject var store: Store
-    @Environment(\.dismiss) var dismiss
     let e: Exhibitor
+    var mapLink = true
     @State var meeting: Meeting?
-    @State var removing: String?
     var body: some View {
         let t = store.info(e), d = store.dayOf(e.id)
-        NavigationStack {
-            List {
+        return List {
                 Section {
                     HStack { PriorityTags(e: e); Text(countryKR[e.country] ?? e.country).foregroundStyle(.secondary) }
                     LabeledContent("구역", value: store.area(e))
                     LabeledContent("부스") { Text(e.booth.isEmpty ? "미정" : e.booth).multilineTextAlignment(.trailing) }
-                    if store.loc(e) != nil { Button { dismiss(); store.showOnMap(e.id, detail: true) } label: { Label("지도에서 보기", systemImage: "map") } }
+                    if mapLink && store.loc(e) != nil { NavigationLink { MapScreen(go: MapGo(id: e.id)) } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("tomap") }
                 }
                 Section("내 동선") {
                     ForEach(boothDays + ["pool"], id: \.self) { k in
@@ -174,9 +172,13 @@ struct CompanyDetail: View {
                         if !m.isEmpty { Text(m).font(.subheadline).foregroundStyle(.secondary) }
                     }
                 }
-                Section("팀 리스트 (공유)") {
-                    ForEach([("s", "전략 리스트"), ("i", "투자 리스트")], id: \.0) { k, l in
-                        Toggle(l, isOn: Binding(get: { store.onList(k, e) }, set: { on in if on { store.setList(k, e, true) } else { removing = k } }))
+                Section("우선순위 (팀 공유)") {
+                    ForEach([("s", "전략"), ("i", "투자")], id: \.0) { k, l in
+                        Picker(l, selection: Binding(get: { store.gradeOf(k, e) }, set: { store.setGrade(k, [e.id], $0) })) {
+                            ForEach(["상", "중", "하"], id: \.self) { Text($0).tag($0) }
+                            if store.gradeOf(k, e) == "-" { Text("미정").tag("-") }
+                            Text("없음").tag("")
+                        }.accessibilityIdentifier("pick." + k)
                     }
                 }
                 if !store.mates(e.id).isEmpty {
@@ -190,9 +192,6 @@ struct CompanyDetail: View {
                 if !e.cats.isEmpty { Section("분야") { Text(e.cats.replacingOccurrences(of: ";", with: " ·")).font(.subheadline).foregroundStyle(.secondary) } }
             }
             .navigationTitle(e.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
-            .confirmationDialog("팀 리스트에서 제외됩니다. 변경 기록은 남습니다.", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { k in Button("리스트에서 빼기", role: .destructive) { store.setList(k, e, false) } }
             .sheet(item: $meeting) { MeetingEditor(m: $0) }
-        }
     }
 }

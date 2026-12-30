@@ -13,6 +13,7 @@ private struct Ring: View {
 struct SummaryView: View {
     @EnvironmentObject var store: Store
     @State var settings = false
+    @State var go: MapGo?
 
     // MARK: 라스베이거스 날짜 기준
     private var vegas: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current; return c }
@@ -67,13 +68,14 @@ struct SummaryView: View {
             .navigationTitle("요약")
             .toolbar { Button { settings = true } label: { Image(systemName: "gearshape") } }
             .refreshable { await store.sync() }
+            .navigationDestination(item: $go) { MapScreen(go: $0) }
             .sheet(isPresented: $settings) { SettingsView() }
         }
     }
 
     // MARK: 카드
     private var hero: some View {
-        Button { store.showOnMap(nil) } label: {
+        Button { go = MapGo() } label: {
             card {
                 HStack(spacing: 22) {
                     ZStack {
@@ -101,7 +103,7 @@ struct SummaryView: View {
     }
     private var stopCard: some View {
         Button {
-            store.showOnMap(nextStop?.1.id)
+            go = MapGo(id: nextStop?.1.id)
         } label: {
             card {
                 title("다음 방문", "mappin.and.ellipse")
@@ -151,10 +153,10 @@ struct SummaryView: View {
     private var fields: some View {
         let num = Dictionary(grouping: store.data.ex.compactMap { store.info($0)["f"] }, by: { $0 }).mapValues(\.count)
         return card {
-            title("빅테크·대기업", "building.2.fill", go: false)
+            NavigationLink { CompanyList(title: "빅테크·대기업", big: true) } label: { title("빅테크·대기업", "building.2.fill").contentShape(Rectangle()) }.buttonStyle(.plain)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(fieldOrder, id: \.self) { f in
-                    NavigationLink { CompanyList(title: "빅테크", big: true, initial: .field(f)) } label: {
+                    NavigationLink { CompanyList(title: f, big: true, initial: .field(f)) } label: {
                         HStack(spacing: 4) {
                             Text(f).font(.footnote.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.7)
                             Spacer(minLength: 0)

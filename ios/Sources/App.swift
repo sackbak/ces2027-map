@@ -14,9 +14,8 @@ struct RootView: View {
         TabView(selection: $store.tab) {
             SummaryView().tabItem { Label("요약", systemImage: "square.grid.2x2") }.tag(Tab.sum)
             NavigationStack { CompanyList(title: "기업", big: false) }.tabItem { Label("기업", systemImage: "magnifyingglass") }.tag(Tab.find)
-            NavigationStack { CompanyList(title: "빅테크", big: true) }.tabItem { Label("빅테크", systemImage: "building.2") }.tag(Tab.big)
             ScheduleView().tabItem { Label("일정", systemImage: "calendar") }.tag(Tab.cal)
-            MapScreen().tabItem { Label("지도", systemImage: "map") }.tag(Tab.map)
+            NavigationStack { MapScreen() }.tabItem { Label("지도", systemImage: "map") }.tag(Tab.map)
         }
         .overlay(alignment: .bottom) {
             if !store.toast.isEmpty {
@@ -31,8 +30,6 @@ struct RootView: View {
         }
         .animation(.snappy, value: store.toast)
         .sheet(isPresented: Binding(get: { store.who.isEmpty }, set: { _ in })) { WhoView().interactiveDismissDisabled() }
-        .sheet(item: $store.reopen) { CompanyDetail(e: $0) }
-        .onChange(of: store.tab) { _, t in if t != .map { store.back = nil } }
         .onChange(of: phase) { _, p in if p == .active { Task { await store.sync() } } }
     }
 }
@@ -111,14 +108,32 @@ struct Check: View {
     let on: Bool; var color: Color = .blue
     var body: some View { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? color : Color(.systemGray3)).frame(width: 30, height: 30) }
 }
+func gradeColor(_ g: String) -> Color { g == "상" ? .red : g == "중" ? .orange : .gray }
+func dayName(_ d: String) -> String { d == "pool" ? "날짜 미정" : "\(dayLabel(d)) (\(dayWeek(d)))" }
+/// 목록 왼쪽의 상·중·하. 누르면 바로 바꿈
+struct GradeMenu: View {
+    @EnvironmentObject var store: Store
+    let k: String
+    let e: Exhibitor
+    var body: some View {
+        let cur = store.gradeOf(k, e), c = gradeColor(cur)
+        Menu {
+            ForEach(["상", "중", "하"], id: \.self) { g in Button { store.setGrade(k, [e.id], g) } label: { if g == cur { Label(g, systemImage: "checkmark") } else { Text(g) } } }
+            Button("리스트에서 빼기", role: .destructive) { store.setGrade(k, [e.id], "") }
+        } label: {
+            Text(cur).font(.subheadline.weight(.bold)).foregroundStyle(c).frame(width: 34, height: 34).background(c.opacity(0.13), in: RoundedRectangle(cornerRadius: 9)).contentShape(Rectangle())
+        }.menuOrder(.fixed).accessibilityIdentifier("grade." + e.id)
+    }
+}
 struct PriorityTags: View {
     @EnvironmentObject var store: Store
     let e: Exhibitor
+    var skip = ""
     var body: some View {
         let t = store.info(e)
         ForEach([("전략", "s"), ("투자", "i")], id: \.1) { l, k in
-            if let v = t[k], !v.isEmpty {
-                let c: Color = v == "상" ? .red : v == "중" ? .orange : .gray
+            if k != skip, let v = t[k], !v.isEmpty {
+                let c = gradeColor(v)
                 Text(l + " " + v).font(.caption2.weight(.semibold)).padding(.horizontal, 5).padding(.vertical, 2).foregroundStyle(c).background(c.opacity(0.13), in: RoundedRectangle(cornerRadius: 4)).fixedSize()
             }
         }
@@ -140,32 +155,33 @@ struct BulkBar: View {
     @Binding var picked: Set<String>
     @Binding var selecting: Bool
     var visible: [String]
-    @State var ask: (() -> Void)?
-    private var ids: [String] { visible.filter(picked.contains) + picked.subtracting(visible) }
+    /// 전략 s, 투자 i 목록이면 상·중·하도 바꿀 수 있음
+    var list: String?
     var body: some View {
-        let seen = picked.filter { store.isSeen($0) }.count
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Button { let a = ids; run { store.mark(a, true) } } label: { Label("방문완료", systemImage: "checkmark").frame(maxWidth: .infinity) }.tint(.green).disabled(seen == picked.count).accessibilityIdentifier("bulk.seen")
-                Button { let a = ids; run { store.mark(a, false) } } label: { Text("완료 취소").frame(maxWidth: .infinity) }.tint(.gray).disabled(seen == 0).accessibilityIdentifier("bulk.unseen")
-            }.buttonStyle(.bordered).font(.subheadline.weight(.semibold))
-            HStack(spacing: 8) {
-                ForEach(boothDays + ["pool"], id: \.self) { d in Button { go(d) } label: { Text(dayLabel(d)).frame(maxWidth: .infinity) }.tint(dayColor(d)) }
-                Button(role: .destructive) { go(nil) } label: { Text("빼기").frame(maxWidth: .infinity) }
-            }.buttonStyle(.bordered).font(.subheadline.weight(.semibold)).disabled(picked.isEmpty)
+        let seen = !picked.isEmpty && picked.allSatisfy { store.isSeen($0) }
+        let mine = picked.contains { store.dayOf($0) != nil }
+        HStack(spacing: 0) {
+            Menu { ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayName(d)) { go(d) } } } label: { face("날짜", "calendar") }.menuOrder(.fixed).accessibilityIdentifier("bulk.day")
+            if let k = list {
+                Menu { ForEach(["상", "중", "하"], id: \.self) { g in Button(g) { run { store.setGrade(k, $0, g) } } } } label: { face("우선순위", "flag") }.menuOrder(.fixed).accessibilityIdentifier("bulk.grade")
+            }
+            Button { run { store.mark($0, !seen) } } label: { face(seen ? "완료 취소" : "방문완료", "checkmark.circle") }.accessibilityIdentifier("bulk.seen")
+            Button { go(nil) } label: { face("동선에서 빼기", "minus.circle") }.tint(.red).disabled(!mine).accessibilityIdentifier("bulk.remove")
         }
-        .padding(14).background(.regularMaterial)
+        .disabled(picked.isEmpty).padding(.horizontal, 8).padding(.vertical, 10).background(.regularMaterial)
         .onAppear { store.toast = ""; store.undo = nil }
-        .confirmationDialog("\(picked.count)곳을 한 번에 변경할까요?", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) { Button("바꾸기") { ask?() } }
+    }
+    private func face(_ t: String, _ icon: String) -> some View {
+        VStack(spacing: 4) { Image(systemName: icon).font(.title3); Text(t).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8) }.frame(maxWidth: .infinity).contentShape(Rectangle())
     }
     private func go(_ d: String?) {
         if d != nil && picked.count > 300 { store.say("한 번에 300곳까지 담을 수 있습니다"); return }
-        let a = ids; run { store.assign(a, to: d) }
+        run { store.assign($0, to: d) }
     }
-    /// 너무 많을 때만 한 번 묻고, 끝나면 선택 모드도 닫음
-    private func run(_ f: @escaping () -> Void) {
-        let all = { f(); picked = []; withAnimation { selecting = false } }
-        if picked.count > 30 { ask = all } else { all() }
+    /// 끝나면 선택 모드도 닫음. 되돌리기는 알림에서
+    private func run(_ f: ([String]) -> Void) {
+        f(visible.filter(picked.contains) + picked.subtracting(visible))
+        picked = []; withAnimation { selecting = false }
     }
 }
 
@@ -182,15 +198,13 @@ struct SelectAll: View {
 struct AllBar: View {
     @EnvironmentObject var store: Store
     let ids: [String]
-    @State var adding = false
     @State var removing = false
     var body: some View {
         let mine = ids.filter { store.dayOf($0) != nil }, rest = ids.filter { store.dayOf($0) == nil }
         HStack(spacing: 10) {
-            Button { adding = true } label: { face("전체 담기", rest.count, .blue) }.disabled(rest.isEmpty).accessibilityIdentifier("all.add")
-                .confirmationDialog("\(rest.count)곳을 담을 날짜", isPresented: $adding, titleVisibility: .visible) {
-                    ForEach(boothDays + ["pool"], id: \.self) { d in Button(d == "pool" ? "날짜 미정" : "\(dayLabel(d)) (\(dayWeek(d)))") { store.assign(rest, to: d) } }
-                } message: { if !mine.isEmpty { Text("이미 담은 \(mine.count)곳은 그대로 둡니다.") } }
+            Menu {
+                Section("\(rest.count)곳을 담을 날짜") { ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayName(d)) { store.assign(rest, to: d) } } }
+            } label: { face("전체 담기", rest.count, .blue) }.menuOrder(.fixed).disabled(rest.isEmpty).accessibilityIdentifier("all.add")
             Button { removing = true } label: { face("전체 빼기", mine.count, .red) }.disabled(mine.isEmpty).accessibilityIdentifier("all.remove")
                 .confirmationDialog("\(mine.count)곳을 내 동선에서 뺄까요?", isPresented: $removing, titleVisibility: .visible) { Button("전체 빼기", role: .destructive) { store.assign(mine, to: nil) } }
         }.buttonStyle(.plain)

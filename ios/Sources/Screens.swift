@@ -25,9 +25,9 @@ struct SettingsView: View {
                     NavigationLink("팀 리스트 변경 기록") {
                         List(store.changes) { c in
                             HStack {
-                                VStack(alignment: .leading) { Text(c.name); Text("\(c.list == "s" ? "전략" : "투자") \(c.add ? "추가" : "제외") · \(c.by) · \(when(c.ts))").font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(c.name); Text("\(c.list == "s" ? "전략" : "투자") \(["", "-"].contains(c.grade) ? (c.add ? "추가" : "제외") : c.grade + "으로 변경") · \(c.by) · \(when(c.ts))").font(.caption).foregroundStyle(.secondary) }
                                 Spacer()
-                                if store.onList(c.list, store.ex(c.name)) == c.add { Button("되돌리기") { store.setList(c.list, store.ex(c.name), !c.add) }.buttonStyle(.borderless) }
+                                if c.grade.isEmpty, store.onList(c.list, store.ex(c.name)) == c.add { Button("되돌리기") { store.setList(c.list, store.ex(c.name), !c.add) }.buttonStyle(.borderless) }
                             }
                         }.navigationTitle("변경 기록")
                     }
@@ -50,7 +50,7 @@ struct SettingsView: View {
 struct ScheduleView: View {
     @EnvironmentObject var store: Store
     @State var day = tripDay()
-    @State var show = 0
+    @State var go: MapGo?
     @State var team = false
     @State var selecting = false
     @State var picked = Set<String>()
@@ -65,7 +65,6 @@ struct ScheduleView: View {
                 Section {
                     Picker("누구", selection: $team) { Text("내 일정").tag(false); Text("팀").tag(true) }.pickerStyle(.segmented)
                     Picker("날짜", selection: $day) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) \(dayWeek($0))").tag($0) } }.pickerStyle(.segmented)
-                    if !team { Picker("보기", selection: $show) { Text("전체").tag(0); Text("미팅 \(store.meetings(on: day).count)").tag(1); Text("방문 예정 \(stops.count)").tag(2) }.pickerStyle(.segmented) }
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
                 if team { teamPart } else { minePart(rows, stops, evs) }
             }
@@ -83,16 +82,17 @@ struct ScheduleView: View {
             .onChange(of: store.today) { day = store.today }
             .onChange(of: store.calDay) { openDay() }
             .onAppear { openDay() }
-            .sheet(item: $detail) { CompanyDetail(e: $0) }
+            .navigationDestination(item: $detail) { CompanyDetail(e: $0) }
+            .navigationDestination(item: $go) { MapScreen(go: $0) }
             .sheet(item: $meeting) { MeetingEditor(m: $0, mapLink: true) }
         }
     }
     @ViewBuilder private func minePart(_ rows: [TimelineRow], _ stops: [Stop], _ evs: [TimelineRow]) -> some View {
-                if show != 2 && !selecting && !evs.isEmpty { Section { ForEach(evs) { r in row(r, 0) } } header: { head("미팅", evs.count, .pink) } }
+                if !selecting && !evs.isEmpty { Section { ForEach(evs) { r in row(r, 0) } } header: { head("미팅", evs.count, .pink) } }
                 Section {
-                    if show != 1 { ForEach(rows) { r in if case .event(let t, let s, _, _, _) = r.kind { if show == 0 && !selecting && !stops.isEmpty { marker(s, t) } } else { row(r, stops.count) } } }
-                    if (show == 1 ? evs.isEmpty : (show == 2 ? stops.isEmpty : rows.isEmpty)) { Text(!boothDays.contains(day) ? "예정된 미팅 없음" : "담은 곳이 없습니다. 기업 탭에서 추가하세요.").foregroundStyle(.secondary) }
-                } header: { if show != 1 && !stops.isEmpty { head("방문 예정", stops.count, dayColor(day)) } } footer: { if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이로 전시장이 열리지 않습니다.") } else if !stops.isEmpty { Text("추가하면 미팅 시간에 맞춰 순서가 정리됩니다. 길게 눌러 직접 옮길 수 있습니다.") } }
+                    ForEach(rows) { r in if case .event(let t, let s, _, _, _) = r.kind { if !selecting && !stops.isEmpty { marker(s, t) } } else { row(r, stops.count) } }
+                    if stops.isEmpty && (evs.isEmpty || boothDays.contains(day)) { Text(!boothDays.contains(day) ? "예정된 미팅 없음" : "담은 곳이 없습니다. 기업 탭에서 추가하세요.").foregroundStyle(.secondary) }
+                } header: { if !stops.isEmpty { head("방문 예정", stops.count, dayColor(day)) } } footer: { if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이로 전시장이 열리지 않습니다.") } else if !stops.isEmpty { Text("추가하면 미팅 시간에 맞춰 순서가 정리됩니다. 길게 눌러 직접 옮길 수 있습니다.") } }
     }
     /// 세 명이 이날 어디 가는지. 보기만
     @ViewBuilder private var teamPart: some View {
@@ -116,14 +116,14 @@ struct ScheduleView: View {
                             }.contentShape(Rectangle()).onTapGesture { detail = e }
                         }
                     } label: { Text("방문 예정 \(st.count) · 방문완료 \(st.filter { store.seenBy(a, $0.id) }.count)").fontWeight(.medium) }
-                    Button { store.openMap = MapOpen(who: a, day: day); store.showOnMap(nil) } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("team.map." + a)
+                    Button { go = MapGo(who: a, day: day) } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("team.map." + a)
                 }
             } header: {
                 HStack(spacing: 6) { Text(a).font(.headline).foregroundStyle(Color.primary); Text((accountRole[a] ?? "") + (a == store.who ? " · 나" : "")).font(.subheadline) }.textCase(nil)
             }
         }
     }
-    private func openDay() { if let d = store.calDay { day = d; show = 0; team = false; store.calDay = nil } }
+    private func openDay() { if let d = store.calDay { day = d; team = false; store.calDay = nil } }
     private func head(_ t: String, _ n: Int, _ c: Color) -> some View {
         HStack(spacing: 7) { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 15); Text("\(t) \(n)").font(.headline).foregroundStyle(Color.primary) }.textCase(nil)
     }
@@ -150,7 +150,7 @@ struct ScheduleView: View {
             .onTapGesture { if selecting { if picked.remove(s.id) == nil { picked.insert(s.id) } } else { detail = e } }
             .swipeActions(edge: .leading) { if !selecting { Button(store.isSeen(s.id) ? "완료 취소" : "방문완료") { store.toggleSeen(s.id) }.tint(.green) } }
             .swipeActions { if !selecting { Button("빼기", role: .destructive) { store.assign([s.id], to: nil) }; Button("미정") { store.assign([s.id], to: "pool") } } }
-            .contextMenu { Button("여러 개 선택") { withAnimation { selecting = true }; picked = [s.id] }; if i > 1 { Button("맨 위로") { store.moveStop(day, i, to: 0) } }; if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; if i < n - 2 { Button("맨 아래로") { store.moveStop(day, i, to: n - 1) } }; Button("지도에서 보기") { store.showOnMap(s.id) } }
+            .contextMenu { Button("여러 개 선택") { withAnimation { selecting = true }; picked = [s.id] }; if i > 1 { Button("맨 위로") { store.moveStop(day, i, to: 0) } }; if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; if i < n - 2 { Button("맨 아래로") { store.moveStop(day, i, to: n - 1) } }; Button("지도에서 보기") { go = MapGo(id: s.id) } }
         }
     }
 }
@@ -172,7 +172,7 @@ struct MeetingEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("제목 (예: Rhoda 저녁)", text: $m.title); if !m.n.isEmpty { LabeledContent("기업", value: m.n); if mapLink && store.loc(store.ex(m.n)) != nil { Button { dismiss(); store.showOnMap(store.ex(m.n).id) } label: { Label("지도에서 보기", systemImage: "map") } } } }
+                Section { TextField("제목 (예: Rhoda 저녁)", text: $m.title); if !m.n.isEmpty { LabeledContent("기업", value: m.n); if mapLink && store.loc(store.ex(m.n)) != nil { NavigationLink { MapScreen(go: MapGo(id: store.ex(m.n).id)) } label: { Label("지도에서 보기", systemImage: "map") } } } }
                 Section {
                     Picker("날짜", selection: $m.d) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) (\(dayWeek($0)))").tag($0) } }
                     DatePicker("시작", selection: time(\.s), displayedComponents: .hourAndMinute)

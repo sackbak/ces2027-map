@@ -36,6 +36,10 @@ private let markIcons: [String: (String, Color)] = ["wc": ("figure.dress.line.ve
 
 struct MapScreen: View {
     @EnvironmentObject var store: Store
+    /// 다른 화면에서 넘어왔을 때. 위에 기본 뒤로 가기가 생기고 검색창은 없음
+    var go: MapGo?
+    @State var arrived = false
+    private var bar: CGFloat { go == nil ? 0 : -45 }
     @StateObject var cam = MapCamera()
     @State var hall = UserDefaults.standard.string(forKey: "hall") ?? "NN"
     @State var day = boothDay()
@@ -65,7 +69,7 @@ struct MapScreen: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottom) {
-                map.onAppear { cam.size = g.size; if cam.scale == 0 { start() } else { reframe(false) }; openFocus(); openTeam() }
+                map.onAppear { cam.size = g.size; if cam.scale == 0 { start() } else { reframe(false) }; openFocus(); arrive() }
                     .onChange(of: g.size) { _, s in cam.size = s; reframe(false) }
                 sheet(g.size.height)
                 if let sel, panel < 0.6 { card(store.ex(sel)).padding(.horizontal, 12).padding(.bottom, g.size.height * panel + 10) }
@@ -75,24 +79,17 @@ struct MapScreen: View {
         }
         .ignoresSafeArea(.keyboard)
         .onChange(of: store.focus) { openFocus() }
-        .onChange(of: store.openMap) { openTeam() }
         .onChange(of: store.who) { them = nil; sel = nil }
-        .onChange(of: store.tab) { _, t in if t != .map, them != nil { them = nil; sel = nil } }
         .onChange(of: store.today) { if day != boothDay() { day = boothDay(); selecting = false; picked = []; sel = nil; showDay() } }
-        .onChange(of: store.ready) { start(); openFocus() }
-        .sheet(item: $detail) { CompanyDetail(e: $0) }
+        .onChange(of: store.ready) { start(); openFocus(); arrive() }
+        .navigationTitle(them.map { $0 + " 동선" } ?? "지도").navigationBarTitleDisplayMode(.inline)
+        .toolbar(go == nil ? .hidden : .visible, for: .navigationBar)
+        .navigationDestination(item: $detail) { CompanyDetail(e: $0, mapLink: false) }
     }
     private var topBar: some View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
-                HStack(spacing: 10) {
-                    if store.back != nil {
-                        Button { typing = false; query = ""; sel = nil; store.goBack() } label: {
-                            HStack(spacing: 3) { Image(systemName: "chevron.left").fontWeight(.semibold); Text("뒤로") }.fixedSize().padding(.vertical, 8).contentShape(Rectangle())
-                        }.accessibilityIdentifier("mapback")
-                    }
-                    searchBar
-                }
+                if go == nil { searchBar }
                 venueBar
             }.padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8).background(.regularMaterial)
             if !query.isEmpty {
@@ -146,7 +143,7 @@ struct MapScreen: View {
     private func pick(_ v: Venue) { sel = nil; openHall(v.halls.first { count([$0]) > 0 } ?? v.halls[0]) }
     @ViewBuilder private func floors(_ H: CGFloat) -> some View {
         if build.count > 1 && panel < 0.6 && query.isEmpty {
-            let room = max(90, H * (1 - panel) - 164 - (sel == nil ? 14 : 112))
+            let room = max(90, H * (1 - panel) - 164 - bar - (sel == nil ? 14 : 112))
             VStack {
                 ScrollViewReader { r in
                     ScrollView(showsIndicators: false) {
@@ -157,7 +154,7 @@ struct MapScreen: View {
                 .frame(width: 50, height: min(room, CGFloat(build.count) * 44 + 4))
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13)).shadow(color: .black.opacity(0.14), radius: 5, y: 1)
                 Spacer(minLength: 0)
-            }.padding(.top, 156).padding(.trailing, 8).frame(maxWidth: .infinity, alignment: .trailing)
+            }.padding(.top, 156 + bar).padding(.trailing, 8).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
     private func floorButton(_ h: String) -> some View {
@@ -187,7 +184,7 @@ struct MapScreen: View {
     }
     private func insets(_ h: String) {
         let many = (venues.flatMap(\.builds).first { $0.1.contains(h) }?.1.count ?? 1) > 1
-        cam.inset = UIEdgeInsets(top: 150, left: 12, bottom: cam.size.height * min(panel, 0.6) + (sel == nil ? 14 : 108), right: many ? 62 : 12)
+        cam.inset = UIEdgeInsets(top: 150 + bar, left: 12, bottom: cam.size.height * min(panel, 0.6) + (sel == nil ? 14 : 108), right: many ? 62 : 12)
     }
     private func reframe(_ animated: Bool) {
         insets(hall)
@@ -202,7 +199,7 @@ struct MapScreen: View {
     private var map: some View {
         ZStack {
             Canvas { ctx, sz in draw(ctx, CGRect(origin: .zero, size: sz)) }.background(cLand).accessibilityHidden(true)
-            MapGestures(cam: cam) { tap($0) }
+            MapGestures(cam: cam, edge: go != nil) { tap($0) }
         }.clipped()
     }
     private struct Pin { var p: CGPoint; var idx: [Int]; var ids: [String] }
@@ -381,16 +378,15 @@ struct MapScreen: View {
         if l.hall != hall { openHall(l.hall) } else { insets(hall) }
         zoomTo(l, true)
     }
-    private func openTeam() {
-        guard store.ready, cam.size.width > 0, let o = store.openMap else { return }
-        store.openMap = nil
-        them = o.who == store.who ? nil : o.who
-        if boothDays.contains(o.day) { day = o.day }
-        selecting = false; picked = []; sel = nil
-        DispatchQueue.main.async { showDay() }
+    private func arrive() {
+        guard let go, !arrived, store.ready, cam.size.width > 0 else { return }
+        arrived = true
+        if let w = go.who, w != store.who { them = w }
+        if let d = go.day, boothDays.contains(d) { day = d }
+        if let id = go.id { if let d = store.dayOf(id) { day = d }; DispatchQueue.main.async { show(id) } } else { DispatchQueue.main.async { showDay() } }
     }
     private func openFocus() {
-        guard store.ready, let f = store.focus else { return }
+        guard go == nil, store.ready, let f = store.focus else { return }
         them = nil
         if let d = store.dayOf(f) ?? store.myMeetings.first(where: { !$0.n.isEmpty && norm($0.n) == f && boothDays.contains($0.d) })?.d, d != day { day = d; selecting = false; picked = [] }
         store.focus = nil
@@ -452,13 +448,6 @@ struct MapScreen: View {
             Capsule().fill(Color(.systemGray3)).frame(width: 38, height: 5).padding(.vertical, 9).frame(maxWidth: .infinity).contentShape(Rectangle())
                 .gesture(DragGesture(coordinateSpace: .global).onChanged { v in if panelStart == nil { panelStart = panel }; panel = min(max((panelStart ?? panel) - v.translation.height / H, 0.16), 0.86) }
                     .onEnded { v in let e = (panelStart ?? panel) - v.predictedEndTranslation.height / H; panelStart = nil; withAnimation(.snappy) { panel = [0.18, 0.4, 0.86].min { abs($0 - e) < abs($1 - e) }! }; reframe(true) })
-            if let them {
-                HStack {
-                    Text("\(them) 동선").font(.subheadline.weight(.semibold)).accessibilityIdentifier("viewing")
-                    Spacer()
-                    Button("내 동선으로") { self.them = nil; sel = nil; showDay() }.font(.subheadline.weight(.semibold))
-                }.padding(.horizontal, 12).padding(.vertical, 8).background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16).padding(.bottom, 8)
-            }
             HStack(spacing: 8) {
                 if selecting { SelectAll(picked: $picked, visible: stops.map(\.id)); Spacer(minLength: 0); Text(picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택").font(.headline) } else { ForEach(store.routeDays + ["pool"], id: \.self) { d in
                     let n = d == "pool" ? rt.pool.count : rt.days[d]?.count ?? 0
