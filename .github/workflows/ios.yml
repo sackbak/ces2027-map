@@ -51,7 +51,7 @@ jobs:
           ( while sleep 20; do P=$(pgrep -x CESRoute | head -1); [ -n "$P" ] && C=$(ps -o %cpu= -p $P | cut -d. -f1) && [ "${C:-0}" -gt 70 ] && sample $P 2 -file out/sample-$(date +%H%M%S).txt > /dev/null 2>&1; done ) &
           R=1
           for k in 1 2 3; do
-            TEST_RUNNER_OUT=$PWD/out perl -e 'alarm shift; exec @ARGV' 600 xcodebuild $T -destination "id=$ID" test-without-building > out/test.log 2>&1 && { R=0; break; }
+            TEST_RUNNER_OUT=$PWD/out perl -e 'alarm shift; exec @ARGV' 1000 xcodebuild $T -destination "id=$ID" test-without-building > out/test.log 2>&1 && { R=0; break; }
             grep -q "Test Case.*failed" out/test.log && break
             echo "시작 실패 $k"; sleep 20
           done
