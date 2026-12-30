@@ -28,7 +28,23 @@ final class MapTests: XCTestCase {
         app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
         app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
     }
-    func testBack() {
+    func testBulk() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.s"].waitForExistence(timeout: 120), "메인 없음")
+        sleep(10); app.buttons["home.s"].tap(); sleep(3); shot("z1-list")
+        app.buttons["상"].firstMatch.tap(); sleep(2); app.buttons["all.add"].firstMatch.tap(); sleep(2); shot("z2-day")
+        app.buttons["1/7 (목)"].firstMatch.tap(); sleep(3); shot("z3-added")
+        app.buttons["선택"].firstMatch.tap(); sleep(2); app.buttons["selectall"].firstMatch.tap(); sleep(2); shot("z4-select")
+        app.buttons["빼기"].firstMatch.tap(); sleep(3); shot("z5-removed")
+        XCTAssertFalse(app.buttons["all.remove"].firstMatch.isEnabled, "안 빠짐")
+        app.tabBars.buttons["일정"].tap(); sleep(3); app.buttons["팀"].firstMatch.tap(); sleep(3)
+        app.buttons["team.map.kang"].firstMatch.tap(); sleep(5); shot("z6-teammap")
+        app.buttons["mapback"].tap(); sleep(4); shot("z7-back")
+        XCTAssertTrue(app.buttons["team.map.kang"].firstMatch.exists, "팀 보기로 안 돌아옴")
+    }
+    func skipBack() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
