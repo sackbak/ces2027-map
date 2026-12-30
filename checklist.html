@@ -693,7 +693,7 @@ function whoSheet(){ const fld=(id,ph,num)=>'<div class="fr"><input id="'+id+'" 
   s=>{ const q=i=>s.querySelector('#'+i), N=q('wN'),P=q('wP'),A=q('wA'),M=q('wM'),G=q('wGo'); let fresh=false, busy=false; const setF=v=>{ fresh=v; q('wAB').style.display=v?'block':'none'; G.textContent=v?'새로 시작':'시작'; if(!v) A.value=''; };
     for(const i of [P,A]) i.oninput=()=>{ i.value=i.value.replace(/[^0-9]/g,'').slice(0,4); }; N.oninput=()=>setF(false);
     G.onclick=async()=>{ if(busy) return; const nm=N.value.trim().normalize('NFC').slice(0,10), k=norm(nm), p=P.value; if(!k||p.length<4){ M.textContent='이름과 숫자 4자리를 입력하세요.'; return; }
-      busy=true; PINOK=false; await loadRoute(); busy=false; if(!PINOK){ M.textContent='인터넷 연결을 확인하세요.'; return; }
+      busy=true; M.textContent='확인 중입니다.'; PINOK=false; await loadRoute(); busy=false; if(!PINOK){ M.textContent='인터넷 연결을 확인하세요.'; return; }
       const ids=Object.keys(ACC), id=ids.find(a=>norm(NM(a))===k)||ids.find(a=>norm(a)===k); let make=false, h;
       if(id&&PINS[id]){ h=await pinHash(id,p); if(PINS[id].h!==h){ setF(false); P.value=''; M.textContent='비밀번호가 맞지 않습니다. 처음이라면 이미 있는 이름이니 다른 이름을 쓰세요.'; return; } }
       else if(!fresh){ setF(true); M.textContent=id?'비밀번호가 초기화된 이름입니다. 새 비밀번호를 한 번 더 입력하세요.':'처음 사용하는 이름입니다. 비밀번호를 한 번 더 입력하면 새로 만들어집니다.'; A.focus(); return; }
