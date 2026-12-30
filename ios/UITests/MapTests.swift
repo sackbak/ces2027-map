@@ -61,17 +61,25 @@ final class MapTests: XCTestCase {
         XCTAssertTrue(app.buttons["team.map.kang"].firstMatch.exists, "팀 보기로 안 돌아옴")
         app.tabBars.buttons["지도"].tap(); sleep(4); shot("c4-map")
     }
+    /// 눌러서 키보드가 붙은 뒤 입력. 여러 번 눌러야 했으면 기록에 남김
+    func put(_ e: XCUIElement, _ t: String) {
+        for k in 1...4 {
+            e.tap()
+            for _ in 0..<5 { if (e.value(forKey: "hasKeyboardFocus") as? Bool) == true { if k > 1 { print("NEIGHBOR 재시도 \(k) \(e.identifier)") }; e.typeText(t); return }; sleep(1) }
+        }
+        shot("x-focus"); XCTFail("키보드가 안 붙음")
+    }
     func testName() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
         let name = app.textFields["login.name"], pin = app.secureTextFields["login.pin"], go = app.buttons["login.go"]
         XCTAssertTrue(name.waitForExistence(timeout: 120), "로그인 화면 없음"); sleep(12); shot("n1-login")
-        name.tap(); name.typeText("kang"); pin.tap(); pin.typeText("0000"); sleep(1); go.tap(); sleep(6); shot("n2-taken")
+        put(name, "kang"); put(pin, "0000"); sleep(1); go.tap(); sleep(6); shot("n2-taken")
         XCTAssertTrue(name.exists, "틀린 비밀번호로 들어감")
-        name.tap(); name.typeText("test2"); pin.tap(); pin.typeText("1357"); sleep(1); go.tap(); sleep(6)
+        put(name, "test2"); put(pin, "1357"); sleep(1); go.tap(); sleep(6)
         let again = app.secureTextFields["login.again"]
-        XCTAssertTrue(again.exists, "새 이름 확인이 안 뜸"); again.tap(); again.typeText("1357"); sleep(1); shot("n3-new")
+        XCTAssertTrue(again.exists, "새 이름 확인이 안 뜸"); put(again, "1357"); sleep(1); shot("n3-new")
         go.tap(); sleep(6); shot("n4-home")
         XCTAssertFalse(name.exists, "가입 안 됨"); XCTAssertTrue(app.staticTexts["kangtest2"].firstMatch.exists, "이름이 안 보임")
         app.navigationBars.buttons.firstMatch.tap(); sleep(3); shot("n5-settings")
