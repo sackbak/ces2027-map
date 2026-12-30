@@ -28,7 +28,26 @@ final class MapTests: XCTestCase {
         app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
         app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
     }
-    func testFill() {
+    func testBack() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.s"].waitForExistence(timeout: 120), "메인 없음")
+        sleep(12); app.buttons["home.s"].tap(); sleep(4)
+        app.staticTexts["Amazon.com Services LLC"].firstMatch.tap(); sleep(4); shot("y1-detail")
+        app.buttons["지도에서 보기"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["mapback"].waitForExistence(timeout: 20), "뒤로 없음"); sleep(5); shot("y2-map")
+        app.buttons["mapback"].tap(); sleep(6); shot("y3-back")
+        XCTAssertTrue(app.navigationBars["Amazon.com Services LLC"].exists, "상세로 안 돌아옴")
+        app.navigationBars["Amazon.com Services LLC"].buttons["완료"].tap(); sleep(4); shot("y4-list")
+        XCTAssertTrue(app.navigationBars["전략 리스트"].exists, "목록이 사라짐")
+        app.tabBars.buttons["지도"].tap(); sleep(4)
+        XCTAssertFalse(app.buttons["mapback"].exists, "그냥 지도로 가도 뒤로가 남음")
+        app.tabBars.buttons["일정"].tap(); sleep(3); app.buttons["팀"].firstMatch.tap(); sleep(3); app.buttons["team.map.kang"].firstMatch.tap(); sleep(6); shot("y5-team")
+        app.buttons["mapback"].tap(); sleep(4); shot("y6-teamback")
+        XCTAssertTrue(app.buttons["team.map.kang"].firstMatch.exists, "팀 보기로 안 돌아옴")
+    }
+    func skipFill() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
