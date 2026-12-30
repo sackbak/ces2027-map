@@ -103,6 +103,7 @@ struct BulkBar: View {
             }.buttonStyle(.bordered).font(.subheadline.weight(.semibold)).disabled(picked.isEmpty)
         }
         .padding(14).background(.regularMaterial)
+        .onAppear { store.toast = ""; store.undo = nil }
         .confirmationDialog("\(picked.count)곳을 한 번에 바꿀까?", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) { Button("바꾸기") { ask?() } }
     }
     private func go(_ d: String?) { let a = ids; run { store.assign(a, to: d) } }

@@ -229,7 +229,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     // MARK: actions
     func say(_ s: String, undo u: (() -> Void)? = nil) {
         toast = s; undo = u; toastTask?.cancel()
-        toastTask = Task { try? await Task.sleep(for: .seconds(u == nil ? 2 : 5)); if !Task.isCancelled { toast = ""; undo = nil } }
+        toastTask = Task { try? await Task.sleep(for: .seconds(u == nil ? 2 : readonly ? 90 : 6)); if !Task.isCancelled { toast = ""; undo = nil } }
     }
     func runUndo() { let u = undo; undo = nil; u?(); say("되돌렸어") }
     /// 다녀옴 체크·해제. 여러 곳 한 번에
