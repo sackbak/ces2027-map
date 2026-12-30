@@ -4,12 +4,14 @@ struct SettingsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var dismiss
     @State var target: RouteSnapshot?
+    @State var asking = false
+    @State var newPin = ""
     private func when(_ t: Double) -> String { Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.month().day().hour().minute()) }
     private func counts(_ r: RouteState) -> String { dayKeys.map { "\(dayLabel($0)) \(r.days[$0]?.count ?? 0)" }.joined(separator: " · ") + " · 미정 \(r.pool.count)" }
     var body: some View {
         NavigationStack {
             Form {
-                Section { LabeledContent("이름", value: store.who); Button("이름 바꾸기") { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { store.setWho("") } } }
+                Section { LabeledContent("계정", value: "\(store.who) · \(accountRole[store.who] ?? "")"); Button("비번 바꾸기") { newPin = ""; asking = true }; Button("다른 계정으로 바꾸기") { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { store.setWho("") } } }
                     footer: { Text(store.online ? "웹이랑 15초마다 맞춰져." : "지금 오프라인. 기기에 저장된 걸로 보여주는 중이야.") }
                 Section {
                     NavigationLink("동선 저장 기록") {
@@ -27,7 +29,13 @@ struct SettingsView: View {
                         }.navigationTitle("변경 기록")
                     }
                 }
-            }.navigationTitle("설정").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
+            }.navigationTitle("설정").navigationBarTitleDisplayMode(.inline)
+                .alert("새 비번 4자리", isPresented: $asking) {
+                    TextField("숫자 4자리", text: $newPin).keyboardType(.numberPad)
+                    Button("취소", role: .cancel) {}
+                    Button("바꾸기") { if newPin.count == 4, newPin.allSatisfy({ $0.isASCII && $0.isNumber }) { store.changePin(newPin) } else { store.say("숫자 4자리로 해줘") } }
+                }
+               .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
         }
     }
 }
@@ -36,6 +44,7 @@ struct ScheduleView: View {
     @EnvironmentObject var store: Store
     @State var day = tripDay()
     @State var show = 0
+    @State var team = false
     @State var selecting = false
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
@@ -47,24 +56,22 @@ struct ScheduleView: View {
         NavigationStack {
             List {
                 Section {
+                    Picker("누구", selection: $team) { Text("내 일정").tag(false); Text("팀").tag(true) }.pickerStyle(.segmented)
                     Picker("날짜", selection: $day) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) \(dayWeek($0))").tag($0) } }.pickerStyle(.segmented)
-                    Picker("보기", selection: $show) { Text("전체").tag(0); Text("미팅 \(store.meetings(on: day).count)").tag(1); Text("볼 곳 \(stops.count)").tag(2) }.pickerStyle(.segmented)
+                    if !team { Picker("보기", selection: $show) { Text("전체").tag(0); Text("미팅 \(store.meetings(on: day).count)").tag(1); Text("볼 곳 \(stops.count)").tag(2) }.pickerStyle(.segmented) }
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-                if show != 2 && !selecting && !evs.isEmpty { Section { ForEach(evs) { r in row(r, 0) } } header: { head("미팅", evs.count, .pink) } }
-                Section {
-                    if show != 1 { ForEach(rows) { r in if case .event(let t, let s, _, _, _) = r.kind { if show == 0 && !selecting && !stops.isEmpty { marker(s, t) } } else { row(r, stops.count) } } }
-                    if (show == 1 ? evs.isEmpty : (show == 2 ? stops.isEmpty : rows.isEmpty)) { Text(!boothDays.contains(day) ? "잡힌 미팅 없음" : "아직 비어 있어. 기업이나 빅테크 탭에서 담아줘.").foregroundStyle(.secondary) }
-                } header: { if show != 1 && !stops.isEmpty { head("볼 곳", stops.count, dayColor(day)) } } footer: { if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이라 전시장이 안 열어. 미팅만 잡을 수 있어.") } else if !stops.isEmpty { Text("담을 때마다 미팅 시간에 맞춰 순서가 다시 짜져. 길게 누르면 순서를 직접 옮길 수 있어.") } }
+                if team { teamPart } else { minePart(rows, stops, evs) }
             }
             .navigationTitle("일정")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if !stops.isEmpty { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } }
-                    if !selecting { Menu { Button { var m = Meeting(); m.d = day; m.who = store.who; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 { Button { store.reoptimize(day) } label: { Label("추천 순서로 다시 짜기", systemImage: "arrow.triangle.swap") } } } label: { Image(systemName: "plus") } }
+                    if !stops.isEmpty && !team { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } }
+                    if !selecting { Menu { Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 && !team { Button { store.reoptimize(day) } label: { Label("추천 순서로 다시 짜기", systemImage: "arrow.triangle.swap") } } } label: { Image(systemName: "plus") } }
                 }
             }
             .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id)) } }
             .onChange(of: day) { selecting = false; picked = [] }
+            .onChange(of: team) { selecting = false; picked = [] }
             .onChange(of: store.today) { day = store.today }
             .onChange(of: store.calDay) { openDay() }
             .onAppear { openDay() }
@@ -72,7 +79,43 @@ struct ScheduleView: View {
             .sheet(item: $meeting) { MeetingEditor(m: $0, mapLink: true) }
         }
     }
-    private func openDay() { if let d = store.calDay { day = d; show = 0; store.calDay = nil } }
+    @ViewBuilder private func minePart(_ rows: [TimelineRow], _ stops: [Stop], _ evs: [TimelineRow]) -> some View {
+                if show != 2 && !selecting && !evs.isEmpty { Section { ForEach(evs) { r in row(r, 0) } } header: { head("미팅", evs.count, .pink) } }
+                Section {
+                    if show != 1 { ForEach(rows) { r in if case .event(let t, let s, _, _, _) = r.kind { if show == 0 && !selecting && !stops.isEmpty { marker(s, t) } } else { row(r, stops.count) } } }
+                    if (show == 1 ? evs.isEmpty : (show == 2 ? stops.isEmpty : rows.isEmpty)) { Text(!boothDays.contains(day) ? "잡힌 미팅 없음" : "아직 비어 있어. 기업이나 빅테크 탭에서 담아줘.").foregroundStyle(.secondary) }
+                } header: { if show != 1 && !stops.isEmpty { head("볼 곳", stops.count, dayColor(day)) } } footer: { if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이라 전시장이 안 열어. 미팅만 잡을 수 있어.") } else if !stops.isEmpty { Text("담을 때마다 미팅 시간에 맞춰 순서가 다시 짜져. 길게 누르면 순서를 직접 옮길 수 있어.") } }
+    }
+    /// 세 명이 이날 어디 가는지. 보기만
+    @ViewBuilder private var teamPart: some View {
+        ForEach(accounts, id: \.self) { a in
+            let st = store.routeOf(a).days[day] ?? [], ms = store.meetings(of: a, on: day)
+            Section {
+                ForEach(ms) { m in
+                    HStack(spacing: 12) {
+                        Text(m.s).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(.pink).frame(width: 46, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) { Text(m.title).fontWeight(.medium).lineLimit(1); if !m.place.isEmpty { Text(m.place).font(.caption).foregroundStyle(.secondary).lineLimit(1) } }
+                    }.contentShape(Rectangle()).onTapGesture { meeting = m }
+                }
+                if st.isEmpty { if ms.isEmpty { Text("아직 없음").foregroundStyle(.secondary) } } else {
+                    DisclosureGroup {
+                        ForEach(Array(st.enumerated()), id: \.element.id) { i, s in
+                            let went = store.seenBy(a, s.id), e = store.ex(s.n)
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) { Text("\(i + 1). \(e.name)").lineLimit(1).foregroundStyle(went ? .secondary : .primary); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                                Spacer(minLength: 0)
+                                if went { Image(systemName: "checkmark").font(.subheadline.weight(.bold)).foregroundStyle(.green) }
+                            }.contentShape(Rectangle()).onTapGesture { detail = e }
+                        }
+                    } label: { Text("볼 곳 \(st.count) · 다녀옴 \(st.filter { store.seenBy(a, $0.id) }.count)").fontWeight(.medium) }
+                    Button { store.openMap = MapOpen(who: a, day: day); store.tab = .map } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("team.map." + a)
+                }
+            } header: {
+                HStack(spacing: 6) { Text(a).font(.headline).foregroundStyle(Color.primary); Text((accountRole[a] ?? "") + (a == store.who ? " · 나" : "")).font(.subheadline) }.textCase(nil)
+            }
+        }
+    }
+    private func openDay() { if let d = store.calDay { day = d; show = 0; team = false; store.calDay = nil } }
     private func head(_ t: String, _ n: Int, _ c: Color) -> some View {
         HStack(spacing: 7) { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 15); Text("\(t) \(n)").font(.headline).foregroundStyle(Color.primary) }.textCase(nil)
     }
@@ -126,9 +169,16 @@ struct MeetingEditor: View {
                     Picker("날짜", selection: $m.d) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) (\(dayWeek($0)))").tag($0) } }
                     DatePicker("시작", selection: time(\.s), displayedComponents: .hourAndMinute)
                     DatePicker("종료", selection: time(\.e), displayedComponents: .hourAndMinute)
-                    TextField("장소", text: $m.place); TextField("참석", text: $m.who)
+                    TextField("장소", text: $m.place); TextField("팀 외 참석자", text: $m.who)
                 } footer: { if badTime { Text("종료가 시작보다 빨라.").foregroundStyle(.red) } }
-                Section { TextField("메모", text: $m.memo, axis: .vertical).lineLimit(3...8) } footer: { Text("미팅은 팀 전체가 같이 봐. 메모도 공유 기록에 올라가니까 민감한 내용은 적지 마.") }
+                Section("우리 팀에서 가는 사람") {
+                    ForEach(accounts, id: \.self) { a in
+                        Button { if m.att.contains(a) { m.att.removeAll { $0 == a } } else { m.att.append(a) } } label: {
+                            HStack { Text(a).foregroundStyle(Color.primary); Text(accountRole[a] ?? "").font(.subheadline).foregroundStyle(.secondary); Spacer(); if m.att.contains(a) { Image(systemName: "checkmark").fontWeight(.semibold) } }.contentShape(Rectangle())
+                        }
+                    }
+                }
+                Section { TextField("메모", text: $m.memo, axis: .vertical).lineLimit(3...8) } footer: { Text("가는 사람 일정에만 떠. 아무도 안 고르면 셋 다 떠. 메모도 공유 기록에 올라가니까 민감한 내용은 적지 마.") }
                 if store.meetings.contains(where: { $0.id == m.id }) { Button("미팅 삭제", role: .destructive) { confirm = true } }
             }
             .navigationTitle("미팅").navigationBarTitleDisplayMode(.inline)

@@ -26,14 +26,16 @@ struct Stop: Identifiable, Hashable {
 struct Meeting: Identifiable, Hashable {
     var id = "m" + String(Int(nowMS()))
     var n = "", title = "", d = "d6", s = "14:00", e = "15:00", place = "", who = "", memo = ""
+    /// 우리 팀 중 누가 가는지. 비어 있으면 모두
+    var att: [String] = []
     init() {}
     init?(_ j: [String: Any]) {
         guard let i = j["id"] as? String else { return nil }
         id = i
         func g(_ k: String) -> String { j[k] as? String ?? "" }
-        n = g("n"); title = g("title"); d = g("d"); s = g("s"); e = g("e"); place = g("place"); who = g("who"); memo = g("memo")
+        n = g("n"); title = g("title"); d = g("d"); s = g("s"); e = g("e"); place = g("place"); who = g("who"); memo = g("memo"); att = j["att"] as? [String] ?? []
     }
-    var json: [String: Any] { ["id": id, "n": n, "title": title, "d": d, "s": s, "e": e, "place": place, "who": who, "memo": memo] }
+    var json: [String: Any] { ["id": id, "n": n, "title": title, "d": d, "s": s, "e": e, "place": place, "who": who, "memo": memo, "att": att] }
 }
 struct RouteState {
     var days: [String: [Stop]] = ["d5": [], "d6": [], "d7": []]

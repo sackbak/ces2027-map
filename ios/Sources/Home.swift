@@ -24,7 +24,7 @@ struct SummaryView: View {
     private var todayKey: String { "d\(6 - dayGap)" }
     private var nextMeeting: Meeting? {
         let t = vegas.dateComponents([.hour, .minute], from: Date()), now = 6 - dayGap
-        return store.meetings.first { m in
+        return store.myMeetings.first { m in
             guard let d = Int(m.d.dropFirst()) else { return false }
             return d > now || (d == now && minutes(m.e.isEmpty ? m.s : m.e) >= Double((t.hour ?? 0) * 60 + (t.minute ?? 0)))
         }
@@ -81,7 +81,8 @@ struct SummaryView: View {
                         Ring(v: Double(done("d7")) / Double(max(total("d7"), 1)), c: dayColor("d7")).padding(16)
                         big(dday, 21)
                     }.frame(width: 128, height: 128).padding(7)
-                    VStack(alignment: .leading, spacing: 11) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("\(store.who) · \(accountRole[store.who] ?? "")").font(.subheadline.weight(.bold)).foregroundStyle(Color.primary)
                         ForEach(boothDays, id: \.self) { d in
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(dayLabel(d)) \(dayWeek(d)) 방문").font(.caption.weight(.semibold)).foregroundStyle(.secondary)

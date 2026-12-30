@@ -37,14 +37,69 @@ struct RootView: View {
 
 struct WhoView: View {
     @EnvironmentObject var store: Store
-    @State var name = ""
+    @State var pick = ""
+    @State var pin = ""
+    @State var first = ""
+    @State var note = ""
+    @State var bring = true
+    @FocusState var typing: Bool
+    private var fresh: Bool { store.pins[pick] == nil }
+    private var prompt: String { !fresh ? "비번 4자리" : first.isEmpty ? "쓸 비번 4자리를 만들어줘" : "한 번 더 눌러줘" }
     var body: some View {
         NavigationStack {
             Form {
-                Section { ForEach(["강석빈", "차민정"], id: \.self) { n in Button(n) { store.setWho(n) }.foregroundStyle(.primary) } }
-                    footer: { Text("동선은 이름별로 저장돼. 웹에서 쓰던 이름을 고르면 그대로 이어져.") }
-                Section { TextField("다른 이름", text: $name); Button("시작") { store.setWho(name.trimmingCharacters(in: .whitespaces)) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) }
-            }.navigationTitle("누가 쓰는 거야?")
+                Section {
+                    ForEach(accounts, id: \.self) { a in
+                        Button { pick = a; pin = ""; first = ""; note = ""; typing = true } label: {
+                            HStack(spacing: 10) {
+                                Text(a).font(.headline).foregroundStyle(Color.primary)
+                                Text(accountRole[a] ?? "").font(.subheadline).foregroundStyle(.secondary)
+                                Spacer()
+                                if pick == a { Image(systemName: "checkmark").fontWeight(.semibold) }
+                            }.contentShape(Rectangle())
+                        }.accessibilityIdentifier("acct." + a)
+                    }
+                } footer: { Text("동선은 각자 따로야. 서로 어디 가는지는 일정의 '팀'에서 볼 수 있어.") }
+                if !pick.isEmpty {
+                    if store.lastSync == nil {
+                        Section { HStack(spacing: 10) { ProgressView(); Text("연결 중. 처음 한 번은 인터넷이 필요해.").foregroundStyle(.secondary) } }
+                    } else {
+                        Section {
+                            VStack(spacing: 14) {
+                                Text(prompt).font(.subheadline.weight(.semibold))
+                                HStack(spacing: 18) { ForEach(0..<4, id: \.self) { i in Circle().fill(i < pin.count ? Color.blue : Color(.systemGray4)).frame(width: 15, height: 15) } }
+                                if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.red) }
+                            }
+                            .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()).onTapGesture { typing = true }
+                            .background { TextField("", text: $pin).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($typing).opacity(0.02).accessibilityIdentifier("pin") }
+                        } footer: { if fresh { Text("처음 만든 비번을 계속 써. 이 폰에선 다시 안 물어봐. 폰 잠금이나 카드 비번이랑 다른 걸로 해줘.") } }
+                        if let old = store.legacy { Section { Toggle("이 폰에 담아둔 \(old.count)곳 가져오기", isOn: $bring) } }
+                    }
+                }
+            }
+            .navigationTitle("누가 쓰는 거야?")
+            .onChange(of: pin) { typed() }
+        }
+    }
+    private func typed() {
+        let d = String(pin.filter { $0.isASCII && $0.isNumber }.prefix(4))
+        if d != pin { pin = d; return }
+        if !d.isEmpty { note = "" }
+        guard d.count == 4 else { return }
+        if fresh && first.isEmpty { first = d; pin = ""; return }
+        if fresh && first != d { first = ""; pin = ""; note = "두 번이 달라. 처음부터 다시 만들어줘."; return }
+        if !store.login(pick, d, bring: bring) { pin = ""; note = "비번이 달라." }
+    }
+}
+
+/// 다른 팀원이 가는 곳이면 작게 표시
+struct MateTags: View {
+    @EnvironmentObject var store: Store
+    let id: String
+    var body: some View {
+        ForEach(store.mates(id), id: \.who) { m in
+            Text(m.who + " " + m.text).font(.caption2.weight(.semibold)).padding(.horizontal, 5).padding(.vertical, 2)
+                .foregroundStyle(Color.secondary).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 4)).fixedSize()
         }
     }
 }

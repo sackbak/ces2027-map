@@ -1,4 +1,9 @@
 import SwiftUI
+import CryptoKit
+
+let accounts = ["kang", "cha", "yoon"]
+let accountRole = ["kang": "전략", "cha": "투자", "yoon": "실장님"]
+struct MapOpen: Equatable { let who, day: String }
 
 enum Tab: String { case sum, find, big, cal, map }
 
@@ -13,7 +18,18 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
 
 @MainActor final class Store: ObservableObject {
     @Published var tab: Tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .sum
-    @Published var who: String = UserDefaults.standard.string(forKey: "who") ?? ""
+    @Published var who: String = {
+        let u = UserDefaults.standard, w = u.string(forKey: "who") ?? ""
+        if accounts.contains(w) || u.bool(forKey: "readonly") { return w }
+        if !w.isEmpty { u.set(w, forKey: "legacyWho"); u.set("", forKey: "who") }
+        return ""
+    }()
+    /// 계정별 비번(4자리를 섞은 값), 동선, 다녀온 곳
+    @Published var pins: [String: String] = [:]
+    @Published var teamRoutes: [String: RouteState] = [:]
+    @Published var teamSeen: [String: [String: Double]] = [:]
+    @Published var openMap: MapOpen?
+    private var teamDay: [String: [String: String]] = [:]
     @Published var ready = false
     @Published var data = Bundled()
     @Published var team: [String: [String: String]] = [:]
@@ -21,7 +37,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     @Published var changes: [ListChange] = []
     @Published var route = RouteState()
     @Published var history: [RouteSnapshot] = []
-    @Published var seen: [String: Double] = UserDefaults.standard.dictionary(forKey: "seen") as? [String: Double] ?? [:]
+    @Published var seen: [String: Double] = [:]
     @Published var toast = ""
     @Published var undo: (() -> Void)?
     @Published var online = true
@@ -59,7 +75,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         rebuild()
         ready = true
         await sync()
-        if demo && route.count == 0 { recommend(["s"]) }
+        if demo { if route.count == 0 { recommend(["s"]) }; rebuild() }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(15))
             await sync()
@@ -67,10 +83,44 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     }
     func setWho(_ n: String) {
         saveTask?.cancel(); undo = nil; toast = ""
+        if dirty { pushRoute() }
         who = n; UserDefaults.standard.set(n, forKey: "who")
         loaded = false; dirty = false
         loadLocalRoute(); rebuild()
         Task { await sync() }
+    }
+    // MARK: 계정
+    private static func hash(_ a: String, _ pin: String) -> String { SHA256.hash(data: Data("ces2027|\(a)|\(pin)".utf8)).map { String(format: "%02x", $0) }.joined() }
+    /// 이름으로 쓰던 때 이 폰에 담아둔 동선
+    var legacy: RouteState? {
+        let n = UserDefaults.standard.string(forKey: "legacyWho") ?? ""
+        guard !n.isEmpty, let j = Self.read("route_" + norm(n)) as? [String: Any] else { return nil }
+        let r = RouteState(j); return r.count > 0 ? r : nil
+    }
+    func login(_ a: String, _ pin: String, bring: Bool) -> Bool {
+        let h = Self.hash(a, pin)
+        if let p = pins[a], p != h { return false }
+        let first = pins[a] == nil, old = bring ? legacy : nil
+        let went = Array((UserDefaults.standard.dictionary(forKey: "seen") ?? [:]).keys)
+        setWho(a)
+        if first { send(["kind": "pin", "h": h]) }
+        if let old, route.count == 0, (teamRoutes[a]?.count ?? 0) == 0 {
+            route = old; saveRoute()
+            if !went.isEmpty { visit(went, true) }
+            UserDefaults.standard.removeObject(forKey: "legacyWho")
+        }
+        return true
+    }
+    func changePin(_ pin: String) { send(["kind": "pin", "h": Self.hash(who, pin)]); say("비번 바꿨어") }
+    var others: [String] { accounts.filter { $0 != who } }
+    func routeOf(_ a: String) -> RouteState { a == who ? route : teamRoutes[a] ?? RouteState() }
+    func seenBy(_ a: String, _ id: String) -> Bool { a == who ? isSeen(id) : teamSeen[a]?[id] != nil }
+    /// 다른 사람이 이 기업에 가는지
+    func mates(_ id: String) -> [(who: String, text: String)] {
+        others.compactMap { a in
+            if teamSeen[a]?[id] != nil { return (a, "다녀옴") }
+            return teamDay[a]?[id].map { (a, dayLabel($0)) }
+        }
     }
     private func loadLocalRoute() {
         route = RouteState()
@@ -132,6 +182,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
                 route = r; localTS = ts(last); Self.write("route_" + norm(who), r.json); dirty = false
             }
         }
+        if !loaded, route.count > 0, localTS > (last.map(ts) ?? 0) { dirty = true }
         loaded = true
         if dirty { pushRoute() }
     }
@@ -140,6 +191,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         var keys = Set<String>()
         let all = (log + pending).filter { keys.insert(Self.opKey($0) + ($0["kind"] as? String ?? "")).inserted }.sorted { ts($0) < ts($1) }
         var tm: [String: [String: String]] = [:], lo: [String: [String: Bool]] = ["s": [:], "i": [:]], mt: [String: Meeting] = [:], ch: [ListChange] = [], hs: [RouteSnapshot] = []
+        var pn: [String: String] = [:], rt: [String: RouteState] = [:], vs: [String: [String: Double]] = [:]
         for o in all {
             switch o["kind"] as? String {
             case "base": if let t = o["t"] as? [String: [String: Any]] { tm = t.mapValues { $0.compactMapValues { $0 as? String } } }
@@ -152,9 +204,25 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
                 guard let j = o["m"] as? [String: Any], let id = j["id"] as? String else { continue }
                 if o["op"] as? String == "del" { mt[id] = nil } else if let m = Meeting(j) { mt[id] = m }
             case "route3":
-                if o["by"] as? String == who, let s = o["state"] as? [String: Any] { hs.append(RouteSnapshot(id: ts(o), state: RouteState(s))) }
+                guard let by = o["by"] as? String, by == who || accounts.contains(by), let s = o["state"] as? [String: Any] else { continue }
+                let r = RouteState(s); rt[by] = r
+                if by == who { hs.append(RouteSnapshot(id: ts(o), state: r)) }
+            case "pin":
+                if let by = o["by"] as? String, accounts.contains(by), let h = o["h"] as? String { pn[by] = h }
+            case "visit":
+                guard let by = o["by"] as? String, let ids = o["ids"] as? [String] else { continue }
+                let on = o["on"] as? Bool ?? true
+                for id in ids { vs[by, default: [:]][id] = on ? ts(o) : nil }
             default: break
             }
+        }
+        if demo && rt["cha"] == nil { rt["cha"] = route }
+        pins = pn; teamRoutes = rt; teamSeen = vs; seen = vs[who] ?? [:]
+        teamDay = rt.mapValues { r in
+            var d: [String: String] = [:]
+            for s in r.pool { d[s.id] = "pool" }
+            for k in dayKeys { for s in r.days[k] ?? [] { d[s.id] = k } }
+            return d
         }
         team = tm; listOps = lo; changes = ch.reversed(); history = hs.reversed()
         meetings = mt.values.sorted { ($0.d + $0.s) < ($1.d + $1.s) }
@@ -224,7 +292,10 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     /// 예전에 1/5에 담아둔 게 있으면 옮길 수 있게 그때만 보여줌
     var routeDays: [String] { (route.days["d5"]?.isEmpty == false ? ["d5"] : []) + boothDays }
     func isSeen(_ id: String) -> Bool { seen[id] != nil }
-    func meetings(on d: String) -> [Meeting] { meetings.filter { $0.d == d } }
+    func goes(_ a: String, _ m: Meeting) -> Bool { m.att.isEmpty || m.att.contains(a) }
+    var myMeetings: [Meeting] { meetings.filter { goes(who, $0) } }
+    func meetings(of a: String, on d: String) -> [Meeting] { meetings.filter { $0.d == d && goes(a, $0) } }
+    func meetings(on d: String) -> [Meeting] { meetings(of: who, on: d) }
 
     // MARK: actions
     func say(_ s: String, undo u: (() -> Void)? = nil) {
@@ -234,14 +305,14 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     func runUndo() { let u = undo; undo = nil; u?(); say("되돌렸어") }
     /// 다녀옴 체크·해제. 여러 곳 한 번에
     func mark(_ ids: [String], _ on: Bool) {
-        let old = seen, change = ids.filter { isSeen($0) != on }
+        let change = ids.filter { isSeen($0) != on }
         guard let one = change.first else { return }
-        for id in change { if on { seen[id] = nowMS() } else { seen[id] = nil } }
-        UserDefaults.standard.set(seen, forKey: "seen")
+        visit(change, on)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        say((change.count == 1 ? ex(one).name : "\(change.count)곳") + (on ? " 다녀옴" : " 체크 해제")) { [weak self] in
-            self?.seen = old; UserDefaults.standard.set(old, forKey: "seen")
-        }
+        say((change.count == 1 ? ex(one).name : "\(change.count)곳") + (on ? " 다녀옴" : " 체크 해제")) { [weak self] in self?.visit(change, !on) }
+    }
+    private func visit(_ ids: [String], _ on: Bool) {
+        for k in stride(from: 0, to: ids.count, by: 40) { send(["kind": "visit", "ids": Array(ids[k..<min(k + 40, ids.count)]), "on": on]) }
     }
     func toggleSeen(_ id: String) { mark([id], !isSeen(id)) }
     private func back(_ old: RouteState) -> () -> Void { { [weak self] in self?.route = old; self?.saveRoute() } }

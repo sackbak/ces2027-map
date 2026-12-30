@@ -99,7 +99,7 @@ struct CompanyList: View {
             if selecting { Check(on: picked.contains(e.id)) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.name).font(.body).lineLimit(1)
-                HStack(spacing: 5) { PriorityTags(e: e); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                HStack(spacing: 5) { PriorityTags(e: e); MateTags(id: e.id); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 if big, let p = t["pt"], !p.isEmpty { Text(p).font(.caption).foregroundStyle(.primary.opacity(0.75)).lineLimit(2) }
             }
             Spacer(minLength: 4)
@@ -164,9 +164,12 @@ struct CompanyDetail: View {
                         Toggle(l, isOn: Binding(get: { store.onList(k, e) }, set: { on in if on { store.setList(k, e, true) } else { removing = k } }))
                     }
                 }
+                if !store.mates(e.id).isEmpty {
+                    Section("다른 팀원") { ForEach(store.mates(e.id), id: \.who) { m in LabeledContent(m.who, value: m.text == "다녀옴" ? m.text : m.text == "미정" ? "담아둠 (날짜 미정)" : m.text + " 방문 예정") } }
+                }
                 Section("미팅") {
                     ForEach(store.meetings.filter { !$0.n.isEmpty && norm($0.n) == e.id }) { m in Button { meeting = m } label: { LabeledContent(m.title, value: "\(dayLabel(m.d)) \(m.s)") }.foregroundStyle(.primary) }
-                    Button { var m = Meeting(); m.n = e.name; m.title = e.name + " 미팅"; m.place = store.place(e); m.who = store.who; if let d, d != "pool" { m.d = d }; meeting = m } label: { Label("미팅 잡기", systemImage: "plus") }
+                    Button { var m = Meeting(); m.n = e.name; m.title = e.name + " 미팅"; m.place = store.place(e); m.att = [store.who]; if let d, d != "pool" { m.d = d }; meeting = m } label: { Label("미팅 잡기", systemImage: "plus") }
                 }
                 if !e.intro.isEmpty { Section("소개") { Text(e.intro) } }
                 if !e.cats.isEmpty { Section("분야") { Text(e.cats.replacingOccurrences(of: ";", with: " ·")).font(.subheadline).foregroundStyle(.secondary) } }
