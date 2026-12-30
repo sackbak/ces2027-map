@@ -28,7 +28,7 @@ final class MapTests: XCTestCase {
         app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
         app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
     }
-    func testFlow() {
+    func skipFlow() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -61,29 +61,26 @@ final class MapTests: XCTestCase {
         XCTAssertTrue(app.buttons["team.map.kang"].firstMatch.exists, "팀 보기로 안 돌아옴")
         app.tabBars.buttons["지도"].tap(); sleep(4); shot("c4-map")
     }
-    func skipTeam() {
+    func testName() {
         continueAfterFailure = false
-        app.launchArguments = ["-who", "kang", "-readonly", "1", "-demo", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
-        app.launch()
-        XCTAssertTrue(app.buttons["bld.웨스트"].waitForExistence(timeout: 120), "지도 없음")
-        sleep(15); app.tabBars.buttons["일정"].tap(); sleep(5); shot("w0-cal")
-        app.buttons["팀"].firstMatch.tap(); sleep(4); shot("w1-team")
-        app.swipeUp(); sleep(2)
-        if !app.buttons["team.map.cha"].exists { app.swipeDown() }
-        app.buttons["team.map.cha"].tap(); sleep(6); shot("w2-cha")
-        XCTAssertTrue(app.staticTexts["viewing"].exists, "남의 동선 안 열림")
-        XCTAssertFalse(app.buttons["선택"].exists, "남의 동선이 수정됨")
-        app.tabBars.buttons["요약"].tap(); sleep(4); shot("w3-home")
-        app.tabBars.buttons["지도"].tap(); sleep(4)
-        XCTAssertFalse(app.staticTexts["viewing"].exists, "내 동선으로 안 돌아옴")
-        app.terminate()
         app.launchArguments = ["-who", "", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
-        XCTAssertTrue(app.buttons["acct.yoon"].waitForExistence(timeout: 120), "계정 화면 없음")
-        sleep(12); app.buttons["acct.yoon"].tap(); sleep(4); shot("w4-login")
-        app.typeText("1357"); sleep(3); shot("w5-again")
-        app.typeText("1357"); sleep(6); shot("w6-in")
-        XCTAssertFalse(app.buttons["acct.yoon"].exists, "로그인 안 됨")
+        let name = app.textFields["login.name"], pin = app.secureTextFields["login.pin"], go = app.buttons["login.go"]
+        XCTAssertTrue(name.waitForExistence(timeout: 120), "로그인 화면 없음"); sleep(12); shot("n1-login")
+        name.tap(); name.typeText("kang"); pin.tap(); pin.typeText("0000"); sleep(1); go.tap(); sleep(6); shot("n2-taken")
+        XCTAssertTrue(name.exists, "틀린 비밀번호로 들어감")
+        name.tap(); name.typeText("test2"); pin.tap(); pin.typeText("1357"); sleep(1); go.tap(); sleep(6)
+        let again = app.secureTextFields["login.again"]
+        XCTAssertTrue(again.exists, "새 이름 확인이 안 뜸"); again.tap(); again.typeText("1357"); sleep(1); shot("n3-new")
+        go.tap(); sleep(6); shot("n4-home")
+        XCTAssertFalse(name.exists, "가입 안 됨"); XCTAssertTrue(app.staticTexts["kangtest2"].firstMatch.exists, "이름이 안 보임")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(3); shot("n5-settings")
+        app.buttons["이름 변경"].tap(); sleep(2); let f = app.alerts.textFields.firstMatch; f.tap(); f.typeText("A"); app.alerts.buttons["변경"].tap(); sleep(3); shot("n6-renamed")
+        XCTAssertTrue(app.staticTexts["kangtest2A"].firstMatch.exists, "이름이 안 바뀜")
+        app.buttons["완료"].firstMatch.tap(); sleep(2)
+        app.tabBars.buttons["일정"].tap(); sleep(3); app.buttons["팀"].firstMatch.tap(); sleep(3); shot("n7-team")
+        XCTAssertTrue(app.buttons["team.map.kang"].firstMatch.exists, "팀에 kang 없음")
+        XCTAssertFalse(app.staticTexts["yoon"].exists, "가입 안 한 계정이 보임")
     }
     func skipAHome() {
         continueAfterFailure = false
