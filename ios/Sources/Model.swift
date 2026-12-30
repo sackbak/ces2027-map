@@ -110,7 +110,7 @@ let boothDays = ["d6", "d7"]
 let allDays = ["d4", "d5", "d6", "d7"]
 func dayLabel(_ d: String) -> String { ["d4": "1/4", "d5": "1/5", "d6": "1/6", "d7": "1/7", "pool": "미정"][d] ?? "" }
 func dayWeek(_ d: String) -> String { ["d4": "월", "d5": "화", "d6": "수", "d7": "목"][d] ?? "" }
-func dayColor(_ d: String) -> Color { ["d5": .purple, "d6": .blue, "d7": .indigo][d] ?? .gray }
+func dayColor(_ d: String) -> Color { ["d5": .purple, "d6": .blue, "d7": .orange][d] ?? .gray }
 let zoneNames = ["LW": "LVCC 웨스트홀", "LC": "LVCC 센트럴홀", "LN": "LVCC 노스홀", "LS": "LVCC 사우스홀", "VE": "베네시안", "FO": "퐁텐블로", "AR": "ARIA·코스모", "WY": "윈·앙코르", "WG": "웨스트게이트", "RW": "리조트월드", "MB": "만달레이베이", "X": "기타"]
 let zoneSeq = ["LW", "LN", "LC", "LS", "VE", "FO", "WG", "WY", "RW", "AR", "MB", "X"]
 let fieldOrder = ["AI·클라우드", "반도체", "국내 대기업", "모빌리티·자율주행", "산업·자율화", "전자·가전", "유통·커머스·화주"]

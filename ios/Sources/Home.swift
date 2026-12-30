@@ -42,12 +42,12 @@ struct SummaryView: View {
         VStack(alignment: .leading, spacing: 10) { v() }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous)).contentShape(Rectangle())
     }
-    private func title(_ t: String, _ icon: String, go: Bool = true) -> some View {
+    private func title(_ t: String, _ icon: String, _ c: Color = .blue, go: Bool = true) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: icon); Text(t)
+            Image(systemName: icon).foregroundStyle(c); Text(t).foregroundStyle(Color.primary)
             Spacer(minLength: 0)
             if go { Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Color(.tertiaryLabel)) }
-        }.font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
+        }.font(.subheadline.weight(.semibold))
     }
     private func big(_ s: String, _ size: CGFloat = 32) -> some View { Text(s).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(Color.primary) }
 
@@ -116,9 +116,9 @@ struct SummaryView: View {
     private var meetCard: some View {
         Button { store.calDay = nextMeeting?.d; store.tab = .cal } label: {
             card {
-                title("다음 미팅", "person.2.fill")
+                title("다음 미팅", "person.2.fill", .pink)
                 if let m = nextMeeting {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) { big(m.s, 26); Text(dayLabel(m.d)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
+                    HStack(alignment: .firstTextBaseline, spacing: 5) { Text(m.s).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.pink); Text(dayLabel(m.d)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
                     Spacer(minLength: 0)
                     Text(m.title).font(.subheadline.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1)
                     if !m.place.isEmpty { Text(m.place).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
