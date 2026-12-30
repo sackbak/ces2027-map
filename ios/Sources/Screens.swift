@@ -7,14 +7,16 @@ struct SettingsView: View {
     @State var asking = false
     @State var reset: String?
     @State var newPin = ""
+    @State var newName = ""
+    @State var naming = false
     private func when(_ t: Double) -> String { Date(timeIntervalSince1970: t / 1000).formatted(.dateTime.month().day().hour().minute()) }
     private func counts(_ r: RouteState) -> String { dayKeys.map { "\(dayLabel($0)) \(r.days[$0]?.count ?? 0)" }.joined(separator: " · ") + " · 미정 \(r.pool.count)" }
     var body: some View {
         NavigationStack {
             Form {
-                Section { LabeledContent("계정", value: "\(store.who) · \(accountRole[store.who] ?? "")"); Button("비밀번호 변경") { newPin = ""; asking = true }; Button("계정 전환") { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { store.setWho("") } } }
+                Section { LabeledContent("이름", value: store.nm(store.who)); Button("이름 변경") { newName = store.nm(store.who); naming = true }; Button("비밀번호 변경") { newPin = ""; asking = true }; Button("계정 전환") { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { store.setWho("") } } }
                     footer: { Text(store.online ? "15초마다 자동으로 동기화됩니다." : "오프라인입니다. 기기에 저장된 내용을 표시합니다.") }
-                Section { ForEach(store.others.filter { store.pins[$0] != nil }, id: \.self) { a in Button("\(a) 비밀번호 초기화") { reset = a } } }
+                Section { ForEach(store.others.filter { store.pins[$0] != nil }, id: \.self) { a in Button("\(store.nm(a)) 비밀번호 초기화") { reset = a } } }
                     footer: { if store.others.contains(where: { store.pins[$0] != nil }) { Text("팀원이 비밀번호를 잊었을 때 사용합니다. 동선은 그대로 유지됩니다.") } }
                 Section {
                     NavigationLink("동선 저장 기록") {
@@ -25,7 +27,7 @@ struct SettingsView: View {
                     NavigationLink("팀 리스트 변경 기록") {
                         List(store.changes) { c in
                             HStack {
-                                VStack(alignment: .leading) { Text(c.name); Text("\(c.list == "s" ? "전략" : "투자") \(["", "-"].contains(c.grade) ? (c.add ? "추가" : "제외") : c.grade + "으로 변경") · \(c.by) · \(when(c.ts))").font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(c.name); Text("\(c.list == "s" ? "전략" : "투자") \(["", "-"].contains(c.grade) ? (c.add ? "추가" : "제외") : c.grade + "으로 변경") · \(store.nm(c.by)) · \(when(c.ts))").font(.caption).foregroundStyle(.secondary) }
                                 Spacer()
                                 if c.grade.isEmpty, store.onList(c.list, store.ex(c.name)) == c.add { Button("되돌리기") { store.setList(c.list, store.ex(c.name), !c.add) }.buttonStyle(.borderless) }
                             }
@@ -33,7 +35,12 @@ struct SettingsView: View {
                     }
                 }
             }.navigationTitle("설정").navigationBarTitleDisplayMode(.inline)
-                .alert("\(reset ?? "") 비밀번호를 초기화할까요?", isPresented: Binding(get: { reset != nil }, set: { if !$0 { reset = nil } }), presenting: reset) { a in
+                .alert("이름 변경", isPresented: $naming) {
+                    TextField("이름", text: $newName)
+                    Button("취소", role: .cancel) {}
+                    Button("변경") { store.rename(newName) }
+                } message: { Text("동선과 비밀번호는 그대로 유지됩니다.") }
+                .alert("\(store.nm(reset ?? "")) 비밀번호를 초기화할까요?", isPresented: Binding(get: { reset != nil }, set: { if !$0 { reset = nil } }), presenting: reset) { a in
                     Button("취소", role: .cancel) {}
                     Button("초기화", role: .destructive) { store.resetPin(a) }
                 } message: { _ in Text("다음 로그인 때 새 비밀번호를 만들게 됩니다.") }
@@ -96,7 +103,7 @@ struct ScheduleView: View {
     }
     /// 세 명이 이날 어디 가는지. 보기만
     @ViewBuilder private var teamPart: some View {
-        ForEach(accounts, id: \.self) { a in
+        ForEach(store.people, id: \.self) { a in
             let st = store.routeOf(a).days[day] ?? [], ms = store.meetings(of: a, on: day)
             Section {
                 ForEach(ms) { m in
@@ -119,7 +126,7 @@ struct ScheduleView: View {
                     Button { go = MapGo(who: a, day: day) } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("team.map." + a)
                 }
             } header: {
-                HStack(spacing: 6) { Text(a).font(.headline).foregroundStyle(Color.primary); Text((accountRole[a] ?? "") + (a == store.who ? " · 나" : "")).font(.subheadline) }.textCase(nil)
+                HStack(spacing: 6) { Text(store.nm(a)).font(.headline).foregroundStyle(Color.primary); if a == store.who { Text("나").font(.subheadline) } }.textCase(nil)
             }
         }
     }
@@ -180,9 +187,9 @@ struct MeetingEditor: View {
                     TextField("장소", text: $m.place); TextField("그 외 참석자", text: $m.who)
                 } footer: { if badTime { Text("종료 시간이 시작보다 빠릅니다.").foregroundStyle(.red) } }
                 Section("참석 팀원") {
-                    ForEach(accounts, id: \.self) { a in
+                    ForEach(store.people, id: \.self) { a in
                         Button { if m.att.contains(a) { m.att.removeAll { $0 == a } } else { m.att.append(a) } } label: {
-                            HStack { Text(a).foregroundStyle(Color.primary); Text(accountRole[a] ?? "").font(.subheadline).foregroundStyle(.secondary); Spacer(); if m.att.contains(a) { Image(systemName: "checkmark").fontWeight(.semibold) } }.contentShape(Rectangle())
+                            HStack { Text(store.nm(a)).foregroundStyle(Color.primary); Spacer(); if m.att.contains(a) { Image(systemName: "checkmark").fontWeight(.semibold) } }.contentShape(Rectangle())
                         }
                     }
                 }

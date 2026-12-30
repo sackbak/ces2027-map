@@ -82,7 +82,7 @@ struct MapScreen: View {
         .onChange(of: store.who) { them = nil; sel = nil }
         .onChange(of: store.today) { if day != boothDay() { day = boothDay(); selecting = false; picked = []; sel = nil; showDay() } }
         .onChange(of: store.ready) { start(); openFocus(); arrive() }
-        .navigationTitle(them.map { $0 + " 동선" } ?? "지도").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(them.map { store.nm($0) + " 동선" } ?? "지도").navigationBarTitleDisplayMode(.inline)
         .toolbar(go == nil ? .hidden : .visible, for: .navigationBar)
         .navigationDestination(item: $detail) { CompanyDetail(e: $0, mapLink: false) }
     }

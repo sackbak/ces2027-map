@@ -84,7 +84,7 @@ struct SummaryView: View {
                         big(dday, 21)
                     }.frame(width: 128, height: 128).padding(7)
                     VStack(alignment: .leading, spacing: 9) {
-                        Text("\(store.who) · \(accountRole[store.who] ?? "")").font(.subheadline.weight(.bold)).foregroundStyle(Color.primary)
+                        Text(store.nm(store.who)).font(.subheadline.weight(.bold)).foregroundStyle(Color.primary)
                         ForEach(boothDays, id: \.self) { d in
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(dayLabel(d)) \(dayWeek(d)) 방문").font(.caption.weight(.semibold)).foregroundStyle(.secondary)

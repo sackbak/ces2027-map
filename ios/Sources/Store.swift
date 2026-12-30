@@ -1,8 +1,8 @@
 import SwiftUI
 import CryptoKit
 
-let accounts = ["kang", "cha", "yoon"]
-let accountRole = ["kang": "전략", "cha": "투자", "yoon": "실장님"]
+/// 이름을 직접 정하기 전에 쓰던 계정
+let oldAccounts = ["kang", "cha", "yoon"]
 /// 지도를 열 때 보여줄 것: 기업 하나, 또는 누군가의 하루
 struct MapGo: Hashable { var id: String?; var who: String?; var day: String? }
 
@@ -21,10 +21,14 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     @Published var tab: Tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .sum
     @Published var who: String = {
         let u = UserDefaults.standard, w = u.string(forKey: "who") ?? ""
-        if accounts.contains(w) || u.bool(forKey: "readonly") { return w }
+        if oldAccounts.contains(w) || u.string(forKey: "acct") == w || u.bool(forKey: "readonly") { return w }
         if !w.isEmpty { u.set(w, forKey: "legacyWho"); u.set("", forKey: "who") }
         return ""
     }()
+    /// 가입한 사람. 처음 정한 이름이 계정이고, 나중에 바꾼 이름은 names에
+    @Published var accounts: [String] = []
+    @Published var names: [String: String] = [:]
+    private var created: [String: Double] = [:]
     /// 계정별 비번(4자리를 섞은 값), 동선, 다녀온 곳
     @Published var pins: [String: String] = [:]
     @Published var teamRoutes: [String: RouteState] = [:]
@@ -84,13 +88,28 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     func setWho(_ n: String) {
         saveTask?.cancel(); undo = nil; toast = ""
         if dirty { pushRoute() }
-        who = n; UserDefaults.standard.set(n, forKey: "who")
+        who = n; UserDefaults.standard.set(n, forKey: "who"); UserDefaults.standard.set(n, forKey: "acct")
         loaded = false; dirty = false
         loadLocalRoute(); rebuild()
         Task { await sync() }
     }
     // MARK: 계정
     private static func hash(_ a: String, _ pin: String) -> String { SHA256.hash(data: Data("ces2027|\(a)|\(pin)".utf8)).map { String(format: "%02x", $0) }.joined() }
+    static func clean(_ n: String) -> String { String(n.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping.prefix(10)) }
+    func nm(_ a: String) -> String { names[a] ?? a }
+    /// 이 이름을 쓰는 계정
+    func find(_ n: String) -> String? {
+        let k = norm(Self.clean(n))
+        return accounts.first { norm(nm($0)) == k } ?? accounts.first { norm($0) == k }
+    }
+    func rename(_ n: String) {
+        let t = Self.clean(n)
+        if norm(t).isEmpty { say("이름을 입력하세요"); return }
+        if let o = find(t), o != who { say("이미 사용 중인 이름입니다"); return }
+        send(["kind": "name", "n": t]); say("이름을 변경했습니다")
+    }
+    /// 가입 전에 같은 이름으로 남은 옛 기록은 쓰지 않음
+    private func own(_ o: [String: Any], _ a: String) -> Bool { oldAccounts.contains(a) || ts(o) >= (created[a] ?? 0) }
     /// 이름으로 쓰던 때 이 폰에 담아둔 동선
     var legacy: RouteState? {
         let n = UserDefaults.standard.string(forKey: "legacyWho") ?? ""
@@ -113,15 +132,16 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     }
     func changePin(_ pin: String) { send(["kind": "pin", "h": Self.hash(who, pin)]); say("비밀번호를 변경했습니다") }
     /// 팀원이 비밀번호를 잊었을 때. 동선은 그대로
-    func resetPin(_ a: String) { send(["kind": "pin", "for": a, "h": ""]); say("\(a) 비밀번호를 초기화했습니다") }
+    func resetPin(_ a: String) { send(["kind": "pin", "for": a, "h": ""]); say("\(nm(a)) 비밀번호를 초기화했습니다") }
+    var people: [String] { [who] + others }
     var others: [String] { accounts.filter { $0 != who } }
     func routeOf(_ a: String) -> RouteState { a == who ? route : teamRoutes[a] ?? RouteState() }
     func seenBy(_ a: String, _ id: String) -> Bool { a == who ? isSeen(id) : teamSeen[a]?[id] != nil }
     /// 다른 사람이 이 기업에 가는지
     func mates(_ id: String) -> [(who: String, text: String)] {
         others.compactMap { a in
-            if teamSeen[a]?[id] != nil { return (a, "방문완료") }
-            return teamDay[a]?[id].map { (a, dayLabel($0)) }
+            if teamSeen[a]?[id] != nil { return (nm(a), "방문완료") }
+            return teamDay[a]?[id].map { (nm(a), dayLabel($0)) }
         }
     }
     private func loadLocalRoute() {
@@ -176,7 +196,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         flush(); return out
     }
     private func adopt() {
-        let mine = log.filter { $0["kind"] as? String == "route3" && $0["by"] as? String == who }
+        let mine = log.filter { $0["kind"] as? String == "route3" && $0["by"] as? String == who && own($0, who) }
         let last = mine.max { ts($0) < ts($1) }
         if let last, let st = last["state"] as? [String: Any] {
             let r = RouteState(st)
@@ -195,6 +215,13 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         var tm: [String: [String: String]] = [:], lo: [String: [String: Bool]] = ["s": [:], "i": [:]], mt: [String: Meeting] = [:], ch: [ListChange] = [], hs: [RouteSnapshot] = []
         var gr: [String: [String: String]] = ["s": [:], "i": [:]]
         var pn: [String: String] = [:], rt: [String: RouteState] = [:], vs: [String: [String: Double]] = [:]
+        var ac: [String] = [], cr: [String: Double] = [:], nn: [String: String] = [:]
+        for o in all where o["kind"] as? String == "pin" {
+            if let a = o["for"] as? String ?? o["by"] as? String, cr[a] == nil { cr[a] = ts(o); ac.append(a) }
+        }
+        if !who.isEmpty && !ac.contains(who) { ac.append(who) }
+        if demo && !ac.contains("cha") { ac.append("cha") }
+        created = cr
         for o in all {
             switch o["kind"] as? String {
             case "base": if let t = o["t"] as? [String: [String: Any]] { tm = t.mapValues { $0.compactMapValues { $0 as? String } } }
@@ -214,11 +241,13 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
                 guard let j = o["m"] as? [String: Any], let id = j["id"] as? String else { continue }
                 if o["op"] as? String == "del" { mt[id] = nil } else if let m = Meeting(j) { mt[id] = m }
             case "route3":
-                guard let by = o["by"] as? String, by == who || accounts.contains(by), let s = o["state"] as? [String: Any] else { continue }
+                guard let by = o["by"] as? String, ac.contains(by), own(o, by), let s = o["state"] as? [String: Any] else { continue }
                 let r = RouteState(s); rt[by] = r
                 if by == who { hs.append(RouteSnapshot(id: ts(o), state: r)) }
             case "pin":
-                if let a = o["for"] as? String ?? o["by"] as? String, accounts.contains(a), let h = o["h"] as? String { pn[a] = h.isEmpty ? nil : h }
+                if let a = o["for"] as? String ?? o["by"] as? String, let h = o["h"] as? String { pn[a] = h.isEmpty ? nil : h }
+            case "name":
+                if let by = o["by"] as? String, ac.contains(by), let n = o["n"] as? String, !n.isEmpty { nn[by] = n }
             case "visit":
                 guard let by = o["by"] as? String, let ids = o["ids"] as? [String] else { continue }
                 let on = o["on"] as? Bool ?? true
@@ -232,7 +261,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
             }
         }
         if demo && rt["cha"] == nil { rt["cha"] = route }
-        pins = pn; teamRoutes = rt; teamSeen = vs; seen = vs[who] ?? [:]
+        accounts = ac; names = nn; pins = pn; teamRoutes = rt; teamSeen = vs; seen = vs[who] ?? [:]
         teamDay = rt.mapValues { r in
             var d: [String: String] = [:]
             for s in r.pool { d[s.id] = "pool" }
@@ -307,7 +336,8 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     /// 예전에 1/5에 담아둔 게 있으면 옮길 수 있게 그때만 보여줌
     var routeDays: [String] { (route.days["d5"]?.isEmpty == false ? ["d5"] : []) + boothDays }
     func isSeen(_ id: String) -> Bool { seen[id] != nil }
-    func goes(_ a: String, _ m: Meeting) -> Bool { m.att.isEmpty || m.att.contains(a) }
+    /// 아직 가입 안 한 사람이 참석자에 있으면 놓치지 않게 모두에게 보여줌
+    func goes(_ a: String, _ m: Meeting) -> Bool { m.att.isEmpty || m.att.contains(a) || m.att.contains { !accounts.contains($0) } }
     var myMeetings: [Meeting] { meetings.filter { goes(who, $0) } }
     func meetings(of a: String, on d: String) -> [Meeting] { meetings.filter { $0.d == d && goes(a, $0) } }
     func meetings(on d: String) -> [Meeting] { meetings(of: who, on: d) }

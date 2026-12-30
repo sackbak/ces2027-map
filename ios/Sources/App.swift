@@ -36,59 +36,46 @@ struct RootView: View {
 
 struct WhoView: View {
     @EnvironmentObject var store: Store
-    @State var pick = ""
+    @State var name = ""
     @State var pin = ""
-    @State var first = ""
+    @State var again = ""
+    @State var fresh = false
     @State var note = ""
     @State var bring = true
-    @FocusState var typing: Bool
-    private var fresh: Bool { store.pins[pick] == nil }
-    private var prompt: String { !fresh ? "비밀번호 4자리" : first.isEmpty ? "사용할 비밀번호 4자리" : "한 번 더 입력" }
+    @State var busy = false
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(accounts, id: \.self) { a in
-                        Button { pick = a; pin = ""; first = ""; note = ""; typing = true } label: {
-                            HStack(spacing: 10) {
-                                Text(a).font(.headline).foregroundStyle(Color.primary)
-                                Text(accountRole[a] ?? "").font(.subheadline).foregroundStyle(.secondary)
-                                Spacer()
-                                if pick == a { Image(systemName: "checkmark").fontWeight(.semibold) }
-                            }.contentShape(Rectangle())
-                        }.accessibilityIdentifier("acct." + a)
-                    }
-                } footer: { Text("동선은 계정별로 저장됩니다. 팀원 동선은 일정의 '팀'에서 볼 수 있습니다.") }
-                if !pick.isEmpty {
-                    if store.lastSync == nil {
-                        Section { HStack(spacing: 10) { ProgressView(); Text("연결 중. 처음에는 인터넷이 필요합니다.").foregroundStyle(.secondary) } }
-                    } else {
-                        Section {
-                            VStack(spacing: 14) {
-                                Text(prompt).font(.subheadline.weight(.semibold))
-                                HStack(spacing: 18) { ForEach(0..<4, id: \.self) { i in Circle().fill(i < pin.count ? Color.blue : Color(.systemGray4)).frame(width: 15, height: 15) } }
-                                if !fresh { Text("잊었다면 팀원 기기의 설정에서 초기화할 수 있습니다.").font(.caption).foregroundStyle(.secondary) }
-                                if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.red) }
-                            }
-                            .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()).onTapGesture { typing = true }
-                            .background { TextField("", text: $pin).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($typing).opacity(0.02).accessibilityIdentifier("pin") }
-                        } footer: { if fresh { Text("다음부터 이 비밀번호로 들어갑니다. 이 기기에서는 다시 묻지 않습니다. 휴대폰이나 카드와 다른 번호를 권장합니다.") } }
-                        if let old = store.legacy { Section { Toggle("이 기기의 동선 \(old.count)곳 가져오기", isOn: $bring) } }
-                    }
+                    TextField("이름", text: $name).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("login.name")
+                    code("비밀번호 숫자 4자리", $pin).accessibilityIdentifier("login.pin")
+                    if fresh { code("비밀번호 한 번 더", $again).accessibilityIdentifier("login.again") }
+                } footer: {
+                    if note.isEmpty { Text("처음이면 사용할 이름과 비밀번호를 정하세요. 이름은 팀원에게 보이며 별명도 괜찮습니다.") } else { Text(note).foregroundStyle(fresh ? Color.blue : Color.red) }
+                }
+                if fresh, let old = store.legacy { Section { Toggle("이 기기의 동선 \(old.count)곳 가져오기", isOn: $bring) } }
+                Section {
+                    Button { Task { await start() } } label: {
+                        HStack { Spacer(); if busy || store.lastSync == nil { ProgressView() } else { Text(fresh ? "새로 시작" : "시작").fontWeight(.semibold) }; Spacer() }
+                    }.disabled(busy || store.lastSync == nil || norm(name).isEmpty || pin.count < 4 || (fresh && again.count < 4)).accessibilityIdentifier("login.go")
                 }
             }
-            .navigationTitle("계정 선택")
-            .onChange(of: pin) { typed() }
+            .navigationTitle("CES 동선")
+            .onChange(of: name) { fresh = false; again = ""; note = "" }
         }
     }
-    private func typed() {
-        let d = String(pin.filter { $0.isASCII && $0.isNumber }.prefix(4))
-        if d != pin { pin = d; return }
-        if !d.isEmpty { note = "" }
-        guard d.count == 4 else { return }
-        if fresh && first.isEmpty { first = d; pin = ""; return }
-        if fresh && first != d { first = ""; pin = ""; note = "번호가 서로 다릅니다. 다시 입력해 주세요."; return }
-        if !store.login(pick, d, bring: bring) { pin = ""; note = "비밀번호가 맞지 않습니다." }
+    private func code(_ t: String, _ b: Binding<String>) -> some View {
+        SecureField(t, text: Binding(get: { b.wrappedValue }, set: { b.wrappedValue = String($0.filter { $0.isASCII && $0.isNumber }.prefix(4)) })).keyboardType(.numberPad).textContentType(.oneTimeCode)
+    }
+    private func start() async {
+        busy = true; await store.sync(); busy = false
+        guard store.online else { note = "인터넷 연결을 확인하세요."; return }
+        let id = store.find(name)
+        if let id, store.pins[id] != nil {
+            if !store.login(id, pin, bring: false) { fresh = false; pin = ""; again = ""; note = "비밀번호가 맞지 않습니다. 처음이라면 이미 있는 이름이니 다른 이름을 쓰세요. 잊었다면 팀원 기기의 설정에서 초기화할 수 있습니다." }
+        } else if !fresh {
+            fresh = true; note = id == nil ? "처음 사용하는 이름입니다. 비밀번호를 한 번 더 입력하면 새로 만들어집니다." : "비밀번호가 초기화된 이름입니다. 새 비밀번호를 한 번 더 입력하세요."
+        } else if again != pin { again = ""; note = "두 번호가 다릅니다. 다시 입력하세요." } else { _ = store.login(id ?? Store.clean(name), pin, bring: bring) }
     }
 }
 
