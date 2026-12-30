@@ -77,7 +77,7 @@ struct MapScreen: View {
         .onChange(of: store.focus) { openFocus() }
         .onChange(of: store.openMap) { openTeam() }
         .onChange(of: store.who) { them = nil; sel = nil }
-        .onDisappear { if store.openMap == nil { them = nil; selecting = false; picked = [] } }
+        .onChange(of: store.tab) { _, t in if t != .map, them != nil { them = nil; sel = nil } }
         .onChange(of: store.today) { if day != boothDay() { day = boothDay(); selecting = false; picked = []; sel = nil; showDay() } }
         .onChange(of: store.ready) { start(); openFocus() }
         .sheet(item: $detail) { CompanyDetail(e: $0) }
@@ -421,7 +421,7 @@ struct MapScreen: View {
                 Button { sel = nil } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel("닫기")
             }
             HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 3) { HStack(spacing: 5) { PriorityTags(e: e); if store.mates(e.id).count < 2 { MateTags(id: e.id) } }; Text(store.loc(e) == nil && spot == nil ? "지도에 없음" : store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                VStack(alignment: .leading, spacing: 3) { HStack(spacing: 5) { PriorityTags(e: e) }; Text(store.loc(e) == nil && spot == nil ? "지도에 없음" : store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer(minLength: 4)
                 if them == nil { ForEach(boothDays + ["pool"], id: \.self) { d in
                     Button { store.assign([e.id], to: on == d ? nil : d) } label: {
@@ -431,6 +431,7 @@ struct MapScreen: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("card." + d).accessibilityValue(on == d ? "담김" : "")
                 } }
             }
+            if !store.mates(e.id).isEmpty { HStack(spacing: 5) { MateTags(id: e.id) } }
         }
         .padding(12).background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 14)).shadow(color: .black.opacity(0.18), radius: 8, y: 2)
     }
