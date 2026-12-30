@@ -56,10 +56,6 @@ struct SummaryView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     hero
-                    if store.ready && store.route.count == 0 {
-                        let k = store.who == "kang" ? ["s"] : store.who == "cha" ? ["i"] : ["s", "i"]
-                        FillMenu(lists: k, title: k.count > 1 ? "전략·투자 리스트로 동선 채우기" : k[0] == "s" ? "전략 리스트로 동선 채우기" : "투자 리스트로 동선 채우기")
-                    }
                     HStack(spacing: 12) { stopCard; meetCard }.fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 12) { listCard("s", "전략", .strategy); listCard("i", "투자", .invest) }.fixedSize(horizontal: false, vertical: true)
                     fields

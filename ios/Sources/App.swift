@@ -142,15 +142,9 @@ struct BulkBar: View {
     var visible: [String]
     @State var ask: (() -> Void)?
     private var ids: [String] { visible.filter(picked.contains) + picked.subtracting(visible) }
-    private var every: Bool { !visible.isEmpty && visible.allSatisfy(picked.contains) }
     var body: some View {
         let seen = picked.filter { store.isSeen($0) }.count
         VStack(spacing: 10) {
-            HStack {
-                Text(picked.isEmpty ? "기업을 선택하세요" : "\(picked.count)곳 선택").font(.subheadline.weight(.semibold))
-                Spacer()
-                Button(every ? "전체 해제" : "전체 선택") { picked = every ? [] : Set(visible) }.font(.subheadline)
-            }
             HStack(spacing: 8) {
                 Button { let a = ids; run { store.mark(a, true) } } label: { Label("방문완료", systemImage: "checkmark").frame(maxWidth: .infinity) }.tint(.green).disabled(seen == picked.count).accessibilityIdentifier("bulk.seen")
                 Button { let a = ids; run { store.mark(a, false) } } label: { Text("완료 취소").frame(maxWidth: .infinity) }.tint(.gray).disabled(seen == 0).accessibilityIdentifier("bulk.unseen")
@@ -164,7 +158,10 @@ struct BulkBar: View {
         .onAppear { store.toast = ""; store.undo = nil }
         .confirmationDialog("\(picked.count)곳을 한 번에 변경할까요?", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) { Button("바꾸기") { ask?() } }
     }
-    private func go(_ d: String?) { let a = ids; run { store.assign(a, to: d) } }
+    private func go(_ d: String?) {
+        if d != nil && picked.count > 300 { store.say("한 번에 300곳까지 담을 수 있습니다"); return }
+        let a = ids; run { store.assign(a, to: d) }
+    }
     /// 너무 많을 때만 한 번 묻고, 끝나면 선택 모드도 닫음
     private func run(_ f: @escaping () -> Void) {
         let all = { f(); picked = []; withAnimation { selecting = false } }
@@ -172,23 +169,34 @@ struct BulkBar: View {
     }
 }
 
-/// 리스트를 등급별로 한 번에 담기
-struct FillMenu: View {
-    @EnvironmentObject var store: Store
-    let lists: [String]
-    let title: String
+/// 왼쪽 위 전체 선택
+struct SelectAll: View {
+    @Binding var picked: Set<String>
+    let visible: [String]
     var body: some View {
-        let n = [(0.0, "상"), (1.0, "상·중"), (2.0, "전체")].map { ($0.1, $0.0, store.fillCount(lists, $0.0)) }
-        let left = n.last?.2 ?? 0
-        Menu {
-            Section("1/6, 1/7로 자동 배분") {
-                ForEach(n, id: \.0) { g in if g.2 > 0 { Button("\(g.0) \(g.2)곳") { store.recommend(lists, upTo: g.1) } } }
-            }
-        } label: {
-            Label(left > 0 ? title : "모두 담았습니다", systemImage: left > 0 ? "plus.circle.fill" : "checkmark")
-                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13)
-                .foregroundStyle(left > 0 ? Color.white : Color.secondary)
-                .background(left > 0 ? Color.blue : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
-        }.disabled(left == 0).accessibilityIdentifier("fill")
+        let every = !visible.isEmpty && visible.allSatisfy(picked.contains)
+        Button(every ? "전체 해제" : "전체 선택") { picked = every ? [] : Set(visible) }.fixedSize().accessibilityIdentifier("selectall")
+    }
+}
+/// 지금 보이는 리스트를 전부 담거나 빼기. 날짜는 직접 고름
+struct AllBar: View {
+    @EnvironmentObject var store: Store
+    let ids: [String]
+    @State var adding = false
+    @State var removing = false
+    var body: some View {
+        let mine = ids.filter { store.dayOf($0) != nil }, rest = ids.filter { store.dayOf($0) == nil }
+        HStack(spacing: 10) {
+            Button { adding = true } label: { face("전체 담기", rest.count, .blue) }.disabled(rest.isEmpty).accessibilityIdentifier("all.add")
+                .confirmationDialog("\(rest.count)곳을 담을 날짜", isPresented: $adding, titleVisibility: .visible) {
+                    ForEach(boothDays + ["pool"], id: \.self) { d in Button(d == "pool" ? "날짜 미정" : "\(dayLabel(d)) (\(dayWeek(d)))") { store.assign(rest, to: d) } }
+                } message: { if !mine.isEmpty { Text("이미 담은 \(mine.count)곳은 그대로 둡니다.") } }
+            Button { removing = true } label: { face("전체 빼기", mine.count, .red) }.disabled(mine.isEmpty).accessibilityIdentifier("all.remove")
+                .confirmationDialog("\(mine.count)곳을 내 동선에서 뺄까요?", isPresented: $removing, titleVisibility: .visible) { Button("전체 빼기", role: .destructive) { store.assign(mine, to: nil) } }
+        }.buttonStyle(.plain)
+    }
+    private func face(_ t: String, _ n: Int, _ c: Color) -> some View {
+        Text(n > 0 ? "\(t) \(n)" : t).font(.subheadline.weight(.semibold)).monospacedDigit().frame(maxWidth: .infinity).padding(.vertical, 11)
+            .foregroundStyle(n > 0 ? c : Color(.tertiaryLabel)).background(n > 0 ? c.opacity(0.12) : Color(.tertiarySystemFill), in: Capsule()).contentShape(Capsule())
     }
 }

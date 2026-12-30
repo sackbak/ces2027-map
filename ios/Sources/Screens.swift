@@ -69,8 +69,9 @@ struct ScheduleView: View {
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
                 if team { teamPart } else { minePart(rows, stops, evs) }
             }
-            .navigationTitle("일정")
+            .navigationTitle(selecting ? (picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택") : "일정")
             .toolbar {
+                if selecting { ToolbarItem(placement: .topBarLeading) { SelectAll(picked: $picked, visible: stops.map(\.id)) } }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if !stops.isEmpty && !team { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } }
                     if !selecting { Menu { Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 && !team { Button { store.reoptimize(day) } label: { Label("추천 순서로 정렬", systemImage: "arrow.triangle.swap") } } } label: { Image(systemName: "plus") } }

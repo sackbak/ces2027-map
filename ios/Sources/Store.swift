@@ -80,7 +80,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         rebuild()
         ready = true
         await sync()
-        if demo { if route.count == 0 { recommend(["s"]) }; rebuild() }
+        if demo { if route.count == 0 { assign(listed("s", ""), to: "d6") }; rebuild() }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(15))
             await sync()
@@ -424,36 +424,6 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         }
         route.days[d] = best
     }
-    private func grade(_ e: Exhibitor, _ lists: [String]) -> Double {
-        lists.filter { onList($0, e) }.map { k -> Double in
-            switch info(e)[k] { case "상": return 0; case "중": return 1; case "하": return 2; default: return 1.5 }
-        }.min() ?? 9
-    }
-    /// 아직 안 담은 곳 수. 0 상, 1 상·중, 2 전체
-    func fillCount(_ lists: [String], _ upTo: Double) -> Int { let have = Set(route.all.map(\.id)); return data.ex.filter { grade($0, lists) <= upTo && !have.contains($0.id) && !isSeen($0.id) }.count }
-    /// 리스트를 한 번에 담고 날짜를 나눔. 이미 담은 곳은 그대로
-    func recommend(_ lists: [String], upTo: Double = 2) {
-        func pr(_ e: Exhibitor) -> Double { grade(e, lists) }
-        let old = route
-        let have = Set(route.all.map(\.id))
-        let cand = data.ex.filter { e in lists.contains { onList($0, e) } && !have.contains(e.id) && !isSeen(e.id) }.map { ($0, pr($0)) }.filter { $0.1 <= upTo }.sorted { $0.1 < $1.1 }
-        for (e, p) in cand {
-            let s = Stop(n: e.name, dur: p == 0 ? 20 : p <= 1.5 ? 12 : 8)
-            if ["LW", "LN", "LC", "LS"].contains(e.zone), route.days["d6"]!.count < 30 { route.days["d6"]!.append(s) }
-            else if ["LW", "LN", "LC", "LS", "VE", "FO"].contains(e.zone), p <= 1.5, route.days["d7"]!.count < 30 { route.days["d7"]!.append(s) }
-            else { route.pool.append(s) }
-        }
-        for d in ["d6", "d7"] {
-            optimize(d)
-            var guardN = 0
-            while plan(d, route.days[d]!, events(d)).end > 18 * 60, guardN < 40 {
-                guardN += 1
-                guard let i = route.days[d]!.indices.filter({ !have.contains(route.days[d]![$0].id) }).max(by: { pr(ex(route.days[d]![$0].n)) <= pr(ex(route.days[d]![$1].n)) }) else { break }
-                route.pool.append(route.days[d]!.remove(at: i)); optimize(d)
-            }
-        }
-        saveRoute()
-        func add(_ a: [Stop]?) -> Int { (a ?? []).filter { !have.contains($0.id) }.count }
-        say("1/6 \(add(route.days["d6"]))곳 · 1/7 \(add(route.days["d7"]))곳 · 미정 \(add(route.pool))곳 추가", undo: back(old))
-    }
+    /// 팀 리스트에서 아직 안 담은 곳. g가 비면 전체
+    func listed(_ k: String, _ g: String) -> [String] { data.ex.filter { onList(k, $0) && (g.isEmpty || info($0)[k] == g) && dayOf($0.id) == nil }.map(\.id) }
 }

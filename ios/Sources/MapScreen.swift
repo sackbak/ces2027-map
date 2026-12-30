@@ -460,11 +460,11 @@ struct MapScreen: View {
                 }.padding(.horizontal, 12).padding(.vertical, 8).background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16).padding(.bottom, 8)
             }
             HStack(spacing: 8) {
-                ForEach(store.routeDays + ["pool"], id: \.self) { d in
+                if selecting { SelectAll(picked: $picked, visible: stops.map(\.id)); Spacer(minLength: 0); Text(picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택").font(.headline) } else { ForEach(store.routeDays + ["pool"], id: \.self) { d in
                     let n = d == "pool" ? rt.pool.count : rt.days[d]?.count ?? 0
                     Button("\(dayLabel(d)) \(n)") { day = d; selecting = false; picked = []; sel = nil; showDay() }.font(.subheadline.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, 6).buttonStyle(.plain)
                         .foregroundStyle(day == d ? .white : .primary).background(day == d ? dayColor(d) : Color(.tertiarySystemFill), in: Capsule())
-                }
+                } }
                 Spacer(minLength: 0)
                 if !stops.isEmpty && them == nil { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] }.fixedSize() }
             }.padding(.horizontal, 16).padding(.bottom, 8)
@@ -483,7 +483,7 @@ struct MapScreen: View {
             head("방문 예정 \(stops.count)", dayColor(day))
         }
         if stops.isEmpty {
-            VStack(spacing: 12) { Text(them.map { $0 + " 동선이 비어 있습니다." } ?? "담은 곳이 없습니다. 검색하거나 지도에서 부스를 선택하세요.").font(.subheadline).foregroundStyle(.secondary); if them == nil && store.route.count == 0 { Menu("리스트 한 번에 담기") { Button("전략 리스트") { store.recommend(["s"]); showDay() }; Button("투자 리스트") { store.recommend(["i"]); showDay() }; Button("전략 + 투자") { store.recommend(["s", "i"]); showDay() } }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
+            VStack(spacing: 12) { Text(them.map { $0 + " 동선이 비어 있습니다." } ?? "담은 곳이 없습니다. 검색하거나 지도에서 부스를 선택하세요.").font(.subheadline).foregroundStyle(.secondary); if them == nil && store.route.count == 0 { Menu("리스트에서 \(dayLabel(day))에 담기") { ForEach([("s", "전략"), ("i", "투자")], id: \.0) { k, name in ForEach(["상", ""], id: \.self) { g in let ids = store.listed(k, g); Button("\(name) \(g.isEmpty ? "전체" : g) \(ids.count)곳") { store.assign(ids, to: day); showDay() }.disabled(ids.isEmpty) } } }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
         }
         let order = stops.map { store.ex($0.n).zone }
         ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in

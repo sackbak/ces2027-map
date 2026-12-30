@@ -19,6 +19,8 @@ struct CompanyList: View {
     let big: Bool
     var initial: Filter = .all
     @State var filter: Filter?
+    /// 전략·투자 안에서 상·중·하
+    @State var level = ""
     @State var query = ""
     @State var selecting = false
     @State var picked = Set<String>()
@@ -56,6 +58,7 @@ struct CompanyList: View {
         for e in store.data.ex {
             if big && store.info(e)["f"] == nil { continue }
             if !q.isEmpty && !e.key.contains(q) { continue }
+            if let k = fillKey, !level.isEmpty, store.info(e)[k] != level { continue }
             if match(e) { hits.append((e: e, r: store.rank(e))) }
         }
         hits.sort { a, b in
@@ -71,15 +74,20 @@ struct CompanyList: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(chips, id: \.self) { c in
-                            Button(c.label) { filter = c }.font(.subheadline.weight(.medium)).padding(.horizontal, 13).padding(.vertical, 7)
+                            Button(c.label) { filter = c; level = "" }.font(.subheadline.weight(.medium)).padding(.horizontal, 13).padding(.vertical, 7)
                                 .foregroundStyle(current == c ? Color(.systemBackground) : .primary)
                                 .background(current == c ? Color.primary : Color(.secondarySystemGroupedBackground), in: Capsule()).buttonStyle(.plain)
                         }
                     }
                 }.scrollClipDisabled().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } footer: { Text("\(list.count)곳") }
-            if let k = fillKey, !selecting, query.isEmpty, store.ready {
-                Section { FillMenu(lists: [k], title: "내 동선에 한 번에 담기") }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            if fillKey != nil, store.ready {
+                Section {
+                    VStack(spacing: 10) {
+                        Picker("등급", selection: $level) { Text("전체").tag(""); Text("상").tag("상"); Text("중").tag("중"); Text("하").tag("하") }.pickerStyle(.segmented)
+                        if !selecting { AllBar(ids: list.map(\.id)) }
+                    }
+                }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
             if big {
                 ForEach(fieldOrder, id: \.self) { f in
@@ -90,10 +98,13 @@ struct CompanyList: View {
         }
         .listSectionSpacing(.compact)
         .overlay { if store.ready && list.isEmpty { ContentUnavailableView("조건에 맞는 기업 없음", systemImage: "magnifyingglass") } else if !store.ready { ProgressView() } }
-        .navigationTitle(heading)
+        .navigationTitle(selecting ? (picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택") : heading)
+        .navigationBarBackButtonHidden(selecting)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "기업, 분야, 부스")
         .autocorrectionDisabled()
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } } }
+        .toolbar {
+            if selecting { ToolbarItem(placement: .topBarLeading) { SelectAll(picked: $picked, visible: list.map(\.id)) } }
+            ToolbarItem(placement: .topBarTrailing) { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } } }
         .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: list.map(\.id)) } }
         .sheet(item: $detail) { CompanyDetail(e: $0) }
     }
