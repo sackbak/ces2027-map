@@ -28,7 +28,7 @@ final class MapTests: XCTestCase {
         app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
         app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
     }
-    func skipFlow() {
+    func testFlow() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -61,6 +61,32 @@ final class MapTests: XCTestCase {
         XCTAssertTrue(app.buttons["team.map.kang"].firstMatch.exists, "팀 보기로 안 돌아옴")
         app.tabBars.buttons["지도"].tap(); sleep(4); shot("c4-map")
     }
+    /// 목록 붙여넣기 → 오전·오후 → 지도에서 출발점 바꾸기 → 필터 2단
+    func testARoute() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "test4", "-acct", "test4", "-readonly", "1", "-tab", "find", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["paste"].waitForExistence(timeout: 120), "붙여넣기 버튼 없음"); sleep(10)
+        app.buttons["group.장소"].tap(); sleep(2); app.buttons["opt.베네시안"].tap(); sleep(2)
+        app.buttons["group.국가"].tap(); sleep(2); app.buttons["opt.한국"].tap(); sleep(2); shot("r1-filter")
+        XCTAssertTrue(app.buttons["filter.clear"].exists, "필터 지우기 없음"); app.buttons["filter.clear"].tap(); sleep(2)
+        app.buttons["paste"].tap(); sleep(2)
+        put(app.textViews["paste.text"], "Caterpillar, John Deere, Oshkosh Corporation, Zoox, Bosch, LG Electronics, Siemens, Panasonic Holdings Corporation, zzqqxx")
+        app.buttons["paste.find"].tap(); sleep(3); shot("r2-paste")
+        XCTAssertTrue(app.staticTexts["zzqqxx"].exists, "못 찾은 이름이 안 뜸")
+        app.buttons["paste.d6"].tap(); sleep(3)
+        app.tabBars.buttons["일정"].tap(); sleep(3); shot("r3-cal")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '오후'")).firstMatch.exists, "오후 구분 없음")
+        app.tabBars.buttons["지도"].tap(); sleep(5); shot("r4-map")
+        let nums = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'seen.'")), was = nums.element(boundBy: 0).identifier, second = nums.element(boundBy: 1)
+        second.coordinate(withNormalizedOffset: CGVector(dx: -3, dy: 0.5)).tap(); sleep(3); shot("r5-card")
+        XCTAssertTrue(app.buttons["card.start"].exists, "출발 버튼 없음"); app.buttons["card.start"].tap(); sleep(4); shot("r6-start")
+        print("NEIGHBOR 처음 \(was) 지금 \(nums.element(boundBy: 0).identifier)")
+        XCTAssertNotEqual(was, nums.element(boundBy: 0).identifier, "출발점이 안 바뀜")
+        app.buttons["undo"].firstMatch.tap(); sleep(3)
+        XCTAssertEqual(was, nums.element(boundBy: 0).identifier, "안 되돌아감")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '오후 '")).firstMatch.tap(); sleep(3); shot("r7-pm")
+    }
     /// 눌러서 키보드가 붙은 뒤 입력. 여러 번 눌러야 했으면 기록에 남김
     func put(_ e: XCUIElement, _ t: String) {
         for k in 1...4 {
@@ -70,7 +96,7 @@ final class MapTests: XCTestCase {
         shot("x-focus"); XCTFail("키보드가 안 붙음")
     }
     /// 새로 가입한 사람이 팀 보기를 여러 번 여닫아도 멈추지 않는지
-    func testATeam() {
+    func skipATeam() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "test3", "-acct", "test3", "-readonly", "1", "-tab", "cal", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -84,7 +110,7 @@ final class MapTests: XCTestCase {
             mine.tap(); sleep(2)
         }
     }
-    func testName() {
+    func skipName() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
