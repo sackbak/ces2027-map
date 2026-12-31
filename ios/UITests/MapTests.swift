@@ -160,7 +160,9 @@ final class MapTests: XCTestCase {
         print("NEIGHBOR 누른 곳 \(name.label)")
         XCTAssertTrue(app.buttons[id].isHittable, "목록이 누른 곳으로 안 감")
         let am = app.buttons["card.half.a"], pm = app.buttons["card.half.p"], first = am.isSelected
+        let lead = app.buttons["start"].firstMatch.label
         (first ? pm : am).tap(); sleep(4); shot("p9-half")
+        XCTAssertEqual(lead, app.buttons["start"].firstMatch.label, "한 곳만 옮겼는데 출발이 바뀜")
         XCTAssertNotEqual(first, am.isSelected, "오전·오후가 안 바뀜")
         XCTAssertTrue(app.buttons[id].isHittable, "바꾼 뒤 목록에서 안 보임")
     }
