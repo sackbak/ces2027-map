@@ -3,6 +3,7 @@ import CryptoKit
 
 /// 이름을 직접 정하기 전에 쓰던 계정
 let oldAccounts = ["kang", "cha", "yoon"]
+let listNames = ["s": "전략", "i": "투자", "t": "TES"]
 /// 지도를 열 때 보여줄 것: 기업 하나, 또는 누군가의 하루
 struct MapGo: Hashable { var id: String?; var who: String?; var day: String? }
 
@@ -52,7 +53,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     @Published var calDay: String?
 
     private var exMap: [String: Exhibitor] = [:]
-    private var listOps: [String: [String: Bool]] = ["s": [:], "i": [:]]
+    private var listOps: [String: [String: Bool]] = ["s": [:], "i": [:], "t": [:]]
     private var log: [[String: Any]] = []
     private var pending: [[String: Any]] = []
     private var loaded = false, dirty = false
@@ -212,8 +213,8 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     private func rebuild() {
         var keys = Set<String>()
         let all = (log + pending).filter { keys.insert(Self.opKey($0) + ($0["kind"] as? String ?? "")).inserted }.sorted { ts($0) < ts($1) }
-        var tm: [String: [String: String]] = [:], lo: [String: [String: Bool]] = ["s": [:], "i": [:]], mt: [String: Meeting] = [:], ch: [ListChange] = [], hs: [RouteSnapshot] = []
-        var gr: [String: [String: String]] = ["s": [:], "i": [:]]
+        var tm: [String: [String: String]] = [:], lo: [String: [String: Bool]] = ["s": [:], "i": [:], "t": [:]], mt: [String: Meeting] = [:], ch: [ListChange] = [], hs: [RouteSnapshot] = []
+        var gr: [String: [String: String]] = ["s": [:], "i": [:], "t": [:]]
         var pn: [String: String] = [:], rt: [String: RouteState] = [:], vs: [String: [String: Double]] = [:]
         var ac: [String] = [], cr: [String: Double] = [:], nn: [String: String] = [:]
         for o in all where o["kind"] as? String == "pin" {
@@ -363,9 +364,26 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     private func back(_ old: RouteState) -> () -> Void { { [weak self] in self?.route = old; self?.saveRoute() } }
     /// day: d5·d6·d7·pool, nil이면 동선에서 빼기
     func assign(_ ids: [String], to day: String?) {
-        let set = Set(ids)
-        guard !set.isEmpty else { return }
+        guard !ids.isEmpty else { return }
         let old = route
+        put(ids, day); saveRoute()
+        say(day == nil ? "\(ids.count)곳 제외" : "\(ids.count)곳 \(dayLabel(day!))에 추가", undo: back(old))
+    }
+    /// 시트에 정해둔 날짜. 전시장마다 하루씩이고 나머지는 미정
+    func sheetDay(_ e: Exhibitor) -> String {
+        switch e.zone { case "LS", "LC", "LN", "LW", "WY": "d6"; case "VE", "FO", "WG": "d7"; default: "pool" }
+    }
+    /// 리스트에서 고른 곳을 한 번에. day가 비면 시트 날짜대로
+    func fill(_ ids: [String], _ day: String) {
+        guard !ids.isEmpty else { return }
+        let old = route
+        let g = Dictionary(grouping: ids) { day.isEmpty ? sheetDay(ex($0)) : day }
+        for d in boothDays + ["pool"] { if let a = g[d] { put(a, d) } }
+        calDay = (boothDays + ["pool"]).first { g[$0] != nil && $0 != "pool" }
+        saveRoute(); say("\(ids.count)곳을 담았습니다", undo: back(old))
+    }
+    private func put(_ ids: [String], _ day: String?) {
+        let set = Set(ids)
         for d in dayKeys where route.days[d]?.contains(where: { set.contains($0.id) }) == true {
             let am = (route.days[d] ?? []).prefix(cut(d, route)).filter { !set.contains($0.id) }.count
             route.days[d]?.removeAll { set.contains($0.id) }
@@ -377,8 +395,6 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
             let new = ids.map { i -> Stop in let e = ex(i); let r = rank(e); return Stop(n: e.name, dur: r == 0 ? 25 : r == 2 ? 10 : 15) }
             if day == "pool" { route.pool += new } else { route.days[day, default: []] += new; optimize(day) }
         }
-        saveRoute()
-        say(day == nil ? "\(ids.count)곳 제외" : "\(ids.count)곳 \(dayLabel(day!))에 추가", undo: back(old))
     }
     func reoptimize(_ d: String) { let old = route; note(d, pin: halfPins(d), from: nil); optimize(d); saveRoute(); say("추천 순서로 정렬했습니다", undo: back(old)) }
     func shift(_ d: String, _ i: Int, _ by: Int) { moveStop(d, i, to: i + by) }
@@ -403,7 +419,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         guard let one = change.first else { return }
         let old = Dictionary(grouping: change, by: { gradeOf(k, ex($0)) })
         sendGrade(k, change, g)
-        let name = change.count == 1 ? ex(one).name : "\(change.count)곳", list = k == "s" ? "전략" : "투자"
+        let name = change.count == 1 ? ex(one).name : "\(change.count)곳", list = listNames[k] ?? ""
         say(g.isEmpty ? "\(name) \(list) 리스트에서 제외" : "\(name) \(list) \(g)") { [weak self] in for (p, a) in old { self?.sendGrade(k, a, p) } }
     }
     private func sendGrade(_ k: String, _ ids: [String], _ g: String) {
@@ -492,6 +508,17 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         note(d, pin: pin, from: id)
         optimize(d); saveRoute(); say("\(ex(id).name)부터 도는 순서입니다", undo: back(old))
     }
+    /// 이 전시장부터 돌기. 안에서는 덜 걷는 곳부터
+    func startZone(_ d: String, _ z: String) {
+        let old = route
+        note(d, pin: halfPins(d).filter { ex($0.key).zone != z }, from: "z:" + z)
+        optimize(d); saveRoute(); say("\(zoneNames[z] ?? "기타")부터 도는 순서입니다", undo: back(old))
+    }
+    /// 직접 고른 출발점인지
+    func pickedStart(_ d: String) -> Bool {
+        guard let f = startID(d) else { return false }
+        return f.hasPrefix("z:") || (route.days[d] ?? []).contains { $0.id == f && !isSeen(f) }
+    }
     /// 오전·오후 직접 바꾸기. 바꾼 곳은 다시 정렬해도 그대로
     func setHalf(_ d: String, _ ids: [String], _ h: String) {
         let old = route
@@ -522,7 +549,9 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         for s in todo { by[ex(s.n).zone, default: []].append(s) }
         let zones = zoneSeq.filter { by[$0] != nil }
         var first: String?
-        if let s = start ?? last { let z = ex(s.n).zone; if by[z] != nil { first = z } }
+        let fz = from.flatMap { $0.hasPrefix("z:") ? String($0.dropFirst(2)) : nil }
+        if let z = fz, by[z] != nil, !done.contains(where: { ex($0.n).zone == z }) { first = z }
+        else if let s = start ?? last { let z = ex(s.n).zone; if by[z] != nil { first = z } }
         let head = first.map { [$0] } ?? [], rest = zones.filter { $0 != first }
         func perms(_ a: [String]) -> [[String]] {
             a.count <= 1 ? [a] : a.indices.flatMap { i in var r = a; let x = r.remove(at: i); return perms(r).map { [x] + $0 } }
@@ -557,7 +586,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
             return v
         }
         var best = head + rest, half = 0, low = Double.infinity
-        for r in rest.count > 5 ? [rest] : perms(rest) {
+        for r in rest.count > 6 ? [rest] : perms(rest) {
             let o = head + r
             var ks = [0], sum = 0
             if !late {

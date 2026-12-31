@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum Filter: Hashable {
-    case all, mine, strategy, invest, tech, unseen, country(String), zone(String), tag(String), field(String)
+    case all, mine, strategy, invest, tes, tech, unseen, country(String), zone(String), tag(String), field(String)
     var label: String {
         switch self {
-        case .all: "전체"; case .mine: "내 동선"; case .strategy: "전략"; case .invest: "투자"; case .tech: "빅테크"; case .unseen: "미방문"
+        case .all: "전체"; case .mine: "내 동선"; case .strategy: "전략"; case .invest: "투자"; case .tes: "TES"; case .tech: "빅테크"; case .unseen: "미방문"
         case .country(let c): countryKR[c] ?? c
         case .zone(let z): zoneNames[z] ?? z
         case .tag(let t): t
@@ -33,7 +33,7 @@ struct CompanyList: View {
         ("장소", ["센트럴홀", "노스홀", "사우스홀", "웨스트홀", "베네시안", "그 외"]),
         ("국가", ["한국", "미국", "중국", "일본", "대만", "프랑스", "그 외"]),
         ("규모", ["빅테크", "국내 대기업", "스타트업", "미분류"]),
-        ("사업", ["전략", "투자"]),
+        ("사업", ["전략", "투자", "TES", "전략·투자 공통"]),
         ("분야", ["로보틱스", "물류", "AI반도체", "혁신상"]),
         ("내 동선", ["담은 곳", "안 담은 곳", "미방문", "방문완료"])]
     private static let halls = ["센트럴홀": "LC", "노스홀": "LN", "사우스홀": "LS", "웨스트홀": "LW", "베네시안": "VE"]
@@ -44,7 +44,7 @@ struct CompanyList: View {
             switch initial {
             case .zone: return g.0 != "장소"
             case .country: return g.0 != "국가"
-            case .strategy, .invest: return g.0 != "사업"
+            case .strategy, .invest, .tes: return g.0 != "사업"
             default: return true
             }
         }
@@ -53,8 +53,9 @@ struct CompanyList: View {
     private var fillKey: String? {
         if initial == .strategy { return "s" }
         if initial == .invest { return "i" }
+        if initial == .tes { return "t" }
         let v = on["사업"] ?? []
-        return v == ["전략"] ? "s" : v == ["투자"] ? "i" : nil
+        return v == ["전략"] ? "s" : v == ["투자"] ? "i" : v == ["TES"] ? "t" : nil
     }
     private func levelText(_ g: String) -> String {
         guard let k = fillKey else { return g }
@@ -67,6 +68,7 @@ struct CompanyList: View {
         case .mine: store.dayOf(e.id) != nil
         case .strategy: store.onList("s", e)
         case .invest: store.onList("i", e)
+        case .tes: store.onList("t", e)
         case .tech: store.info(e)["f"] != nil
         case .unseen: !store.isSeen(e.id)
         case .country(let c): e.country == c
@@ -91,7 +93,9 @@ struct CompanyList: View {
             case "스타트업": return young
             default: return f == nil && !young
             }
-        case "사업": return store.onList(o == "전략" ? "s" : "i", e)
+        case "사업":
+            if o == "전략·투자 공통" { return store.onList("s", e) && store.onList("i", e) }
+            return store.onList(o == "전략" ? "s" : o == "투자" ? "i" : "t", e)
         case "분야": return e.tags.contains(o)
         default:
             switch o {
@@ -265,7 +269,7 @@ struct CompanyDetail: View {
                     }
                 }
                 Section("우선순위 (팀 공유)") {
-                    ForEach([("s", "전략"), ("i", "투자")], id: \.0) { k, l in
+                    ForEach([("s", "전략"), ("i", "투자"), ("t", "TES")], id: \.0) { k, l in
                         Picker(l, selection: Binding(get: { store.gradeOf(k, e) }, set: { store.setGrade(k, [e.id], $0) })) {
                             ForEach(["상", "중", "하"], id: \.self) { Text($0).tag($0) }
                             if store.gradeOf(k, e) == "-" { Text("미정").tag("-") }

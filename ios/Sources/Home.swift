@@ -14,6 +14,7 @@ struct SummaryView: View {
     @EnvironmentObject var store: Store
     @State var settings = false
     @State var go: MapGo?
+    @State var picking = false
 
     // MARK: 라스베이거스 날짜 기준
     private var vegas: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current; return c }
@@ -59,6 +60,7 @@ struct SummaryView: View {
                     hero
                     HStack(spacing: 12) { stopCard; meetCard }.fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 12) { listCard("s", "전략", .strategy); listCard("i", "투자", .invest) }.fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 12) { listCard("t", "TES", .tes); pickCard }.fixedSize(horizontal: false, vertical: true)
                     fields
                     zones
                     nations
@@ -70,6 +72,7 @@ struct SummaryView: View {
             .refreshable { await store.sync() }
             .navigationDestination(item: $go) { MapScreen(go: $0) }
             .sheet(isPresented: $settings) { SettingsView() }
+            .sheet(isPresented: $picking) { PickView() }
         }
     }
 
@@ -141,7 +144,7 @@ struct SummaryView: View {
         let sum = max(parts.reduce(0) { $0 + $1.1 }, 1)
         return NavigationLink { CompanyList(title: name + " 리스트", big: false, initial: f) } label: {
             card {
-                title(name + " 리스트", k == "s" ? "star.fill" : "chart.line.uptrend.xyaxis")
+                title(name + " 리스트", k == "s" ? "star.fill" : k == "i" ? "chart.line.uptrend.xyaxis" : "shippingbox.fill")
                 HStack(alignment: .firstTextBaseline, spacing: 2) { big("\(g.count)"); Text("곳").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
                 GeometryReader { r in
                     HStack(spacing: 2) { ForEach(parts, id: \.0) { p in if p.1 > 0 { Rectangle().fill(p.2).frame(width: max(3, (r.size.width - 4) * CGFloat(p.1) / CGFloat(sum))) } } }
@@ -149,6 +152,15 @@ struct SummaryView: View {
                 Text(parts.map { "\($0.0) \($0.1)" }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }.buttonStyle(.plain).accessibilityIdentifier("home." + k)
+    }
+    private var pickCard: some View {
+        Button { picking = true } label: {
+            card {
+                title("리스트에서 담기", "checklist")
+                Text("전략·투자·TES·공통을 골라 한 번에 담고, 순서까지 추천받기").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+        }.buttonStyle(.plain).accessibilityIdentifier("home.pick")
     }
     private var fields: some View {
         let num = Dictionary(grouping: store.data.ex.compactMap { store.info($0)["f"] }, by: { $0 }).mapValues(\.count)

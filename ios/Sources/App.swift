@@ -120,7 +120,7 @@ struct PriorityTags: View {
     var skip = ""
     var body: some View {
         let t = store.info(e)
-        ForEach([("전략", "s"), ("투자", "i")], id: \.1) { l, k in
+        ForEach([("전략", "s"), ("투자", "i"), ("TES", "t")], id: \.1) { l, k in
             if k != skip, let v = t[k], !v.isEmpty {
                 let c = gradeColor(v)
                 Text(l + " " + v).font(.caption2.weight(.semibold)).padding(.horizontal, 5).padding(.vertical, 2).foregroundStyle(c).background(c.opacity(0.13), in: RoundedRectangle(cornerRadius: 4)).fixedSize()

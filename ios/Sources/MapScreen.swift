@@ -52,6 +52,7 @@ struct MapScreen: View {
     @State var selecting = false
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
+    @State var picking = false
     /// 다른 사람 동선. 수정 안 됨
     @State var them: String?
 
@@ -90,6 +91,7 @@ struct MapScreen: View {
         .navigationTitle(them.map { store.nm($0) + " 동선" } ?? "지도").navigationBarTitleDisplayMode(.inline)
         .toolbar(go == nil ? .hidden : .visible, for: .navigationBar)
         .navigationDestination(item: $detail) { CompanyDetail(e: $0, mapLink: false) }
+        .sheet(isPresented: $picking) { PickView() }
     }
     private var topBar: some View {
         VStack(spacing: 0) {
@@ -510,6 +512,7 @@ struct MapScreen: View {
                     .pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("half")
                     .onChange(of: half) { if sel == nil { showDay() } }
             }
+            if day != "pool" && full.count > 1 && !selecting && them == nil { StartMenu(day: day) { half = ""; sel = nil; showDay() }.padding(.horizontal, 16).padding(.bottom, 8) }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) { route }.padding(.bottom, 16)
             }.scrollDismissesKeyboard(.immediately)
@@ -525,7 +528,7 @@ struct MapScreen: View {
             head("방문 예정 \(stops.count)", dayColor(day))
         }
         if stops.isEmpty {
-            VStack(spacing: 12) { Text(them.map { store.nm($0) + " 동선이 비어 있습니다." } ?? "담은 곳이 없습니다. 검색하거나 지도에서 부스를 선택하세요.").font(.subheadline).foregroundStyle(.secondary); if them == nil && store.route.count == 0 { Menu("리스트에서 \(dayLabel(day))에 담기") { ForEach([("s", "전략"), ("i", "투자")], id: \.0) { k, name in ForEach(["상", ""], id: \.self) { g in let ids = store.listed(k, g); Button("\(name) \(g.isEmpty ? "전체" : g) \(ids.count)곳") { store.assign(ids, to: day); showDay() }.disabled(ids.isEmpty) } } }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
+            VStack(spacing: 12) { Text(them.map { store.nm($0) + " 동선이 비어 있습니다." } ?? "담은 곳이 없습니다. 검색하거나 지도에서 부스를 선택하세요.").font(.subheadline).foregroundStyle(.secondary); if them == nil && store.route.count == 0 { Button("리스트에서 담기") { picking = true }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
         }
         let order = stops.map { store.ex($0.n).zone }
         ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in

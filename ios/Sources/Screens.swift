@@ -27,7 +27,7 @@ struct SettingsView: View {
                     NavigationLink("팀 리스트 변경 기록") {
                         List(store.changes) { c in
                             HStack {
-                                VStack(alignment: .leading) { Text(c.name); Text("\(c.list == "s" ? "전략" : "투자") \(["", "-"].contains(c.grade) ? (c.add ? "추가" : "제외") : c.grade + "으로 변경") · \(store.nm(c.by)) · \(when(c.ts))").font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(c.name); Text("\(listNames[c.list] ?? "") \(["", "-"].contains(c.grade) ? (c.add ? "추가" : "제외") : c.grade + "으로 변경") · \(store.nm(c.by)) · \(when(c.ts))").font(.caption).foregroundStyle(.secondary) }
                                 Spacer()
                                 if c.grade.isEmpty, store.onList(c.list, store.ex(c.name)) == c.add { Button("되돌리기") { store.setList(c.list, store.ex(c.name), !c.add) }.buttonStyle(.borderless) }
                             }
@@ -63,6 +63,7 @@ struct ScheduleView: View {
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
     @State var meeting: Meeting?
+    @State var picking = false
     var body: some View {
         let rows = store.timeline(day)
         let stops = store.route.days[day] ?? []
@@ -80,7 +81,7 @@ struct ScheduleView: View {
                 if selecting { ToolbarItem(placement: .topBarLeading) { SelectAll(picked: $picked, visible: stops.map(\.id)) } }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if !stops.isEmpty && !team { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } }
-                    if !selecting { Menu { Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 && !team { Button { store.reoptimize(day) } label: { Label("추천 순서로 정렬", systemImage: "arrow.triangle.swap") } } } label: { Image(systemName: "plus") } }
+                    if !selecting { Menu { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }; Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 && !team { Button { store.reoptimize(day) } label: { Label("추천 순서로 정렬", systemImage: "arrow.triangle.swap") } } } label: { Image(systemName: "plus") } }
                 }
             }
             .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id), day: day) } }
@@ -92,18 +93,20 @@ struct ScheduleView: View {
             .navigationDestination(item: $detail) { CompanyDetail(e: $0) }
             .navigationDestination(item: $go) { MapScreen(go: $0) }
             .sheet(item: $meeting) { MeetingEditor(m: $0, mapLink: true) }
+            .sheet(isPresented: $picking) { PickView() }
         }
     }
     @ViewBuilder private func minePart(_ rows: [TimelineRow], _ stops: [Stop], _ evs: [TimelineRow]) -> some View {
         let c = store.cut(day, store.route)
+        if stops.count > 1 && !selecting { Section { StartMenu(day: day) } }
         ForEach(["a", "p"], id: \.self) { h in
             let part = rows.filter { r in if r.half != h { return false }; if case .event = r.kind { return !selecting }; return true }
             if !part.isEmpty { Section { ForEach(part) { r in row(r, stops.count) } } header: { head(h == "a" ? "오전" : "오후", h == "a" ? c : stops.count - c, dayColor(day)) } }
         }
-        if stops.isEmpty && (evs.isEmpty || boothDays.contains(day)) { Section { Text(!boothDays.contains(day) ? "예정된 미팅 없음" : "담은 곳이 없습니다. 기업 탭에서 추가하세요.").foregroundStyle(.secondary) } }
+        if stops.isEmpty && (evs.isEmpty || boothDays.contains(day)) { Section { if boothDays.contains(day) { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }.accessibilityIdentifier("cal.pick") } else { Text("예정된 미팅 없음").foregroundStyle(.secondary) } } }
         Section { EmptyView() } footer: {
             if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이로 전시장이 열리지 않습니다.") }
-            else if !stops.isEmpty { Text("미팅과 부스 위치에 맞춘 추천 순서입니다. 길게 누르면 출발점과 오전·오후를 바꿀 수 있습니다.") }
+            else if !stops.isEmpty { Text("미팅과 부스 위치에 맞춘 추천 순서입니다. 왼쪽으로 밀면 빼고, 길게 누르면 오전·오후를 바꿀 수 있습니다.") }
         }
     }
     /// 세 명이 이날 어디 가는지. 보기만
@@ -155,7 +158,7 @@ struct ScheduleView: View {
         case .stop(let i, let s, let e):
             HStack(spacing: 12) {
                 if selecting { Check(on: picked.contains(s.id)) }
-                VStack(alignment: .leading, spacing: 3) { Text("\(i + 1). \(e.name)").lineLimit(1).foregroundStyle(store.isSeen(s.id) ? .secondary : .primary); Text(store.place(e)).font(.caption).foregroundStyle(.secondary) }
+                VStack(alignment: .leading, spacing: 3) { HStack(spacing: 6) { if i == 0 { Text("출발").font(.caption2.weight(.bold)).foregroundStyle(dayColor(day)) }; Text("\(i + 1). \(e.name)").lineLimit(1).foregroundStyle(store.isSeen(s.id) ? .secondary : .primary) }; Text(store.place(e)).font(.caption).foregroundStyle(.secondary) }
                 Spacer(minLength: 0)
                 if !selecting { SeenButton(id: s.id).padding(.vertical, -6).padding(.trailing, -7) }
             }
