@@ -559,7 +559,7 @@ struct MapScreen: View {
             if selecting && i != nil { Check(on: picked.contains(e.id)) }
             else if let i { Text(on ? "✓" : day == "pool" ? "·" : "\(i + 1 + off)").font(.caption.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(on ? .gray : dayColor(day), in: Circle()) }
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) { if e.id == next?.id && i != nil { Text(i + off == 0 ? "출발" : "다음").font(.caption2.weight(.bold)).foregroundStyle(dayColor(day)) }; Text(e.name).lineLimit(1).foregroundStyle(on ? .secondary : .primary) }
+                HStack(spacing: 6) { if e.id == next?.id && i != nil { Text((i ?? 0) + off == 0 ? "출발" : "다음").font(.caption2.weight(.bold)).foregroundStyle(dayColor(day)) }; Text(e.name).lineLimit(1).foregroundStyle(on ? .secondary : .primary) }
                 HStack(spacing: 5) { PriorityTags(e: e); if them == nil { MateTags(id: e.id) }; Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1); if store.loc(e) == nil { Text("지도 미표시").font(.caption2.weight(.semibold)).foregroundStyle(.orange).fixedSize() } }
             }
             Spacer(minLength: 0)
