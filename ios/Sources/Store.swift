@@ -519,14 +519,38 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         guard let f = startID(d) else { return false }
         return f.hasPrefix("z:") || (route.days[d] ?? []).contains { $0.id == f && !isSeen(f) }
     }
-    /// 오전·오후 직접 바꾸기. 바꾼 곳은 다시 정렬해도 그대로
+    /// 두 곳 사이가 얼마나 먼지. 전시장이 다르면 훨씬 멀게
+    private func apart(_ a: Stop?, _ b: Stop?) -> Double {
+        guard let a, let b else { return 0 }
+        let x = ex(a.n), y = ex(b.n)
+        if x.zone != y.zone { return moveTime(x.zone, y.zone) * 1000 }
+        guard let p = loc(x), let q = loc(y), p.hall == q.hall else { return 500 }
+        return Double(hypot(p.c.x - q.c.x, p.c.y - q.c.y))
+    }
+    /// 오전·오후 직접 바꾸기. 옮긴 곳만 가까운 자리에 끼우고 나머지 순서는 그대로
     func setHalf(_ d: String, _ ids: [String], _ h: String) {
         let old = route
         var pin = halfPins(d)
         for i in ids { pin[i] = h }
         let from = startID(d)
         note(d, pin: pin, from: from.flatMap { h == "p" && ids.contains($0) ? nil : $0 })
-        optimize(d); saveRoute()
+        var l = route.days[d] ?? [], c = cut(d, old)
+        for id in ids {
+            guard let i = l.firstIndex(where: { $0.id == id }), (i < c) != (h == "a") else { continue }
+            let x = l.remove(at: i)
+            if i < c { c -= 1 }
+            let went = l.prefix { isSeen($0.id) }.count
+            let lo = h == "a" ? min(c, max(went, c > 0 ? 1 : 0)) : max(c, min(went, l.count)), hi = h == "a" ? c : l.count
+            var at = hi, low = Double.infinity
+            for k in lo...max(lo, hi) {
+                let u = k > 0 ? l[k - 1] : nil, v = k < l.count ? l[k] : nil
+                let add = apart(u, x) + apart(x, v) - apart(u, v)
+                if add < low { low = add; at = k }
+            }
+            l.insert(x, at: at)
+            if h == "a" { c += 1 }
+        }
+        route.days[d] = l; setCut(d, c); saveRoute()
         say("\(ids.count)곳을 \(h == "a" ? "오전" : "오후")으로 옮겼습니다".replacingOccurrences(of: "오후으로", with: "오후로"), undo: back(old))
     }
     /// 출장 당일이면 라스베이거스 지금 시각(분)
