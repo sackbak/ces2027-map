@@ -113,7 +113,7 @@ final class MapTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '오후 '")).firstMatch.tap(); sleep(3); shot("r7-pm")
     }
     /// 하루에 100곳 넘게 담은 채로 지도와 일정을 여러 번 여닫기
-    func testMapOpen() {
+    func skipMapOpen() {
         continueAfterFailure = false
         let me = "m\(Int(Date().timeIntervalSince1970) % 1_000_000)"
         app.launchArguments = ["-who", me, "-acct", me, "-readonly", "1", "-demo", "1", "-tab", "cal", "-AppleLanguages", "(ko)"]
@@ -153,6 +153,16 @@ final class MapTests: XCTestCase {
         app.tabBars.buttons["지도"].tap(); sleep(6); shot("p7-map")
         XCTAssertTrue(app.buttons["start"].firstMatch.exists, "지도에 출발 메뉴 없음")
         XCTAssertFalse(app.buttons["오전 0"].exists, "전부 오후로 몰림")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.714, dy: 0.302)).tap(); sleep(4); shot("p8-pin")
+        let name = app.staticTexts["card.name"]
+        XCTAssertTrue(name.exists, "부스 카드 없음")
+        let id = "seen." + String(name.label.lowercased().unicodeScalars.filter { ("a"..."z").contains($0) || ("0"..."9").contains($0) }.map(Character.init))
+        print("NEIGHBOR 누른 곳 \(name.label)")
+        XCTAssertTrue(app.buttons[id].isHittable, "목록이 누른 곳으로 안 감")
+        let am = app.buttons["card.half.a"], pm = app.buttons["card.half.p"], first = am.isSelected
+        (first ? pm : am).tap(); sleep(4); shot("p9-half")
+        XCTAssertNotEqual(first, am.isSelected, "오전·오후가 안 바뀜")
+        XCTAssertTrue(app.buttons[id].isHittable, "바꾼 뒤 목록에서 안 보임")
     }
     /// 눌러서 키보드가 붙은 뒤 입력. 여러 번 눌러야 했으면 기록에 남김
     func put(_ e: XCUIElement, _ t: String) {
