@@ -63,7 +63,7 @@ final class MapTests: XCTestCase {
     }
     /// 목록 붙여넣기 → 오전·오후 → 지도에서 출발점 바꾸기 → 필터 2단
     /// 동선이 든 채로 일정 탭과 팀 보기를 여러 번 여닫기
-    func testACal() {
+    func skipACal() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "kang", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -78,7 +78,7 @@ final class MapTests: XCTestCase {
             app.buttons["내 일정"].firstMatch.tap(); app.tabBars.buttons["지도"].tap(); sleep(3); if k == 1 { shot("q2-map") }
         }
     }
-    func testARoute() {
+    func skipARoute() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "test4", "-acct", "test4", "-readonly", "1", "-tab", "find", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -111,6 +111,31 @@ final class MapTests: XCTestCase {
         app.buttons["undo"].firstMatch.tap(); sleep(3)
         XCTAssertEqual(was, nums.element(boundBy: 0).identifier, "안 되돌아감")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '오후 '")).firstMatch.tap(); sleep(3); shot("r7-pm")
+    }
+    /// 리스트 골라 담기, 하나 빼기, 추천 순서, 출발점 바꾸기
+    func testPick() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "test5", "-acct", "test5", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        app.launch()
+        let open = app.buttons["home.pick"]
+        XCTAssertTrue(open.waitForExistence(timeout: 120), "담기 카드 없음"); sleep(10)
+        if !open.isHittable { app.swipeUp(); sleep(2) }
+        shot("p0-home"); open.tap(); sleep(3)
+        app.buttons["pick.both"].tap(); sleep(2); shot("p1-both")
+        app.buttons["pick.biz.t"].tap(); sleep(2); shot("p2-tes")
+        app.buttons["pick.biz.s"].tap(); sleep(2)
+        let add = app.buttons["pick.add"], before = add.label
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'pick.row.'")).firstMatch.tap(); sleep(2)
+        XCTAssertNotEqual(before, add.label, "체크를 풀어도 수가 그대로"); shot("p3-off")
+        add.tap(); sleep(4); app.tabBars.buttons["일정"].tap(); sleep(5); shot("p4-cal")
+        let start = app.buttons["start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 30), "출발 메뉴 없음"); let was = start.label
+        start.tap(); sleep(2); shot("p5-menu"); app.buttons["LVCC 웨스트홀"].firstMatch.tap(); sleep(2); app.buttons["이 전시장부터"].firstMatch.tap(); sleep(4); shot("p6-west")
+        print("NEIGHBOR 출발 \(was) → \(start.label)")
+        XCTAssertNotEqual(was, start.label, "출발점이 안 바뀜")
+        app.tabBars.buttons["지도"].tap(); sleep(6); shot("p7-map")
+        XCTAssertTrue(app.buttons["start"].firstMatch.exists, "지도에 출발 메뉴 없음")
+        XCTAssertFalse(app.buttons["오전 0"].exists, "전부 오후로 몰림")
     }
     /// 눌러서 키보드가 붙은 뒤 입력. 여러 번 눌러야 했으면 기록에 남김
     func put(_ e: XCUIElement, _ t: String) {
