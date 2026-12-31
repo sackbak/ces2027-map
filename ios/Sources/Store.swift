@@ -366,7 +366,12 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         let set = Set(ids)
         guard !set.isEmpty else { return }
         let old = route
-        for d in dayKeys { route.days[d]?.removeAll { set.contains($0.id) } }
+        for d in dayKeys where route.days[d]?.contains(where: { set.contains($0.id) }) == true {
+            let am = (route.days[d] ?? []).prefix(cut(d, route)).filter { !set.contains($0.id) }.count
+            route.days[d]?.removeAll { set.contains($0.id) }
+            note(d, pin: halfPins(d).filter { !set.contains($0.key) }, from: startID(d).flatMap { set.contains($0) ? nil : $0 })
+            setCut(d, am)
+        }
         route.pool.removeAll { set.contains($0.id) }
         if let day {
             let new = ids.map { i -> Stop in let e = ex(i); let r = rank(e); return Stop(n: e.name, dur: r == 0 ? 25 : r == 2 ? 10 : 15) }
@@ -375,14 +380,15 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         saveRoute()
         say(day == nil ? "\(ids.count)곳 제외" : "\(ids.count)곳 \(dayLabel(day!))에 추가", undo: back(old))
     }
-    func reoptimize(_ d: String) { let old = route; optimize(d); saveRoute(); say("추천 순서로 정렬했습니다", undo: back(old)) }
-    func shift(_ d: String, _ i: Int, _ by: Int) {
-        guard var a = route.days[d], a.indices.contains(i), a.indices.contains(i + by) else { return }
-        a.swapAt(i, i + by); route.days[d] = a; saveRoute()
-    }
+    func reoptimize(_ d: String) { let old = route; note(d, pin: halfPins(d), from: nil); optimize(d); saveRoute(); say("추천 순서로 정렬했습니다", undo: back(old)) }
+    func shift(_ d: String, _ i: Int, _ by: Int) { moveStop(d, i, to: i + by) }
     func moveStop(_ d: String, _ i: Int, to j: Int) {
-        guard var a = route.days[d], a.indices.contains(i), a.indices.contains(j) else { return }
-        let old = route, x = a.remove(at: i); a.insert(x, at: j); route.days[d] = a; saveRoute(); say("순서를 변경했습니다", undo: back(old))
+        guard var a = route.days[d], a.indices.contains(i), a.indices.contains(j), i != j else { return }
+        let old = route, c = cut(d, route), x = a.remove(at: i)
+        a.insert(x, at: j); route.days[d] = a
+        if (i < c) != (j < c) { var pin = halfPins(d); pin[x.id] = j < c ? "a" : "p"; note(d, pin: pin, from: startID(d)) }
+        setCut(d, i < c && j >= c ? c - 1 : i >= c && j < c ? c + 1 : c)
+        saveRoute(); say("순서를 변경했습니다", undo: back(old))
     }
     func restore(_ s: RouteSnapshot) { let old = route; route = s.state; saveRoute(); say("이전 동선으로 되돌렸습니다", undo: back(old)) }
     func setList(_ k: String, _ e: Exhibitor, _ on: Bool) { send(["kind": "listop", "l": k, "n": e.name, "op": on ? "add" : "rm"]) }
@@ -408,64 +414,210 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
 
     // MARK: route
     private struct Ev { let id, title, s, e, z, place: String; let m: Meeting? }
+    /// 기업에 부스가 없으면 적어둔 장소로
+    private func meetZone(_ m: Meeting) -> String {
+        let z = m.n.isEmpty ? "X" : ex(m.n).zone
+        if z != "X" { return z }
+        let names = [("웨스트홀", "LW"), ("센트럴", "LC"), ("노스홀", "LN"), ("사우스홀", "LS"), ("베네시안", "VE"), ("퐁텐블로", "FO"), ("윈", "WY"), ("웨스트게이트", "WG"), ("ARIA", "AR"), ("아리아", "AR")]
+        return names.first { m.place.contains($0.0) }?.1 ?? "X"
+    }
     private func events(_ d: String) -> [Ev] {
         let own = route.ev.compactMap { x -> Ev? in
             guard x["d"] as? String == d, let s = x["s"] as? String else { return nil }
             return Ev(id: "ev" + String(describing: x["id"] ?? s), title: x["n"] as? String ?? "일정", s: s, e: x["e"] as? String ?? s, z: x["z"] as? String ?? "X", place: x["place"] as? String ?? "", m: nil)
         }
-        let ms = meetings(on: d).map { m in Ev(id: m.id, title: m.title.isEmpty ? "미팅" : m.title, s: m.s, e: m.e.isEmpty ? m.s : m.e, z: m.n.isEmpty ? "X" : ex(m.n).zone, place: m.place, m: m) }
+        let ms = meetings(on: d).map { m in Ev(id: m.id, title: m.title.isEmpty ? "미팅" : m.title, s: m.s, e: m.e.isEmpty ? m.s : m.e, z: meetZone(m), place: m.place, m: m) }
         return (own + ms).sorted { minutes($0.s) < minutes($1.s) }
     }
-    private func plan(_ d: String, _ items: [Stop], _ evs: [Ev]) -> (rows: [TimelineRow], end: Double, move: Double) {
-        let tt = route.t[d] as? [String: Any]
-        var t = minutes(tt?["s"] as? String ?? (d == "d7" ? "09:00" : "10:00")), z = "HO", mv = 0.0, k = 0, rows: [TimelineRow] = []
-        func put(_ e: Ev) {
-            let m = moveTime(z, e.z); mv += m; t = max(t + m, minutes(e.s), minutes(e.e)); z = e.z
-            rows.append(TimelineRow(id: e.id, zone: e.z, kind: .event(title: e.title, start: e.s, end: e.e, place: e.place, meeting: e.m)))
+    let walk = Walker()
+    private func dayInfo(_ d: String) -> [String: Any] { route.t[d] as? [String: Any] ?? [:] }
+    /// 오전·오후에 쓸 수 있는 시간(분). 미팅 시간은 뺌
+    private func caps(_ d: String, _ evs: [Ev]) -> (a: Double, p: Double, s: Double) {
+        let s = minutes(dayInfo(d)["s"] as? String ?? (d == "d7" ? "09:00" : "10:00"))
+        func busy(_ lo: Double, _ hi: Double) -> Double {
+            var n = 0.0
+            for e in evs { n += max(0, min(hi, minutes(e.e)) - max(lo, minutes(e.s))) }
+            return n
         }
-        for (i, s) in items.enumerated() {
-            let e = ex(s.n); var m = moveTime(z, e.zone)
-            while k < evs.count && t + m + s.dur > minutes(evs[k].s) { put(evs[k]); k += 1; m = moveTime(z, e.zone) }
-            t += m + s.dur; mv += m; z = e.zone
-            rows.append(TimelineRow(id: s.id, zone: e.zone, kind: .stop(i, s, e)))
-        }
-        while k < evs.count { put(evs[k]); k += 1 }
-        return (rows, t, mv)
+        return (max(30, 720 - s - busy(s, 720)), max(60, 300 - busy(780, 1080)), s)
     }
-    func timeline(_ d: String) -> [TimelineRow] { plan(d, route.days[d] ?? [], events(d)).rows }
+    private func work(_ l: [Stop]) -> Double { l.reduce(0) { $0 + $1.dur + 3 } }
+    /// 앞에서 몇 곳까지가 오전인지
+    func cut(_ d: String, _ r: RouteState) -> Int {
+        let l = r.days[d] ?? [], x = r.t[d] as? [String: Any] ?? [:]
+        if let id = x["pm"] as? String {
+            if id.isEmpty { return l.count }
+            return l.firstIndex { $0.id == id } ?? min((x["cut"] as? NSNumber)?.intValue ?? l.count, l.count)
+        }
+        let c = caps(d, [])
+        return Int((Double(l.count) * c.a / (c.a + c.p)).rounded())
+    }
+    private func setCut(_ d: String, _ n: Int) {
+        let l = route.days[d] ?? []
+        var x = dayInfo(d)
+        if l.isEmpty { for k in ["pm", "cut", "pin", "from"] { x.removeValue(forKey: k) } } else { x["pm"] = n < l.count ? l[n].id : ""; x["cut"] = n }
+        route.t[d] = x
+    }
+    private func halfPins(_ d: String) -> [String: String] { dayInfo(d)["pin"] as? [String: String] ?? [:] }
+    private func note(_ d: String, pin: [String: String], from: String?) {
+        var x = dayInfo(d)
+        x["pin"] = pin
+        if let from { x["from"] = from } else { x.removeValue(forKey: "from") }
+        route.t[d] = x
+    }
+    private func startID(_ d: String) -> String? { dayInfo(d)["from"] as? String }
+    /// 하루에 다 돌기 벅차면 대략 몇 곳까지인지
+    func room(_ d: String) -> Int? {
+        let l = route.days[d] ?? [], c = caps(d, events(d)), need = work(l), have = c.a + c.p
+        return need > have * 1.1 ? Int(have / (need / Double(l.count))) : nil
+    }
+    func timeline(_ d: String) -> [TimelineRow] {
+        let l = route.days[d] ?? [], evs = events(d), c = cut(d, route), cap = caps(d, evs)
+        let f = min(1, (cap.a + cap.p) / max(work(l), 1))
+        var t = cap.s, z = "HO", k = 0, rows: [TimelineRow] = []
+        func put() {
+            let e = evs[k]
+            k += 1; t = max(t + moveTime(z, e.z), minutes(e.e)); z = e.z
+            rows.append(TimelineRow(id: e.id, zone: e.z, kind: .event(title: e.title, start: e.s, end: e.e, place: e.place, meeting: e.m), half: minutes(e.s) < 720 ? "a" : "p"))
+        }
+        for (i, s) in l.enumerated() {
+            let e = ex(s.n), am = i < c
+            if !am { while k < evs.count && minutes(evs[k].s) < 720 { put() }; t = max(t, 780) }
+            while k < evs.count {
+                let at = minutes(evs[k].s)
+                if am && at >= 720 { break }
+                if t + moveTime(z, e.zone) + s.dur * f <= at { break }
+                put()
+            }
+            t += moveTime(z, e.zone) + s.dur * f; z = e.zone
+            rows.append(TimelineRow(id: s.id, zone: e.zone, kind: .stop(i, s, e), half: am ? "a" : "p"))
+        }
+        while k < evs.count { put() }
+        return rows
+    }
+    /// 여기를 첫 번째로 놓고 남은 순서를 다시 짬
+    func startFrom(_ d: String, _ id: String) {
+        let old = route
+        var pin = halfPins(d); pin[id] = nil
+        note(d, pin: pin, from: id)
+        optimize(d); saveRoute(); say("\(ex(id).name)부터 도는 순서입니다", undo: back(old))
+    }
+    /// 오전·오후 직접 바꾸기. 바꾼 곳은 다시 정렬해도 그대로
+    func setHalf(_ d: String, _ ids: [String], _ h: String) {
+        let old = route
+        var pin = halfPins(d)
+        for i in ids { pin[i] = h }
+        let from = startID(d)
+        note(d, pin: pin, from: from.flatMap { h == "p" && ids.contains($0) ? nil : $0 })
+        optimize(d); saveRoute()
+        say("\(ids.count)곳을 \(h == "a" ? "오전" : "오후")으로 옮겼습니다".replacingOccurrences(of: "오후으로", with: "오후로"), undo: back(old))
+    }
+    /// 출장 당일이면 라스베이거스 지금 시각(분)
+    private func clock(_ d: String) -> Double? {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current
+        let p = c.dateComponents([.year, .month, .day, .hour, .minute], from: Date())
+        guard p.year == 2027, p.month == 1, "d\(p.day ?? 0)" == d else { return nil }
+        return Double((p.hour ?? 0) * 60 + (p.minute ?? 0))
+    }
+    /// 미팅에 맞춰 전시장 순서와 오전·오후를 정하고, 홀 안에서는 통로로 덜 걷는 순서
     private func optimize(_ d: String) {
-        guard let list = route.days[d], list.count > 1 else { return }
+        guard let list = route.days[d], !list.isEmpty else { setCut(d, 0); return }
+        let pin = halfPins(d), from = startID(d), evs = events(d), cap = caps(d, evs), c0 = cut(d, route)
         let done = list.filter { isSeen($0.id) }, todo = list.filter { !isSeen($0.id) }
+        let doneAM = list.prefix(c0).filter { isSeen($0.id) }.count
+        /// 이미 오후면 남은 곳은 전부 오후
+        let late = doneAM < done.count || (clock(d) ?? 0) >= 720
+        let start = todo.first { $0.id == from }, last = done.max { (seen[$0.id] ?? 0) < (seen[$1.id] ?? 0) }
         var by: [String: [Stop]] = [:]
         for s in todo { by[ex(s.n).zone, default: []].append(s) }
-        let start = done.last.map { ex($0.n) }
-        for (z, g) in by {
-            var rest = g.compactMap { s in loc(ex(s.n)).map { (s, $0.c) } }
-            let no = g.filter { loc(ex($0.n)) == nil }
-            var out: [Stop] = []
-            var cur = start?.zone == z ? start.flatMap { loc($0)?.c } : nil
-            while !rest.isEmpty {
-                let i: Int
-                if let c = cur { i = rest.indices.min { hypot(rest[$0].1.x - c.x, rest[$0].1.y - c.y) < hypot(rest[$1].1.x - c.x, rest[$1].1.y - c.y) }! }
-                else { i = rest.indices.min { rest[$0].1.y * 0.2 + rest[$0].1.x < rest[$1].1.y * 0.2 + rest[$1].1.x }! }
-                let p = rest.remove(at: i); out.append(p.0); cur = p.1
-            }
-            by[z] = out + no
-        }
-        let first = start.map { by[$0.zone] == nil ? [] : [$0.zone] } ?? []
-        let others = zoneSeq.filter { by[$0] != nil && !first.contains($0) }
-        let evs = events(d)
+        let zones = zoneSeq.filter { by[$0] != nil }
+        var first: String?
+        if let s = start ?? last { let z = ex(s.n).zone; if by[z] != nil { first = z } }
+        let head = first.map { [$0] } ?? [], rest = zones.filter { $0 != first }
         func perms(_ a: [String]) -> [[String]] {
             a.count <= 1 ? [a] : a.indices.flatMap { i in var r = a; let x = r.remove(at: i); return perms(r).map { [x] + $0 } }
         }
-        let options = evs.isEmpty || others.count > 6 ? [others] : perms(others)
-        var best = list, score = Double.infinity
-        for o in options {
-            let c = done + (first + o).flatMap { by[$0] ?? [] }
-            let p = plan(d, c, evs); let v = p.end + p.move * 0.5
-            if v < score - 0.01 { score = v; best = c }
+        let n = todo.count, f = min(1, (cap.a + cap.p) / max(work(todo), 1))
+        let load = by.mapValues { a in a.map { ($0.dur + 3) * f } }
+        let origin = start.map { ex($0.n).zone } ?? last.map { ex($0.n).zone } ?? "HO"
+        let ev = evs.map { (z: $0.z, s: minutes($0.s), e: minutes($0.e)) }
+        /// 이동이 적고, 미팅 있는 전시장이 그 시간대에 있고, 오전·오후가 고를수록 좋음
+        func score(_ o: [String], _ k: Int) -> Double {
+            var t = cap.s, z = origin, v = 0.0, q = 0, i = 0, a = 0.0, p = 0.0, split = false
+            var am = Set<String>(), pm = Set<String>()
+            func put() { let m = moveTime(z, ev[q].z); v += m; t = max(t + m, ev[q].e); z = ev[q].z; q += 1 }
+            for zone in o {
+                for w in load[zone] ?? [] {
+                    if i == k { while q < ev.count && ev[q].s < 720 { put() }; t = max(t, 780) }
+                    while q < ev.count {
+                        if i < k && ev[q].s >= 720 { break }
+                        if t + moveTime(z, zone) + w <= ev[q].s { break }
+                        put()
+                    }
+                    let m = z == zone ? 0 : moveTime(z, zone)
+                    v += m; t += m + w; z = zone
+                    if i < k { a += w; am.insert(zone) } else { p += w; pm.insert(zone) }
+                    i += 1
+                }
+                if am.contains(zone) && pm.contains(zone) { split = true }
+            }
+            while q < ev.count { put() }
+            for m in ev where by[m.z] != nil {
+                let side = m.s < 720 ? am : pm
+                if !side.contains(m.z) { v += 12 }
+            }
+            let tilt: Double = abs(a / cap.a - p / cap.p) * 25
+            return v + tilt + (split ? 4 : 0)
         }
-        route.days[d] = best
+        var best = head + rest, half = 0, low = Double.infinity
+        for r in rest.count > 5 ? [rest] : perms(rest) {
+            let o = head + r
+            var ks = [0], sum = 0
+            if !late {
+                for z in o { sum += by[z]?.count ?? 0; ks.append(sum) }
+                ks.append(Int((Double(n) * cap.a / (cap.a + cap.p)).rounded()))
+            }
+            for k in ks { let v = score(o, k); if v < low - 0.01 { low = v; best = o; half = k } }
+        }
+        let seq = venues.flatMap(\.halls)
+        var here = last, lead = start
+        /// 전시장 순서대로, 홀마다 걷는 순서로
+        func lay(_ g: [Stop]) -> [Stop] {
+            var out: [Stop] = []
+            for z in best {
+                let a = g.filter { ex($0.n).zone == z }
+                var halls: [String: [(Stop, Loc)]] = [:]
+                for s in a { if let l = loc(ex(s.n)) { halls[l.hall, default: []].append((s, l)) } }
+                let now = (lead ?? here).flatMap { loc(ex($0.n))?.hall }
+                func rank(_ h: String) -> Int { h == now ? -1 : seq.firstIndex(of: h) ?? 99 }
+                for h in halls.keys.sorted().sorted(by: { rank($0) < rank($1) }) {
+                    guard let H = data.halls[h], let items = halls[h] else { continue }
+                    var ix = items.map { $0.1.index }
+                    let put: [Int]
+                    if let o = lead, let i = items.firstIndex(where: { $0.0.id == o.id }) {
+                        put = walk.order(H, ix, start: i)
+                    } else if let p = here.flatMap({ loc(ex($0.n)) }), p.hall == h {
+                        ix.insert(p.index, at: 0)
+                        put = walk.order(H, ix, start: 0).filter { $0 > 0 }.map { $0 - 1 }
+                    } else { put = walk.order(H, ix) }
+                    let got = put.map { items[$0].0 }
+                    if let o = lead, got.contains(where: { $0.id == o.id }) { lead = nil }
+                    out += got; here = got.last ?? here
+                }
+                out += a.filter { loc(ex($0.n)) == nil }
+            }
+            return out
+        }
+        let whole = lay(todo)
+        var am = Set(whole.prefix(half).map(\.id))
+        if !late {
+            for (i, h) in pin { if h == "a" { am.insert(i) } else { am.remove(i) } }
+            if let s = start, !am.isEmpty { am.insert(s.id) }
+        }
+        here = last; lead = start
+        let a = lay(todo.filter { am.contains($0.id) }), p = lay(todo.filter { !am.contains($0.id) })
+        route.days[d] = done + a + p
+        setCut(d, late ? doneAM : done.count + a.count)
     }
     /// 팀 리스트에서 아직 안 담은 곳. g가 비면 전체
     func listed(_ k: String, _ g: String) -> [String] { data.ex.filter { onList(k, $0) && (g.isEmpty || info($0)[k] == g) && dayOf($0.id) == nil }.map(\.id) }

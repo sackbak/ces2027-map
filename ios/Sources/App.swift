@@ -146,11 +146,16 @@ struct BulkBar: View {
     var visible: [String]
     /// 전략 s, 투자 i 목록이면 상·중·하도 바꿀 수 있음
     var list: String?
+    /// 하루 일정에서 고를 때는 오전·오후도 바꿀 수 있음
+    var day: String?
     var body: some View {
         let seen = !picked.isEmpty && picked.allSatisfy { store.isSeen($0) }
         let mine = picked.contains { store.dayOf($0) != nil }
         HStack(spacing: 0) {
-            Menu { ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayName(d)) { go(d) } } } label: { face("날짜", "calendar") }.menuOrder(.fixed).accessibilityIdentifier("bulk.day")
+            Menu {
+                if let d = day { Section { Button("오전으로") { run { store.setHalf(d, $0, "a") } }; Button("오후로") { run { store.setHalf(d, $0, "p") } } } }
+                ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayName(d)) { go(d) } }
+            } label: { face("날짜", "calendar") }.menuOrder(.fixed).accessibilityIdentifier("bulk.day")
             if let k = list {
                 Menu { ForEach(["상", "중", "하"], id: \.self) { g in Button(g) { run { store.setGrade(k, $0, g) } } } } label: { face("우선순위", "flag") }.menuOrder(.fixed).accessibilityIdentifier("bulk.grade")
             }

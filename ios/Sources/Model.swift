@@ -68,6 +68,8 @@ struct TimelineRow: Identifiable {
     let id: String
     let zone: String
     let kind: Kind
+    /// 오전 a, 오후 p
+    var half = "a"
 }
 struct RouteSnapshot: Identifiable { let id: Double; let state: RouteState }
 struct ListChange: Identifiable { let id: String; let list, name, by: String; let add: Bool; let ts: Double; var grade = "" }
