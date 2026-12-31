@@ -107,6 +107,7 @@ final class MapTests: XCTestCase {
         XCTAssertTrue(app.buttons["card.start"].exists, "출발 버튼 없음"); app.buttons["card.start"].tap(); sleep(4); shot("r6-start")
         print("NEIGHBOR 처음 \(was) 지금 \(nums.element(boundBy: 0).identifier)")
         XCTAssertNotEqual(was, nums.element(boundBy: 0).identifier, "출발점이 안 바뀜")
+        XCTAssertFalse(app.buttons["오전 0"].exists, "전부 오후로 몰림")
         app.buttons["undo"].firstMatch.tap(); sleep(3)
         XCTAssertEqual(was, nums.element(boundBy: 0).identifier, "안 되돌아감")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '오후 '")).firstMatch.tap(); sleep(3); shot("r7-pm")
