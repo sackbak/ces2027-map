@@ -69,6 +69,21 @@ final class MapTests: XCTestCase {
         }
         shot("x-focus"); XCTFail("키보드가 안 붙음")
     }
+    /// 새로 가입한 사람이 팀 보기를 여러 번 여닫아도 멈추지 않는지
+    func testATeam() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "test3", "-acct", "test3", "-readonly", "1", "-tab", "cal", "-AppleLanguages", "(ko)"]
+        app.launch()
+        let t = app.buttons["팀"].firstMatch, mine = app.buttons["내 일정"].firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: 120), "일정 화면 없음"); sleep(12)
+        for k in 1...3 {
+            let a = Date(); t.tap()
+            XCTAssertTrue(app.staticTexts["test3"].firstMatch.waitForExistence(timeout: 20), "팀 보기가 안 열림 \(k)")
+            print("NEIGHBOR 팀 열기 \(k): \(Int(Date().timeIntervalSince(a)))초"); if k == 1 { shot("t1-team") }
+            XCTAssertTrue(app.staticTexts["kang"].firstMatch.exists, "팀에 kang 없음")
+            mine.tap(); sleep(2)
+        }
+    }
     func testName() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
