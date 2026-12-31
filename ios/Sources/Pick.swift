@@ -41,7 +41,7 @@ struct PickView: View {
                             chip("전체 \(all.count)", level.isEmpty) { level = [] }
                             ForEach(order, id: \.self) { g in chip("\(g) \(all.filter { $0.g == g }.count)", level.contains(g)) { if level.remove(g) == nil { level.insert(g) } }.accessibilityIdentifier("pick.level." + g) }
                         }
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).padding(.horizontal, 6).padding(.vertical, 8)
                 }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 Section {
                     ForEach(hits) { row($0) }
@@ -113,11 +113,10 @@ struct StartMenu: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "flag.fill").foregroundStyle(dayColor(day))
-                Text(store.pickedStart(day) ? "출발" : "추천 출발").foregroundStyle(.secondary).fixedSize()
-                Text(todo.first?.n ?? "모두 방문").fontWeight(.semibold).foregroundStyle(Color.primary).lineLimit(1)
-                Spacer(minLength: 0)
+                Text(store.pickedStart(day) ? "출발" : "추천 출발").foregroundStyle(Color(uiColor: .secondaryLabel)).fixedSize()
+                Text(todo.first?.n ?? "모두 방문").fontWeight(.semibold).foregroundStyle(Color(uiColor: .label)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 Text("변경").foregroundStyle(.blue).fixedSize()
             }.font(.subheadline).contentShape(Rectangle())
-        }.menuOrder(.fixed).disabled(todo.count < 2).accessibilityIdentifier("start")
+        }.buttonStyle(.plain).menuOrder(.fixed).disabled(todo.count < 2).accessibilityIdentifier("start")
     }
 }
