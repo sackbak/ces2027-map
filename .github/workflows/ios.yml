@@ -48,10 +48,10 @@ jobs:
           xcodebuild $T -destination "id=$ID" build-for-testing > out/bft.log 2>&1 || { grep error: out/bft.log; exit 1; }
           xcrun simctl launch $ID com.apple.Preferences > /dev/null 2>&1 || true
           sleep 90
-          ( while sleep 25; do { date +%T; uptime; ps -Ao %cpu=,comm= -r | head -6; } >> out/cpu.txt; P=$(pgrep -x CESRoute | head -1); [ -n "$P" ] && sample $P 1 -file out/sample-$(date +%H%M%S).txt > /dev/null 2>&1; done ) &
+          ( set +e +o pipefail; while sleep 15; do { date +%T; uptime; ps -Ao %cpu=,comm= -r | head -4; } >> out/cpu.txt; P=$(pgrep -x CESRoute | head -1); if [ -n "$P" ]; then C=$(ps -o %cpu= -p $P); echo "앱 $P cpu $C" >> out/cpu.txt; perl -e 'alarm shift; exec @ARGV' 40 sample $P 1 -file out/sample-$(date +%H%M%S).txt > /dev/null 2>&1; fi; done ) &
           R=1
-          for k in 1 2 3; do
-            TEST_RUNNER_OUT=$PWD/out perl -e 'alarm shift; exec @ARGV' 1000 xcodebuild $T -destination "id=$ID" test-without-building > out/test.log 2>&1 && { R=0; break; }
+          for k in 1 2; do
+            TEST_RUNNER_OUT=$PWD/out perl -e 'alarm shift; exec @ARGV' 800 xcodebuild $T -destination "id=$ID" test-without-building > out/test.log 2>&1 && { R=0; break; }
             grep -q "Test Case.*failed" out/test.log && break
             echo "시작 실패 $k"; sleep 20
           done
