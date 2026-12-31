@@ -62,6 +62,22 @@ final class MapTests: XCTestCase {
         app.tabBars.buttons["지도"].tap(); sleep(4); shot("c4-map")
     }
     /// 목록 붙여넣기 → 오전·오후 → 지도에서 출발점 바꾸기 → 필터 2단
+    /// 동선이 든 채로 일정 탭과 팀 보기를 여러 번 여닫기
+    func testACal() {
+        continueAfterFailure = false
+        app.launchArguments = ["-who", "kang", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.s"].waitForExistence(timeout: 120), "메인 없음"); sleep(10)
+        for k in 1...4 {
+            var t = Date(); app.tabBars.buttons["일정"].tap()
+            XCTAssertTrue(app.navigationBars["일정"].waitForExistence(timeout: 60), "일정 안 열림 \(k)")
+            print("NEIGHBOR 일정 \(k) \(Int(Date().timeIntervalSince(t)))초"); if k == 1 { shot("q1-cal") }
+            t = Date(); app.buttons["팀"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["team.map.kang"].firstMatch.waitForExistence(timeout: 60), "팀 안 열림 \(k)")
+            print("NEIGHBOR 팀 \(k) \(Int(Date().timeIntervalSince(t)))초")
+            app.buttons["내 일정"].firstMatch.tap(); app.tabBars.buttons["지도"].tap(); sleep(3); if k == 1 { shot("q2-map") }
+        }
+    }
     func testARoute() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "test4", "-acct", "test4", "-readonly", "1", "-tab", "find", "-AppleLanguages", "(ko)"]
