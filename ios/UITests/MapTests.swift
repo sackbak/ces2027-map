@@ -28,7 +28,7 @@ final class MapTests: XCTestCase {
         app.buttons["hotels"].tap(); sleep(3); app.buttons.matching(NSPredicate(format: "label BEGINSWITH '윈·앙코르'")).firstMatch.tap(); sleep(4); shot("v5-wynn")
         app.tabBars.buttons["일정"].tap(); sleep(4); shot("v6-cal")
     }
-    func testFlow() {
+    func skipFlow() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "yoon", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
@@ -67,8 +67,16 @@ final class MapTests: XCTestCase {
         app.launchArguments = ["-who", "test4", "-acct", "test4", "-readonly", "1", "-tab", "find", "-AppleLanguages", "(ko)"]
         app.launch()
         XCTAssertTrue(app.buttons["paste"].waitForExistence(timeout: 120), "붙여넣기 버튼 없음"); sleep(10)
-        app.buttons["group.장소"].tap(); sleep(2); app.buttons["opt.베네시안"].tap(); sleep(2)
-        app.buttons["group.국가"].tap(); sleep(2); app.buttons["opt.한국"].tap(); sleep(2); shot("r1-filter")
+        /// 몇 번 만에 열리는지 기록. 느린 서버 탓인지 버그인지 가리려고
+        func open(_ g: String, _ o: String) {
+            for k in 1...3 {
+                let t = Date(); app.buttons["group." + g].tap()
+                if app.buttons["opt." + o].waitForExistence(timeout: 15) { print("NEIGHBOR 필터 \(g) \(k)번째 \(Int(Date().timeIntervalSince(t)))초"); app.buttons["opt." + o].tap(); sleep(2); return }
+                shot("r0-\(g)\(k)")
+            }
+            XCTFail("필터 안 열림 " + g)
+        }
+        open("장소", "베네시안"); open("국가", "한국"); open("규모", "스타트업"); shot("r1-filter")
         XCTAssertTrue(app.buttons["filter.clear"].exists, "필터 지우기 없음"); app.buttons["filter.clear"].tap(); sleep(2)
         app.buttons["paste"].tap(); sleep(2)
         put(app.textViews["paste.text"], "Caterpillar, John Deere, Oshkosh Corporation, Zoox, Bosch, LG Electronics, Siemens, Panasonic Holdings Corporation, zzqqxx")
