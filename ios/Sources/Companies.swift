@@ -304,11 +304,11 @@ struct PasteView: View {
                 Section { TextEditor(text: $text).frame(minHeight: 130).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("paste.text") }
                     footer: { Text("한 줄에 하나씩, 또는 쉼표로 구분해서 붙여넣으세요.") }
                 if !checked { Section { Button("기업 찾기") { search() }.disabled(norm(text).isEmpty).accessibilityIdentifier("paste.find") } }
+                if checked && !missing.isEmpty { Section("못 찾은 이름 \(missing.count)") { ForEach(missing) { missRow($0) } } }
                 if checked && !found.isEmpty {
                     Section { ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayName(d) + "에 담기") { store.assign(found.map(\.id), to: d); dismiss() }.accessibilityIdentifier("paste." + d) } }
                     Section("찾은 기업 \(found.count)") { ForEach(found) { row($0) }.onDelete { found.remove(atOffsets: $0) } }
                 }
-                if checked && !missing.isEmpty { Section("못 찾은 이름 \(missing.count)") { ForEach(missing) { missRow($0) } } }
             }
             .navigationTitle("목록 붙여넣기").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
