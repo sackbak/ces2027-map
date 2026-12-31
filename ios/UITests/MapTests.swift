@@ -112,10 +112,27 @@ final class MapTests: XCTestCase {
         XCTAssertEqual(was, nums.element(boundBy: 0).identifier, "안 되돌아감")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '오후 '")).firstMatch.tap(); sleep(3); shot("r7-pm")
     }
+    /// 하루에 100곳 넘게 담은 채로 지도와 일정을 여러 번 여닫기
+    func testMapOpen() {
+        continueAfterFailure = false
+        let me = "m\(Int(Date().timeIntervalSince1970) % 1_000_000)"
+        app.launchArguments = ["-who", me, "-acct", me, "-readonly", "1", "-demo", "1", "-tab", "cal", "-AppleLanguages", "(ko)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["start"].firstMatch.waitForExistence(timeout: 120), "일정 안 열림"); sleep(8)
+        for k in 1...4 {
+            var t = Date(); app.tabBars.buttons["지도"].tap()
+            XCTAssertTrue(app.textFields["mapsearch"].waitForExistence(timeout: 90), "지도 안 열림 \(k)")
+            print("NEIGHBOR 지도 \(k) \(Int(Date().timeIntervalSince(t)))초"); if k == 1 { sleep(3); shot("m1-map") }
+            t = Date(); app.tabBars.buttons["일정"].tap()
+            XCTAssertTrue(app.navigationBars["일정"].waitForExistence(timeout: 90), "일정 안 열림 \(k)")
+            print("NEIGHBOR 일정 \(k) \(Int(Date().timeIntervalSince(t)))초")
+        }
+    }
     /// 리스트 골라 담기, 하나 빼기, 추천 순서, 출발점 바꾸기
     func testPick() {
         continueAfterFailure = false
-        app.launchArguments = ["-who", "test5", "-acct", "test5", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        let me = "t\(Int(Date().timeIntervalSince1970) % 1_000_000)"
+        app.launchArguments = ["-who", me, "-acct", me, "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
         app.launch()
         let open = app.buttons["home.pick"]
         XCTAssertTrue(open.waitForExistence(timeout: 120), "담기 카드 없음"); sleep(10)
