@@ -151,7 +151,11 @@ struct CompanyList: View {
                     ForEach(groups, id: \.0) { g in topChip(g.0) }
                 }
             }.scrollClipDisabled()
-            if let o = shown, let g = groups.first(where: { $0.0 == o }) { subRow(o, g.1) }
+            if let o = shown, let g = groups.first(where: { $0.0 == o }) {
+                subRow(o, g.1)
+                let others = on.filter { $0.key != o }.flatMap { $0.value }.sorted()
+                if !others.isEmpty { Text("\(others.joined(separator: ", ")) 안에서 센 숫자입니다").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
         }.buttonStyle(.plain)
     }
     private var items: [Exhibitor] {

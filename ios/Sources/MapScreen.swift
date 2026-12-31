@@ -53,6 +53,9 @@ struct MapScreen: View {
     @State var picked = Set<String>()
     @State var detail: Exhibitor?
     @State var picking = false
+    /// 올리면 아래 목록이 누른 곳으로 이동
+    @State var jump = 0
+    @State var aim: String?
     /// 다른 사람 동선. 수정 안 됨
     @State var them: String?
 
@@ -400,8 +403,8 @@ struct MapScreen: View {
         var near: [(Stop, CGFloat)] = []
         for x in stops { if let l = store.loc(store.ex(x.n)), l.hall == hall { let d = hypot(l.c.x - w.x, l.c.y - w.y) * s; if d < 26 { near.append((x, d)) } } }
         near.sort { $0.1 < $1.1 }
-        if near.count > 1 && s < 3 { cam.zoom(2.8, p); return }
-        if let n = near.first { spot = nil; sel = n.0.id; insets(hall); if let l = selLoc { cam.reveal(l.rect) }; return }
+        if near.count > 1 && s < 3 { cam.zoom(2.8, p); aim = near[0].0.id; jump += 1; return }
+        if let n = near.first { spot = nil; sel = n.0.id; follow(); insets(hall); if let l = selLoc { cam.reveal(l.rect) }; return }
         if let i = hit { choose(H, i); return }
         if let b = H.booths.first(where: { $0.rect.contains(w) && $0.ex < 0 }), b.rect.width * s > 24 {
             store.say(b.label.first?.isNumber == true ? "\(b.label) · 빈 부스 (업체 미정)" : "\(b.label) · 업체 부스 아님")
@@ -411,12 +414,19 @@ struct MapScreen: View {
     private func choose(_ H: Hall, _ i: Int) {
         spot = Loc(hall: H.id, index: i, rect: H.booths[i].rect)
         sel = norm(store.data.exNames[H.booths[i].ex])
+        follow()
         insets(hall); cam.reveal(H.booths[i].rect)
+    }
+    /// 지도에서 누른 곳을 아래 목록에서도 보이게. 오전만 보던 중에 오후 부스를 누르면 전체로
+    private func follow() {
+        guard let id = sel, full.contains(where: { $0.id == id }) else { return }
+        if !stops.contains(where: { $0.id == id }) { half = "" }
+        aim = id; jump += 1
     }
     private func show(_ id: String) {
         query = ""; typing = false; spot = nil
         if panel > 0.6 { withAnimation(.snappy) { panel = 0.4 } }
-        sel = id
+        sel = id; follow()
         guard let l = store.loc(store.ex(id)) else { store.say("부스 번호 미정 · " + store.place(store.ex(id))); return }
         if l.hall != hall { openHall(l.hall) } else { insets(hall) }
         zoomTo(l, true)
@@ -454,7 +464,21 @@ struct MapScreen: View {
         }.padding(.horizontal, 12).padding(.vertical, 8).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
     }
     private func canStart(_ id: String) -> Bool { them == nil && day != "pool" && full.count > 1 && store.dayOf(id) == day && !isSeen(id) && full.first { !isSeen($0.id) }?.id != id }
-    private var cardRoom: CGFloat { sel.map { canStart($0) ? 154 : 108 } ?? 14 }
+    private func canHalf(_ id: String) -> Bool { them == nil && day != "pool" && !isSeen(id) && full.contains { $0.id == id } }
+    private var cardRoom: CGFloat { sel.map { canHalf($0) ? 154 : 108 } ?? 14 }
+    /// 이 기업을 오전에 갈지 오후에 갈지
+    private func halfPick(_ id: String) -> some View {
+        let am = (full.firstIndex { $0.id == id } ?? 0) < mid
+        return HStack(spacing: 0) {
+            ForEach(["a", "p"], id: \.self) { h in
+                let on = (h == "a") == am
+                Button { if !on { store.setHalf(day, [id], h); half = ""; follow() } } label: {
+                    Text(h == "a" ? "오전" : "오후").font(.subheadline.weight(.semibold)).fixedSize().padding(.horizontal, 13).padding(.vertical, 8)
+                        .foregroundStyle(on ? Color.white : Color.primary).background(on ? dayColor(day) : Color.clear, in: Capsule()).contentShape(Capsule())
+                }.buttonStyle(.plain).accessibilityIdentifier("card.half." + h).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }.background(Color(.tertiarySystemFill), in: Capsule())
+    }
     private func card(_ e: Exhibitor) -> some View {
         let on = them == nil ? store.dayOf(e.id) : nil
         return VStack(alignment: .leading, spacing: 8) {
@@ -482,10 +506,15 @@ struct MapScreen: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("card." + d).accessibilityValue(on == d ? "담김" : "")
                 } }
             }
-            if canStart(e.id) {
-                Button { store.startFrom(day, e.id); half = ""; reframe(true) } label: {
-                    Label("여기서부터 돌기", systemImage: "flag.fill").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 8).foregroundStyle(.white).background(dayColor(day), in: Capsule()).contentShape(Capsule())
-                }.buttonStyle(.plain).accessibilityIdentifier("card.start")
+            if canHalf(e.id) {
+                HStack(spacing: 8) {
+                    halfPick(e.id)
+                    if canStart(e.id) {
+                        Button { store.startFrom(day, e.id); half = ""; reframe(true); follow() } label: {
+                            Label("여기서부터 돌기", systemImage: "flag.fill").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).padding(.vertical, 8).foregroundStyle(.white).background(dayColor(day), in: Capsule()).contentShape(Capsule())
+                        }.buttonStyle(.plain).accessibilityIdentifier("card.start")
+                    }
+                }
             }
             if !store.mates(e.id).isEmpty { HStack(spacing: 5) { MateTags(id: e.id) } }
         }
@@ -513,9 +542,12 @@ struct MapScreen: View {
                     .onChange(of: half) { if sel == nil { showDay() } }
             }
             if day != "pool" && full.count > 1 && !selecting && them == nil { StartMenu(day: day) { half = ""; sel = nil; showDay() }.padding(.horizontal, 16).padding(.bottom, 8) }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) { route }.padding(.bottom, 16)
-            }.scrollDismissesKeyboard(.immediately)
+            ScrollViewReader { r in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) { route }.padding(.bottom, 260)
+                }.scrollDismissesKeyboard(.immediately)
+                    .onChange(of: jump) { if let a = aim { DispatchQueue.main.async { withAnimation(.snappy) { r.scrollTo(a, anchor: .top) } } } }
+            }
             if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id), day: day == "pool" ? nil : day) }
         }
         .frame(height: H * panel).frame(maxWidth: .infinity)

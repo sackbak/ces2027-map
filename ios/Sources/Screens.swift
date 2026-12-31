@@ -106,7 +106,7 @@ struct ScheduleView: View {
         if stops.isEmpty && (evs.isEmpty || boothDays.contains(day)) { Section { if boothDays.contains(day) { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }.accessibilityIdentifier("cal.pick") } else { Text("예정된 미팅 없음").foregroundStyle(.secondary) } } }
         Section { EmptyView() } footer: {
             if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이로 전시장이 열리지 않습니다.") }
-            else if !stops.isEmpty { Text("미팅과 부스 위치에 맞춘 추천 순서입니다. 왼쪽으로 밀면 빼고, 길게 누르면 오전·오후를 바꿀 수 있습니다.") }
+            else if !stops.isEmpty { Text("미팅과 부스 위치에 맞춘 추천 순서입니다. 왼쪽으로 밀면 오전·오후를 바꾸거나 뺄 수 있고, 여러 곳은 선택을 눌러 한 번에 바꿀 수 있습니다.") }
         }
     }
     /// 세 명이 이날 어디 가는지. 보기만
@@ -165,7 +165,7 @@ struct ScheduleView: View {
             .contentShape(Rectangle())
             .onTapGesture { if selecting { if picked.remove(s.id) == nil { picked.insert(s.id) } } else { detail = e } }
             .swipeActions(edge: .leading) { if !selecting { Button(store.isSeen(s.id) ? "완료 취소" : "방문완료") { store.toggleSeen(s.id) }.tint(.green) } }
-            .swipeActions { if !selecting { Button("빼기", role: .destructive) { store.assign([s.id], to: nil) }; Button("미정") { store.assign([s.id], to: "pool") } } }
+            .swipeActions { if !selecting { Button("빼기", role: .destructive) { store.assign([s.id], to: nil) }; Button("미정") { store.assign([s.id], to: "pool") }; if !store.isSeen(s.id) { let am = i < store.cut(day, store.route); Button(am ? "오후로" : "오전으로") { store.setHalf(day, [s.id], am ? "p" : "a") }.tint(.blue) } } }
             .contextMenu { moves(s, i); Button("여러 개 선택") { withAnimation { selecting = true }; picked = [s.id] }; if i > 1 { Button("맨 위로") { store.moveStop(day, i, to: 0) } }; if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; if i < n - 2 { Button("맨 아래로") { store.moveStop(day, i, to: n - 1) } }; Button("지도에서 보기") { go = MapGo(id: s.id) } }
         }
     }

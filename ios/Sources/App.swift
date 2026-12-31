@@ -153,9 +153,11 @@ struct BulkBar: View {
         let mine = picked.contains { store.dayOf($0) != nil }
         HStack(spacing: 0) {
             Menu {
-                if let d = day { Section { Button("오전으로") { run { store.setHalf(d, $0, "a") } }; Button("오후로") { run { store.setHalf(d, $0, "p") } } } }
                 ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayName(d)) { go(d) } }
             } label: { face("날짜", "calendar") }.menuOrder(.fixed).accessibilityIdentifier("bulk.day")
+            if let d = day {
+                Menu { Button("오전으로") { run { store.setHalf(d, $0, "a") } }; Button("오후로") { run { store.setHalf(d, $0, "p") } } } label: { face("오전·오후", "clock") }.menuOrder(.fixed).accessibilityIdentifier("bulk.half")
+            }
             if let k = list {
                 Menu { ForEach(["상", "중", "하"], id: \.self) { g in Button(g) { run { store.setGrade(k, $0, g) } } } } label: { face("우선순위", "flag") }.menuOrder(.fixed).accessibilityIdentifier("bulk.grade")
             }
