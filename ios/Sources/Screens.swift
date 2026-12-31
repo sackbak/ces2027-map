@@ -103,7 +103,6 @@ struct ScheduleView: View {
         if stops.isEmpty && (evs.isEmpty || boothDays.contains(day)) { Section { Text(!boothDays.contains(day) ? "예정된 미팅 없음" : "담은 곳이 없습니다. 기업 탭에서 추가하세요.").foregroundStyle(.secondary) } }
         Section { EmptyView() } footer: {
             if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이로 전시장이 열리지 않습니다.") }
-            else if let n = store.room(day) { Text("하루에 돌기에 많습니다. 예상으로는 약 \(n)곳까지입니다.").foregroundStyle(.orange) }
             else if !stops.isEmpty { Text("미팅과 부스 위치에 맞춘 추천 순서입니다. 길게 누르면 출발점과 오전·오후를 바꿀 수 있습니다.") }
         }
     }

@@ -441,7 +441,6 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         }
         return (max(30, 720 - s - busy(s, 720)), max(60, 300 - busy(780, 1080)), s)
     }
-    private func work(_ l: [Stop]) -> Double { l.reduce(0) { $0 + $1.dur + 3 } }
     /// 앞에서 몇 곳까지가 오전인지
     func cut(_ d: String, _ r: RouteState) -> Int {
         let l = r.days[d] ?? [], x = r.t[d] as? [String: Any] ?? [:]
@@ -466,33 +465,24 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         route.t[d] = x
     }
     private func startID(_ d: String) -> String? { dayInfo(d)["from"] as? String }
-    /// 하루에 다 돌기 벅차면 대략 몇 곳까지인지
-    func room(_ d: String) -> Int? {
-        let l = route.days[d] ?? [], c = caps(d, events(d)), need = work(l), have = c.a + c.p
-        return need > have * 1.1 ? Int(have / (need / Double(l.count))) : nil
-    }
+    /// 미팅은 그 전시장을 도는 사이에, 시간이 늦을수록 뒤에 끼움
     func timeline(_ d: String) -> [TimelineRow] {
-        let l = route.days[d] ?? [], evs = events(d), c = cut(d, route), cap = caps(d, evs)
-        let f = min(1, (cap.a + cap.p) / max(work(l), 1))
-        var t = cap.s, z = "HO", k = 0, rows: [TimelineRow] = []
-        func put() {
-            let e = evs[k]
-            k += 1; t = max(t + moveTime(z, e.z), minutes(e.e)); z = e.z
-            rows.append(TimelineRow(id: e.id, zone: e.z, kind: .event(title: e.title, start: e.s, end: e.e, place: e.place, meeting: e.m), half: minutes(e.s) < 720 ? "a" : "p"))
+        let l = route.days[d] ?? [], c = cut(d, route)
+        var at: [Int: [Ev]] = [:], low = 0
+        for e in events(d) {
+            let s = minutes(e.s), am = s < 720, lo = am ? 0 : c, hi = am ? c : l.count
+            let part = am ? (s - 540) / 180 : (s - 780) / 300
+            var i = lo + Int((Double(hi - lo) * min(1, max(0, part))).rounded())
+            let same = (lo..<hi).filter { ex(l[$0].n).zone == e.z }
+            if let a = same.first, let b = same.last { i = min(max(i, a), b + 1) }
+            i = min(max(i, low), l.count); low = i
+            at[i, default: []].append(e)
         }
-        for (i, s) in l.enumerated() {
-            let e = ex(s.n), am = i < c
-            if !am { while k < evs.count && minutes(evs[k].s) < 720 { put() }; t = max(t, 780) }
-            while k < evs.count {
-                let at = minutes(evs[k].s)
-                if am && at >= 720 { break }
-                if t + moveTime(z, e.zone) + s.dur * f <= at { break }
-                put()
-            }
-            t += moveTime(z, e.zone) + s.dur * f; z = e.zone
-            rows.append(TimelineRow(id: s.id, zone: e.zone, kind: .stop(i, s, e), half: am ? "a" : "p"))
+        var rows: [TimelineRow] = []
+        for i in 0...l.count {
+            for e in at[i] ?? [] { rows.append(TimelineRow(id: e.id, zone: e.z, kind: .event(title: e.title, start: e.s, end: e.e, place: e.place, meeting: e.m), half: minutes(e.s) < 720 ? "a" : "p")) }
+            if i < l.count { let e = ex(l[i].n); rows.append(TimelineRow(id: l[i].id, zone: e.zone, kind: .stop(i, l[i], e), half: i < c ? "a" : "p")) }
         }
-        while k < evs.count { put() }
         return rows
     }
     /// 여기를 첫 번째로 놓고 남은 순서를 다시 짬
@@ -537,37 +527,34 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         func perms(_ a: [String]) -> [[String]] {
             a.count <= 1 ? [a] : a.indices.flatMap { i in var r = a; let x = r.remove(at: i); return perms(r).map { [x] + $0 } }
         }
-        let n = todo.count, f = min(1, (cap.a + cap.p) / max(work(todo), 1))
-        let load = by.mapValues { a in a.map { ($0.dur + 3) * f } }
+        let n = todo.count, goal = cap.a / (cap.a + cap.p)
         let origin = start.map { ex($0.n).zone } ?? last.map { ex($0.n).zone } ?? "HO"
-        let ev = evs.map { (z: $0.z, s: minutes($0.s), e: minutes($0.e)) }
-        /// 이동이 적고, 미팅 있는 전시장이 그 시간대에 있고, 오전·오후가 고를수록 좋음
+        let ev = evs.map { (z: $0.z, s: minutes($0.s)) }
+        /// 이동이 적고, 미팅 있는 전시장이 그 시간대에 있고, 오전·오후가 고를수록 좋음. 머무는 시간은 안 봄
         func score(_ o: [String], _ k: Int) -> Double {
-            var t = cap.s, z = origin, v = 0.0, q = 0, i = 0, a = 0.0, p = 0.0, split = false
-            var am = Set<String>(), pm = Set<String>()
-            func put() { let m = moveTime(z, ev[q].z); v += m; t = max(t + m, ev[q].e); z = ev[q].z; q += 1 }
+            var v = 0.0, z = origin, i = 0, split = false
+            var am: [String] = [], pm: [String] = []
             for zone in o {
-                for w in load[zone] ?? [] {
-                    if i == k { while q < ev.count && ev[q].s < 720 { put() }; t = max(t, 780) }
-                    while q < ev.count {
-                        if i < k && ev[q].s >= 720 { break }
-                        if t + moveTime(z, zone) + w <= ev[q].s { break }
-                        put()
-                    }
-                    let m = z == zone ? 0 : moveTime(z, zone)
-                    v += m; t += m + w; z = zone
-                    if i < k { a += w; am.insert(zone) } else { p += w; pm.insert(zone) }
-                    i += 1
-                }
-                if am.contains(zone) && pm.contains(zone) { split = true }
+                let m = by[zone]?.count ?? 0
+                if zone != z { v += moveTime(z, zone) }
+                z = zone
+                if i < k { am.append(zone) }
+                if i + m > k { pm.append(zone) }
+                if i < k && i + m > k { split = true }
+                i += m
             }
-            while q < ev.count { put() }
-            for m in ev where by[m.z] != nil {
-                let side = m.s < 720 ? am : pm
-                if !side.contains(m.z) { v += 12 }
+            for e in ev {
+                let side = e.s < 720 ? am : pm
+                let part = min(1, max(0, e.s < 720 ? (e.s - 540) / 180 : (e.s - 780) / 300))
+                if let p = side.firstIndex(of: e.z) { v += abs((Double(p) + 0.5) / Double(side.count) - part) * 10 }
+                else { v += 2 * (side.map { moveTime($0, e.z) }.min() ?? 10) }
             }
-            let tilt: Double = abs(a / cap.a - p / cap.p) * 25
-            return v + tilt + (split ? 4 : 0)
+            if !late {
+                v += abs(Double(k) / Double(max(n, 1)) - goal) * 40
+                if k == 0 && n > 2 { v += 60 }
+                if split { v += 4 }
+            }
+            return v
         }
         var best = head + rest, half = 0, low = Double.infinity
         for r in rest.count > 5 ? [rest] : perms(rest) {
