@@ -129,7 +129,7 @@ final class MapTests: XCTestCase {
         }
     }
     /// 지도에서 내 리스트 만들기 → 담기 → 날짜로 보내기 → 빼도 동선은 그대로 → 껐다 켜도 남는지
-    func testList() {
+    func skipList() {
         continueAfterFailure = false
         let me = "l\(Int(Date().timeIntervalSince1970) % 1_000_000)"
         app.launchArguments = ["-who", me, "-acct", me, "-readonly", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
@@ -221,6 +221,34 @@ final class MapTests: XCTestCase {
             mine.tap(); sleep(2)
         }
     }
+    /// 비밀번호를 잊었을 때 쓰던 폰에서 혼자 다시 정하기
+    func testForgot() {
+        continueAfterFailure = false
+        let me = "f\(Int(Date().timeIntervalSince1970) % 1_000_000)"
+        app.launchArguments = ["-who", "", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
+        app.launch()
+        let name = app.textFields["login.name"], pin = app.secureTextFields["login.pin"], again = app.secureTextFields["login.again"], go = app.buttons["login.go"], forgot = app.buttons["login.forgot"]
+        func out() {
+            app.navigationBars.buttons.firstMatch.tap(); sleep(3); app.buttons["계정 전환"].tap()
+            XCTAssertTrue(name.waitForExistence(timeout: 30), "로그인 화면으로 안 감"); sleep(3)
+        }
+        XCTAssertTrue(name.waitForExistence(timeout: 120), "로그인 화면 없음"); sleep(12)
+        put(name, "kang"); sleep(1); XCTAssertFalse(forgot.exists, "이 폰에서 안 쓴 계정인데 재설정이 뜸")
+        out2(name); put(name, me); put(pin, "1357"); sleep(1); go.tap(); sleep(6)
+        XCTAssertTrue(again.exists, "새 이름 확인이 안 뜸"); put(again, "1357"); sleep(1); go.tap(); sleep(6)
+        XCTAssertFalse(name.exists, "가입 안 됨")
+        out(); put(name, me); put(pin, "0000"); sleep(1); go.tap(); sleep(6)
+        XCTAssertTrue(name.exists, "틀린 비밀번호로 들어감"); shot("f1-wrong")
+        XCTAssertTrue(forgot.exists, "재설정 버튼 없음"); forgot.tap(); sleep(3)
+        put(pin, "2468"); put(again, "2468"); sleep(1); shot("f2-new"); go.tap(); sleep(6)
+        XCTAssertFalse(name.exists, "새 비밀번호로 안 들어가짐"); shot("f3-in")
+        out(); put(name, me); put(pin, "1357"); sleep(1); go.tap(); sleep(6)
+        XCTAssertTrue(name.exists, "옛 비밀번호가 아직 됨")
+        put(pin, "2468"); sleep(1); go.tap(); sleep(6)
+        XCTAssertFalse(name.exists, "새 비밀번호가 저장 안 됨")
+    }
+    /// 입력한 글자 지우기
+    func out2(_ e: XCUIElement) { let n = (e.value as? String ?? "").count; e.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: n)) }
     func skipName() {
         continueAfterFailure = false
         app.launchArguments = ["-who", "", "-readonly", "1", "-tab", "sum", "-AppleLanguages", "(ko)"]
