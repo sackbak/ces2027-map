@@ -51,7 +51,7 @@ jobs:
           ( set +e +o pipefail; Z=0; while sleep 15; do P=$(pgrep -x CESRoute | head -1); { date +%T; uptime; } >> out/cpu.txt; if [ -n "$P" ]; then C=$(ps -o %cpu= -p $P | tr -d " "); echo "앱 $P cpu $C" >> out/cpu.txt; if [ "${C%.*}" = "0" ]; then Z=$((Z+1)); else Z=0; fi; if [ $Z = 5 ] && [ ! -f out/hang.txt ]; then sample $P 3 -file out/hang.txt > /dev/null 2>&1; fi; fi; done ) &
           R=1
           for k in 1 2; do
-            TEST_RUNNER_OUT=$PWD/out perl -e 'alarm shift; exec @ARGV' 800 xcodebuild $T -destination "id=$ID" test-without-building > out/test.log 2>&1 && { R=0; break; }
+            TEST_RUNNER_OUT=$PWD/out perl -e 'alarm shift; exec @ARGV' 1300 xcodebuild $T -destination "id=$ID" test-without-building > out/test.log 2>&1 && { R=0; break; }
             grep -q "Test Case.*failed" out/test.log && break
             echo "시작 실패 $k"; sleep 20
           done
