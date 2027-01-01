@@ -31,6 +31,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: 비밀번호를 잊었을 때 본인 확인에 사용합니다.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sackbak.cesroute
