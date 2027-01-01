@@ -431,7 +431,8 @@ struct MapScreen: View {
     private func follow() {
         guard let id = sel, full.contains(where: { $0.id == id }) else { return }
         if !stops.contains(where: { $0.id == id }) { half = "" }
-        aim = id; jump += 1
+        // 몇 곳 없으면 위로 밀어 올리지 않고 처음부터 보이게
+        aim = stops.count <= 3 ? "#top" : id; jump += 1
     }
     private func show(_ id: String) {
         query = ""; typing = false; spot = nil
@@ -565,8 +566,9 @@ struct MapScreen: View {
             if isDay && full.count > 1 && !selecting && them == nil { StartMenu(day: day) { half = ""; sel = nil; showDay() }.padding(.horizontal, 16).padding(.bottom, 8) }
             ScrollViewReader { r in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) { route }.padding(.bottom, 260)
+                    LazyVStack(alignment: .leading, spacing: 0) { route }.padding(.bottom, 260).id("#top")
                 }.scrollDismissesKeyboard(.immediately)
+                    .onChange(of: stops.count) { o, n in if n < o && n <= 3 { aim = "#top"; jump += 1 } }
                     .onChange(of: jump) { if let a = aim { DispatchQueue.main.async { withAnimation(.snappy) { r.scrollTo(a, anchor: .top) } } } }
             }
             if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id), day: isDay ? day : nil, mine: listID) }
