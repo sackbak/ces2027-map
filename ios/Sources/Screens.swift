@@ -64,6 +64,7 @@ struct ScheduleView: View {
     @State var detail: Exhibitor?
     @State var meeting: Meeting?
     @State var picking = false
+    @State var sending = false
     var body: some View {
         let rows = store.timeline(day)
         let stops = store.route.days[day] ?? []
@@ -81,7 +82,7 @@ struct ScheduleView: View {
                 if selecting { ToolbarItem(placement: .topBarLeading) { SelectAll(picked: $picked, visible: stops.map(\.id)) } }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if !stops.isEmpty && !team { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } }
-                    if !selecting { Menu { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }; Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 && !team { Button { store.reoptimize(day) } label: { Label("추천 순서로 정렬", systemImage: "arrow.triangle.swap") } } } label: { Image(systemName: "plus") } }
+                    if !selecting { Menu { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }; Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 && !team { Button { store.reoptimize(day) } label: { Label("추천 순서로 정렬", systemImage: "arrow.triangle.swap") } }; if !team { Button { sending = true } label: { Label("캘린더로 보내기", systemImage: "calendar.badge.plus") } } } label: { Image(systemName: "plus") }.accessibilityIdentifier("cal.more") }
                 }
             }
             .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id), day: day) } }
@@ -94,6 +95,7 @@ struct ScheduleView: View {
             .navigationDestination(item: $go) { MapScreen(go: $0) }
             .sheet(item: $meeting) { MeetingEditor(m: $0, mapLink: true) }
             .sheet(isPresented: $picking) { PickView() }
+            .sheet(isPresented: $sending) { CalendarSend() }
         }
     }
     @ViewBuilder private func minePart(_ rows: [TimelineRow], _ stops: [Stop], _ evs: [TimelineRow]) -> some View {

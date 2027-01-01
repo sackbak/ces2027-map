@@ -509,6 +509,39 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         let ms = meetings(on: d).map { m in Ev(id: m.id, title: m.title.isEmpty ? "미팅" : m.title, s: m.s, e: m.e.isEmpty ? m.s : m.e, z: meetZone(m), place: m.place, m: m) }
         return (own + ms).sorted { minutes($0.s) < minutes($1.s) }
     }
+    /// 캘린더로 보낼 것. 미팅은 하나씩, 부스는 오전·오후로 묶음. 모두 라스베이거스 시각
+    func calItems() -> [CalItem] {
+        var out: [CalItem] = []
+        for d in allDays {
+            for e in events(d) {
+                guard let s = vegas(d, minutes(e.s)), var t = vegas(d, minutes(e.e)) else { continue }
+                if t <= s { t = s.addingTimeInterval(3600) }
+                out.append(CalItem(id: e.id, title: e.title, place: e.place, notes: "", start: s, end: t, free: false))
+            }
+            guard boothDays.contains(d) else { continue }
+            let l = route.days[d] ?? [], c = cut(d, route), open = caps(d, []).s
+            if let x = block(d, "오전", Array(l.prefix(c)), 0, open < 720 ? open : 660, 720) { out.append(x) }
+            if let x = block(d, "오후", Array(l.dropFirst(c)), c, 780, 1080) { out.append(x) }
+        }
+        return out
+    }
+    private func block(_ d: String, _ h: String, _ part: [Stop], _ from: Int, _ a: Double, _ b: Double) -> CalItem? {
+        guard !part.isEmpty, let s = vegas(d, a), let t = vegas(d, b) else { return nil }
+        var order: [String] = [], n: [String: Int] = [:], lines: [String] = []
+        for (i, x) in part.enumerated() {
+            let e = ex(x.n)
+            if n[e.zone] == nil { order.append(e.zone) }
+            n[e.zone, default: 0] += 1
+            lines.append("\(from + i + 1). \(e.name) (\(place(e)))")
+        }
+        let names: [String] = order.map { z in (zoneNames[z] ?? "기타").replacingOccurrences(of: "LVCC ", with: "") + " \(n[z] ?? 0)곳" }
+        let title = "CES " + h + " · " + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " 외" : "")
+        return CalItem(id: d + h, title: title, place: zoneNames[order[0]] ?? "", notes: String(lines.joined(separator: "\n").prefix(6000)), start: s, end: t, free: true)
+    }
+    private func vegas(_ d: String, _ m: Double) -> Date? {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current
+        return c.date(from: DateComponents(year: 2027, month: 1, day: Int(d.dropFirst()), hour: Int(m) / 60, minute: Int(m) % 60))
+    }
     let walk = Walker()
     private func dayInfo(_ d: String) -> [String: Any] { route.t[d] as? [String: Any] ?? [:] }
     /// 오전·오후에 쓸 수 있는 시간(분). 미팅 시간은 뺌

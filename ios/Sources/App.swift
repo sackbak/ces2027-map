@@ -113,7 +113,7 @@ struct WhoView: View {
     /// 폰 주인인지 Face ID나 폰 암호로 확인. 폰에 암호가 없으면 바로
     private func forgot(_ id: String) async {
         let c = LAContext()
-        if c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
+        if !UserDefaults.standard.bool(forKey: "readonly"), c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
             guard (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "비밀번호를 새로 정합니다")) == true else { return }
         }
         renewing = id; fresh = true; pin = ""; again = ""; move("pin"); note = "새 비밀번호를 두 번 입력하세요. 동선은 그대로입니다."
