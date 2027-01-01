@@ -31,6 +31,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        NSCalendarsFullAccessUsageDescription: 미팅과 방문 일정을 캘린더에 넣고, 다시 보낼 때 전에 넣은 일정을 바꾸는 데 사용합니다.
         NSFaceIDUsageDescription: 비밀번호를 잊었을 때 본인 확인에 사용합니다.
     settings:
       base:
