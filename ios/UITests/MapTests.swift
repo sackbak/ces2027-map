@@ -128,6 +128,36 @@ final class MapTests: XCTestCase {
             print("NEIGHBOR 일정 \(k) \(Int(Date().timeIntervalSince(t)))초")
         }
     }
+    /// 지도에서 내 리스트 만들기 → 담기 → 날짜로 보내기 → 빼도 동선은 그대로 → 껐다 켜도 남는지
+    func testList() {
+        continueAfterFailure = false
+        let me = "l\(Int(Date().timeIntervalSince1970) % 1_000_000)"
+        app.launchArguments = ["-who", me, "-acct", me, "-readonly", "1", "-tab", "map", "-AppleLanguages", "(ko)"]
+        app.launch()
+        let mtg = app.buttons["chip.mtg"], mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chip.L:'")).firstMatch, d7 = app.buttons["chip.d7"]
+        XCTAssertTrue(mtg.waitForExistence(timeout: 120), "미팅 버튼 없음"); sleep(12)
+        mtg.tap(); sleep(3); shot("s0-meet")
+        app.buttons["list.new"].tap()
+        let box = app.alerts.textFields.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 20), "이름 창 없음"); sleep(1); box.typeText("Venetian"); shot("s1-name")
+        app.alerts.buttons["저장"].tap(); sleep(3)
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "리스트 안 생김"); XCTAssertEqual(mine.label, "Venetian 0"); shot("s2-empty")
+        put(app.textFields["mapsearch"], "Algorized"); sleep(3)
+        app.buttons["add.algorized"].tap(); sleep(2); shot("s3-search")
+        app.staticTexts["Algorized"].firstMatch.tap(); sleep(4)
+        XCTAssertEqual(mine.label, "Venetian 1", "검색에서 안 담김")
+        put(app.textFields["mapsearch"], "Airpinpoint"); sleep(3)
+        app.staticTexts["Airpinpoint"].firstMatch.tap(); sleep(4)
+        XCTAssertTrue(app.buttons["card.flip"].exists, "카드에 담기 없음"); shot("s4-card"); app.buttons["card.flip"].tap(); sleep(3)
+        XCTAssertEqual(mine.label, "Venetian 2", "카드에서 안 담김"); shot("s5-two")
+        app.buttons["list.menu"].tap(); sleep(2); shot("s6-menu"); app.buttons["1/7 (목)"].firstMatch.tap(); sleep(3)
+        XCTAssertEqual(d7.label, "1/7 2", "날짜로 안 보내짐"); XCTAssertEqual(mine.label, "Venetian 2")
+        app.buttons["card.flip"].tap(); sleep(3)
+        XCTAssertEqual(mine.label, "Venetian 1", "안 빠짐"); XCTAssertEqual(d7.label, "1/7 2", "리스트에서 뺐는데 동선이 바뀜"); shot("s7-drop")
+        d7.tap(); sleep(4); shot("s8-day")
+        app.terminate(); app.launch()
+        XCTAssertTrue(mine.waitForExistence(timeout: 120), "껐다 켜니 사라짐"); XCTAssertEqual(mine.label, "Venetian 1")
+    }
     /// 리스트 골라 담기, 하나 빼기, 추천 순서, 출발점 바꾸기
     func testPick() {
         continueAfterFailure = false
