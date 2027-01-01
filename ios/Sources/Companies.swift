@@ -235,6 +235,7 @@ struct DayMenu: View {
         Menu {
             ForEach(boothDays + ["pool"], id: \.self) { k in Button { store.assign([e.id], to: k) } label: { if d == k { Label(dayLabel(k), systemImage: "checkmark") } else { Text(dayLabel(k)) } } }
             if d != nil { Button(store.isSeen(e.id) ? "방문완료 취소" : "방문완료") { store.toggleSeen(e.id) }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } }
+            Section("내 리스트") { ListItems(ids: [e.id]) }
         } label: {
             HStack(spacing: 4) { if store.isSeen(e.id) { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.green) }; Text(d.map(dayLabel) ?? "담기") }.font(.subheadline.weight(.semibold)).foregroundStyle(d.map(dayColor) ?? .blue)
                 .padding(.horizontal, 13).padding(.vertical, 6).background(Color(.tertiarySystemFill), in: Capsule()).fixedSize()
@@ -264,6 +265,12 @@ struct CompanyDetail: View {
                         Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) }
                         Button(store.isSeen(e.id) ? "방문완료 취소" : "방문완료") { store.toggleSeen(e.id) }
                     }
+                }
+                Section("내 리스트") {
+                    ForEach(store.lists) { l in
+                        Button { store.flipList(l.id, e.id) } label: { HStack { Text(l.name).foregroundStyle(Color.primary); Spacer(); if l.ids.contains(e.id) { Image(systemName: "checkmark").fontWeight(.semibold) } } }
+                    }
+                    Button { store.ask = ListAsk(ids: [e.id]) } label: { Label("새 리스트", systemImage: "plus") }
                 }
                 if !(t["pt"] ?? "").isEmpty || !(t["y"] ?? "").isEmpty {
                     Section("주목 포인트") {

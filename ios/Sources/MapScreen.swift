@@ -64,13 +64,21 @@ struct MapScreen: View {
 
     private var venue: Venue { venues.first { $0.halls.contains(hall) } ?? venues[0] }
     private var build: [String] { venue.builds.first { $0.1.contains(hall) }?.1 ?? [hall] }
-    private var meets: [Meeting] { day == "pool" ? [] : store.meetings(of: them ?? store.who, on: day) }
+    /// 날짜 동선을 보는 중인지. 아니면 미정, 미팅, 내 리스트
+    private var isDay: Bool { dayKeys.contains(day) }
+    private var listID: String? { day.hasPrefix("L:") ? String(day.dropFirst(2)) : nil }
+    private var myList: MyList? { listID.flatMap { l in store.lists.first { $0.id == l } } }
+    private var allMeets: [Meeting] { let w = them ?? store.who; return store.meetings.filter { store.goes(w, $0) } }
+    private var meets: [Meeting] { day == "mtg" ? allMeets : isDay ? store.meetings(of: them ?? store.who, on: day) : [] }
     /// 오전 a, 오후 p, 비면 하루 전체
     @State var half = ""
-    private var full: [Stop] { day == "pool" ? rt.pool : rt.days[day] ?? [] }
-    private var mid: Int { day == "pool" ? 0 : store.cut(day, rt) }
-    private var off: Int { day != "pool" && half == "p" ? mid : 0 }
-    private var stops: [Stop] { day == "pool" || half.isEmpty ? full : half == "a" ? Array(full.prefix(mid)) : Array(full.dropFirst(mid)) }
+    private var full: [Stop] {
+        if let l = myList { return l.ids.map { Stop(n: store.ex($0).name, dur: 15) } }
+        return day == "pool" ? rt.pool : rt.days[day] ?? []
+    }
+    private var mid: Int { isDay ? store.cut(day, rt) : 0 }
+    private var off: Int { isDay && half == "p" ? mid : 0 }
+    private var stops: [Stop] { !isDay || half.isEmpty ? full : half == "a" ? Array(full.prefix(mid)) : Array(full.dropFirst(mid)) }
     /// 누른 그 부스. 부스가 여러 개인 회사도 누른 자리에 표시
     private var selLoc: Loc? { sel.flatMap { spot ?? store.loc(store.ex($0)) } }
     private var next: Stop? { stops.first { !isSeen($0.id) } }
@@ -88,7 +96,9 @@ struct MapScreen: View {
         }
         .ignoresSafeArea(.keyboard)
         .onChange(of: store.focus) { openFocus() }
-        .onChange(of: store.who) { them = nil; sel = nil }
+        .onChange(of: store.who) { them = nil; sel = nil; if !isDay { turn(boothDay()) } }
+        .onChange(of: store.lists) { if listID != nil && myList == nil { turn(boothDay()) } }
+        .onChange(of: store.openList) { _, l in if let l { store.openList = nil; turn("L:" + l) } }
         .onChange(of: store.today) { if day != boothDay() { day = boothDay(); selecting = false; picked = []; sel = nil; showDay() } }
         .onChange(of: store.ready) { start(); openFocus(); arrive() }
         .navigationTitle(them.map { store.nm($0) + " 동선" } ?? "지도").navigationBarTitleDisplayMode(.inline)
@@ -190,7 +200,7 @@ struct MapScreen: View {
     /// 화면을 꽉 채우고, 이 홀에 갈 곳이 있으면 거기부터 보이게
     private func goHome(_ animated: Bool) {
         let at = stops.lazy.filter { !isSeen($0.id) }.compactMap { store.loc(store.ex($0.n)) }.first { $0.hall == hall }?.c
-        cam.home(at: at, animated: animated)
+        cam.home(at: at ?? (day == "mtg" ? meetLocs.first { $0.hall == hall }?.c : nil), animated: animated)
     }
     private func insets(_ h: String) {
         let many = (venues.flatMap(\.builds).first { $0.1.contains(h) }?.1.count ?? 1) > 1
@@ -233,7 +243,7 @@ struct MapScreen: View {
             marks.append((g, t, r)); used.append(r.insetBy(dx: -2, dy: -2))
         }
         let mtg: [(Meeting, Loc)] = meets.compactMap { m in m.n.isEmpty ? nil : store.loc(store.ex(m.n)).flatMap { l in l.hall == hall ? (m, l) : nil } }
-        for (m, l) in mtg { tag(ctx, "미팅 " + m.s, .white, .pink, l.rect.applying(tf), view, true, &used, &tags) }
+        for (m, l) in mtg { tag(ctx, (day == "mtg" ? dayLabel(m.d) + " " : "미팅 ") + m.s, .white, .pink, l.rect.applying(tf), view, true, &used, &tags) }
         if let sel, let l = selLoc, l.hall == hall, !isBig(l.rect.applying(tf)) {
             tag(ctx, store.ex(sel).name, Color.primary, Color(.systemBackground), l.rect.applying(tf), view, true, &used, &tags)
         }
@@ -241,7 +251,7 @@ struct MapScreen: View {
         drawMarks(ctx, H, tf, view, &used)
         drawWay(ctx, H, tf)
         for (g, t, r) in marks {
-            let done = g.ids.allSatisfy { isSeen($0) }, isNext = next.map { g.ids.contains($0.id) } ?? false
+            let done = g.ids.allSatisfy { isSeen($0) }, isNext = isDay && (next.map { g.ids.contains($0.id) } ?? false)
             let grow: CGFloat = isNext ? -4 : -2
             ctx.fill(Path(roundedRect: r.insetBy(dx: grow, dy: grow), cornerRadius: 14), with: dot(isNext ? dayColor(day).opacity(0.3) : .white))
             ctx.fill(Path(roundedRect: r, cornerRadius: 10), with: dot(done ? .gray : dayColor(day)))
@@ -267,7 +277,7 @@ struct MapScreen: View {
     /// 통로를 따라 도는 길. 다음에 갈 구간은 진하게, 다녀온 구간은 안 그림
     private func drawWay(_ ctx: GraphicsContext, _ H: Hall, _ tf: CGAffineTransform) {
         let all = stops, up = next?.id
-        guard day != "pool", all.count > 1 else { return }
+        guard isDay, all.count > 1 else { return }
         for i in 1..<all.count where !isSeen(all[i].id) {
             guard let a = store.loc(store.ex(all[i - 1].n)), let b = store.loc(store.ex(all[i].n)), a.hall == hall, b.hall == hall else { continue }
             var pts = store.walk.line(H, a.index, b.index).map { $0.applying(tf) }
@@ -312,7 +322,7 @@ struct MapScreen: View {
             guard r.width > 24, r.height > 11, r.intersects(view) else { continue }
             if let my = mine[i] {
                 guard isBig(r) else { continue }
-                let no = isSeen(my.1.id) ? "✓" : day == "pool" ? "" : "\(my.0 + 1 + off)"
+                let no = isSeen(my.1.id) ? "✓" : !isDay ? "" : "\(my.0 + 1 + off)"
                 let full = no.isEmpty ? my.1.n : no + ". " + my.1.n
                 if !label(ctx, full, r, .white, .bold, 13) { _ = label(ctx, no.isEmpty ? "●" : no, r, .white, .bold, 15) }
             } else if free(r, blocked) {
@@ -366,7 +376,7 @@ struct MapScreen: View {
         return out
     }
     private func pinText(_ g: Pin) -> String {
-        if day == "pool" { return g.idx.count > 1 ? "\(g.idx.count)곳" : "·" }
+        if !isDay { return g.idx.count > 1 ? "\(g.idx.count)곳" : isSeen(g.ids[0]) ? "✓" : "●" }
         if g.idx.count == 1 { return isSeen(g.ids[0]) ? "✓" : "\(g.idx[0] + 1 + off)" }
         let a = g.idx.map { $0 + off }.sorted()
         return a.last! - a.first! == a.count - 1 ? "\(a.first! + 1)–\(a.last! + 1)" : "\(a.first! + 1) 외 \(a.count - 1)"
@@ -450,8 +460,11 @@ struct MapScreen: View {
         let l = UserDefaults.standard.string(forKey: "hall") == nil ? next.flatMap { store.loc(store.ex($0.n)) } : nil
         openHall(l?.hall ?? hall)
     }
+    private var meetLocs: [Loc] { meets.compactMap { $0.n.isEmpty ? nil : store.loc(store.ex($0.n)) } }
+    /// 아래 버튼으로 다른 묶음 보기
+    private func turn(_ d: String) { day = d; half = ""; selecting = false; picked = []; sel = nil; showDay() }
     private func showDay() {
-        let l = next.flatMap { store.loc(store.ex($0.n)) }
+        let l = day == "mtg" ? meetLocs.first : next.flatMap { store.loc(store.ex($0.n)) }
         openHall(l?.hall ?? hall)
     }
 
@@ -463,9 +476,9 @@ struct MapScreen: View {
             if !query.isEmpty || typing { Button { query = ""; typing = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.accessibilityLabel("검색 닫기") }
         }.padding(.horizontal, 12).padding(.vertical, 8).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
     }
-    private func canStart(_ id: String) -> Bool { them == nil && day != "pool" && full.count > 1 && store.dayOf(id) == day && !isSeen(id) && full.first { !isSeen($0.id) }?.id != id }
-    private func canHalf(_ id: String) -> Bool { them == nil && day != "pool" && !isSeen(id) && full.contains { $0.id == id } }
-    private var cardRoom: CGFloat { sel.map { canHalf($0) ? 154 : 108 } ?? 14 }
+    private func canStart(_ id: String) -> Bool { them == nil && isDay && full.count > 1 && store.dayOf(id) == day && !isSeen(id) && full.first { !isSeen($0.id) }?.id != id }
+    private func canHalf(_ id: String) -> Bool { them == nil && isDay && !isSeen(id) && full.contains { $0.id == id } }
+    private var cardRoom: CGFloat { sel.map { canHalf($0) || (myList != nil && them == nil) ? 154 : 108 } ?? 14 }
     /// 이 기업을 오전에 갈지 오후에 갈지
     private func halfPick(_ id: String) -> some View {
         let am = (full.firstIndex { $0.id == id } ?? 0) < mid
@@ -479,6 +492,14 @@ struct MapScreen: View {
             }
         }.background(Color(.tertiarySystemFill), in: Capsule())
     }
+    /// 내 리스트를 보는 중이면 누른 곳을 바로 담거나 빼기
+    private func listButton(_ l: MyList, _ id: String) -> some View {
+        let has = l.ids.contains(id)
+        return Button { store.flipList(l.id, id); follow() } label: {
+            Label(has ? "이 리스트에서 빼기" : "'\(l.name)'에 담기", systemImage: has ? "minus" : "plus").font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity).padding(.vertical, 8)
+                .foregroundStyle(has ? Color.red : Color.white).background(has ? Color.red.opacity(0.1) : Color.blue, in: Capsule()).contentShape(Capsule())
+        }.buttonStyle(.plain).accessibilityIdentifier("card.flip")
+    }
     private func card(_ e: Exhibitor) -> some View {
         let on = them == nil ? store.dayOf(e.id) : nil
         return VStack(alignment: .leading, spacing: 8) {
@@ -491,6 +512,9 @@ struct MapScreen: View {
                         HStack(spacing: 4) { Image(systemName: s ? "checkmark.circle.fill" : "circle"); Text("방문완료") }.font(.subheadline.weight(.semibold)).fixedSize()
                             .foregroundStyle(s ? Color.green : Color.secondary)
                     }.buttonStyle(.plain).accessibilityIdentifier("card.seen").accessibilityValue(s ? "체크됨" : "안 됨")
+                }
+                if them == nil {
+                    Menu { Section("내 리스트") { ListItems(ids: [e.id]) } } label: { Image(systemName: "text.badge.plus") }.accessibilityLabel("리스트에 담기").accessibilityIdentifier("card.lists")
                 }
                 Button { detail = e } label: { Image(systemName: "info.circle") }.accessibilityLabel("정보 보기")
                 Button { sel = nil } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel("닫기")
@@ -516,6 +540,7 @@ struct MapScreen: View {
                     }
                 }
             }
+            if let l = myList, them == nil { listButton(l, e.id) }
             if !store.mates(e.id).isEmpty { HStack(spacing: 5) { MateTags(id: e.id) } }
         }
         .padding(12).background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 14)).shadow(color: .black.opacity(0.18), radius: 8, y: 2)
@@ -528,43 +553,88 @@ struct MapScreen: View {
                 .gesture(DragGesture(coordinateSpace: .global).onChanged { v in if panelStart == nil { panelStart = panel }; panel = min(max((panelStart ?? panel) - v.translation.height / H, 0.16), 0.86) }
                     .onEnded { v in let e = (panelStart ?? panel) - v.predictedEndTranslation.height / H; panelStart = nil; withAnimation(.snappy) { panel = [0.18, 0.4, 0.86].min { abs($0 - e) < abs($1 - e) }! }; reframe(true) })
             HStack(spacing: 8) {
-                if selecting { SelectAll(picked: $picked, visible: stops.map(\.id)); Spacer(minLength: 0); Text(picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택").font(.headline) } else { ForEach(store.routeDays + ["pool"], id: \.self) { d in
-                    let n = d == "pool" ? rt.pool.count : rt.days[d]?.count ?? 0
-                    Button("\(dayLabel(d)) \(n)") { day = d; half = ""; selecting = false; picked = []; sel = nil; showDay() }.font(.subheadline.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, 6).buttonStyle(.plain)
-                        .foregroundStyle(day == d ? .white : .primary).background(day == d ? dayColor(d) : Color(.tertiarySystemFill), in: Capsule())
-                } }
-                Spacer(minLength: 0)
+                if selecting { SelectAll(picked: $picked, visible: stops.map(\.id)); Spacer(minLength: 0); Text(picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택").font(.headline); Spacer(minLength: 0) } else { chips }
                 if !stops.isEmpty && them == nil { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] }.fixedSize() }
             }.padding(.horizontal, 16).padding(.bottom, 8)
-            if day != "pool" && full.count > 1 && !selecting {
+            if let l = myList, !selecting { listBar(l).padding(.horizontal, 16).padding(.bottom, 8) }
+            if isDay && full.count > 1 && !selecting {
                 Picker("시간대", selection: $half) { Text("전체 \(full.count)").tag(""); Text("오전 \(mid)").tag("a"); Text("오후 \(full.count - mid)").tag("p") }
                     .pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("half")
                     .onChange(of: half) { if sel == nil { showDay() } }
             }
-            if day != "pool" && full.count > 1 && !selecting && them == nil { StartMenu(day: day) { half = ""; sel = nil; showDay() }.padding(.horizontal, 16).padding(.bottom, 8) }
+            if isDay && full.count > 1 && !selecting && them == nil { StartMenu(day: day) { half = ""; sel = nil; showDay() }.padding(.horizontal, 16).padding(.bottom, 8) }
             ScrollViewReader { r in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) { route }.padding(.bottom, 260)
                 }.scrollDismissesKeyboard(.immediately)
                     .onChange(of: jump) { if let a = aim { DispatchQueue.main.async { withAnimation(.snappy) { r.scrollTo(a, anchor: .top) } } } }
             }
-            if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id), day: day == "pool" ? nil : day) }
+            if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id), day: isDay ? day : nil, mine: listID) }
         }
         .frame(height: H * panel).frame(maxWidth: .infinity)
         .background(Color(.systemBackground), in: UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18)).shadow(color: .black.opacity(0.12), radius: 10, y: -2)
     }
+    private func chip(_ d: String, _ name: String, _ n: Int) -> some View {
+        Button { turn(d) } label: {
+            Text("\(name) \(n)").font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize().padding(.horizontal, 11).padding(.vertical, 6)
+                .foregroundStyle(day == d ? Color.white : Color.primary).background(day == d ? dayColor(d) : Color(.tertiarySystemFill), in: Capsule()).contentShape(Capsule())
+        }.buttonStyle(.plain).id(d).accessibilityIdentifier("chip." + d)
+    }
+    /// 날짜, 미팅, 미정, 내 리스트. 옆으로 밀면 더 있음
+    private var chips: some View {
+        HStack(spacing: 8) {
+            ScrollViewReader { r in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(store.routeDays, id: \.self) { d in chip(d, dayLabel(d), rt.days[d]?.count ?? 0) }
+                        chip("mtg", "미팅", allMeets.count)
+                        if them == nil { ForEach(store.lists) { l in chip("L:" + l.id, l.name, l.ids.count) } }
+                        chip("pool", "미정", rt.pool.count)
+                    }
+                }
+                .onChange(of: day) { _, d in withAnimation { r.scrollTo(d, anchor: .center) } }
+            }
+            if them == nil {
+                Button { store.ask = ListAsk(open: true) } label: { Image(systemName: "plus").font(.subheadline.weight(.bold)).foregroundStyle(.blue).frame(width: 32, height: 32).background(Color(.tertiarySystemFill), in: Circle()).contentShape(Circle()) }
+                    .buttonStyle(.plain).accessibilityLabel("새 리스트").accessibilityIdentifier("list.new")
+            }
+        }
+    }
+    /// 내 리스트 이름 줄. 이름 바꾸기, 날짜 동선에 담기, 삭제
+    private func listBar(_ l: MyList) -> some View {
+        HStack {
+            Text(l.name).font(.headline).lineLimit(1)
+            Spacer(minLength: 8)
+            Menu {
+                if !l.ids.isEmpty { Section("날짜 동선에도 담기") { ForEach(boothDays, id: \.self) { d in Button(dayName(d)) { store.sendList(l.id, to: d) } } } }
+                Button { store.ask = ListAsk(edit: l.id) } label: { Label("이름 바꾸기", systemImage: "pencil") }
+                Button(role: .destructive) { store.deleteList(l.id) } label: { Label("리스트 삭제", systemImage: "trash") }
+            } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 30).contentShape(Rectangle()) }
+                .menuOrder(.fixed).accessibilityLabel("리스트 메뉴").accessibilityIdentifier("list.menu")
+        }
+    }
+    private var emptyText: String {
+        if let t = them { return store.nm(t) + " 동선이 비어 있습니다." }
+        return myList != nil ? "지도에서 부스를 누르거나 검색해서 담으세요." : "담은 곳이 없습니다. 검색하거나 지도에서 부스를 선택하세요."
+    }
+    private func zoneHead(_ i: Int, _ z: String) -> String {
+        let n = zoneNames[z] ?? "기타"
+        return isDay ? (i + off < mid ? "오전 · " : "오후 · ") + n : n
+    }
     @ViewBuilder private var route: some View {
         if !meets.isEmpty {
-            head("미팅 \(meets.count)", .pink)
+            if isDay { head("미팅 \(meets.count)", .pink) }
             ForEach(meets) { meetRow($0) }
-            head("방문 예정 \(stops.count)", dayColor(day))
+            if isDay { head("방문 예정 \(stops.count)", dayColor(day)) }
         }
-        if stops.isEmpty {
-            VStack(spacing: 12) { Text(them.map { store.nm($0) + " 동선이 비어 있습니다." } ?? "담은 곳이 없습니다. 검색하거나 지도에서 부스를 선택하세요.").font(.subheadline).foregroundStyle(.secondary); if them == nil && store.route.count == 0 { Button("리스트에서 담기") { picking = true }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
+        if day == "mtg" {
+            if meets.isEmpty { Text("예정된 미팅 없음").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(24) }
+        } else if stops.isEmpty {
+            VStack(spacing: 12) { Text(emptyText).font(.subheadline).foregroundStyle(.secondary); if them == nil && myList == nil && store.route.count == 0 { Button("리스트에서 담기") { picking = true }.buttonStyle(.borderedProminent) } }.frame(maxWidth: .infinity).padding(24)
         }
         let order = stops.map { store.ex($0.n).zone }
         ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
-            if day != "pool" && (i == 0 || order[i] != order[i - 1] || i + off == mid) { Text((i + off < mid ? "오전 · " : "오후 · ") + (zoneNames[order[i]] ?? "기타")).font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 2) }
+            if day != "pool" && (i == 0 || order[i] != order[i - 1] || (isDay && i + off == mid)) { Text(zoneHead(i, order[i])).font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 2) }
             row(store.ex(s.n), i)
         }
     }
@@ -574,7 +644,7 @@ struct MapScreen: View {
     private func meetRow(_ m: Meeting) -> some View {
         let on = !m.n.isEmpty && store.loc(store.ex(m.n)) != nil
         return HStack(spacing: 12) {
-            Text(m.s).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 5).background(.pink, in: RoundedRectangle(cornerRadius: 6))
+            Text(day == "mtg" ? dayLabel(m.d) + " " + m.s : m.s).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 5).background(.pink, in: RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 2) { Text(m.title).fontWeight(.medium).lineLimit(1); if !m.place.isEmpty { Text(m.place).font(.caption).foregroundStyle(.secondary).lineLimit(1) } }
             Spacer(minLength: 0)
             if on { Image(systemName: "mappin.circle").foregroundStyle(.pink) }
@@ -589,20 +659,20 @@ struct MapScreen: View {
         ForEach(hits) { e in row(e, nil).accessibilityElement(children: .contain).accessibilityIdentifier("hit." + e.id); Divider().padding(.leading, 16) }
     }
     private func row(_ e: Exhibitor, _ i: Int?) -> some View {
-        let on = isSeen(e.id), here = store.dayOf(e.id) == day
+        let on = isSeen(e.id), here = listID.map { store.inList($0, e.id) } ?? (store.dayOf(e.id) == day)
         return HStack(spacing: 12) {
             if selecting && i != nil { Check(on: picked.contains(e.id)) }
-            else if let i { Text(on ? "✓" : day == "pool" ? "·" : "\(i + 1 + off)").font(.caption.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(on ? .gray : dayColor(day), in: Circle()) }
+            else if let i { Text(on ? "✓" : !isDay ? "·" : "\(i + 1 + off)").font(.caption.weight(.bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(on ? .gray : dayColor(day), in: Circle()) }
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) { if e.id == next?.id && i != nil { Text((i ?? 0) + off == 0 ? "출발" : "다음").font(.caption2.weight(.bold)).foregroundStyle(dayColor(day)) }; Text(e.name).lineLimit(1).foregroundStyle(on ? .secondary : .primary) }
+                HStack(spacing: 6) { if isDay && i != nil && e.id == next?.id { Text((i ?? 0) + off == 0 ? "출발" : "다음").font(.caption2.weight(.bold)).foregroundStyle(dayColor(day)) }; Text(e.name).lineLimit(1).foregroundStyle(on ? .secondary : .primary) }
                 HStack(spacing: 5) { PriorityTags(e: e); if them == nil { MateTags(id: e.id) }; Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1); if store.loc(e) == nil { Text("지도 미표시").font(.caption2.weight(.semibold)).foregroundStyle(.orange).fixedSize() } }
             }
             Spacer(minLength: 0)
             if i != nil { if them != nil { if on { Image(systemName: "checkmark").font(.subheadline.weight(.bold)).foregroundStyle(.green) } } else if !selecting { SeenButton(id: e.id).padding(.trailing, -7) } }
-            else if them == nil { Button { store.assign([e.id], to: here ? nil : day) } label: { Image(systemName: here ? "checkmark.circle.fill" : "plus.circle.fill").font(.title2).foregroundStyle(here ? .green : .blue) }.buttonStyle(.plain) }
+            else if them == nil && day != "mtg" { Button { if let l = listID { store.flipList(l, e.id) } else { store.assign([e.id], to: here ? nil : day) } } label: { Image(systemName: here ? "checkmark.circle.fill" : "plus.circle.fill").font(.title2).foregroundStyle(here ? .green : .blue) }.buttonStyle(.plain).accessibilityIdentifier("add." + e.id) }
         }
         .padding(.horizontal, 16).padding(.vertical, 9).background(sel == e.id ? Color.blue.opacity(0.09) : .clear).contentShape(Rectangle())
         .onTapGesture { if selecting && i != nil { if picked.remove(e.id) == nil { picked.insert(e.id) } } else if sel == e.id && i != nil { detail = e } else { show(e.id) } }
-        .contextMenu { Button("정보 보기") { detail = e }; if i != nil && them == nil { Button(on ? "완료 취소" : "방문완료") { store.toggleSeen(e.id) }; if canStart(e.id) { Button("여기서부터 돌기") { store.startFrom(day, e.id); half = ""; showDay() } }; Button("여러 개 선택") { withAnimation { selecting = true }; picked = [e.id] }; Button("미정으로") { store.assign([e.id], to: "pool") }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } } }
+        .contextMenu { Button("정보 보기") { detail = e }; if i != nil && them == nil { Button(on ? "완료 취소" : "방문완료") { store.toggleSeen(e.id) }; if canStart(e.id) { Button("여기서부터 돌기") { store.startFrom(day, e.id); half = ""; showDay() } }; Button("여러 개 선택") { withAnimation { selecting = true }; picked = [e.id] }; if let l = listID { Button("이 리스트에서 빼기", role: .destructive) { store.dropFrom(l, [e.id]) } } else { Button("미정으로") { store.assign([e.id], to: "pool") }; Button("동선에서 빼기", role: .destructive) { store.assign([e.id], to: nil) } } } }
     }
 }

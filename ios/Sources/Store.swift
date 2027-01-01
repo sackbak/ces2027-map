@@ -51,6 +51,11 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     @Published var today = tripDay()
     /// 일정 탭을 이 날짜로 열기
     @Published var calDay: String?
+    /// 내 리스트. 이 기기에만 저장
+    @Published var lists: [MyList] = []
+    @Published var ask: ListAsk?
+    /// 방금 만든 리스트를 지도에서 열기
+    @Published var openList: String?
 
     private var exMap: [String: Exhibitor] = [:]
     private var listOps: [String: [String: Bool]] = ["s": [:], "i": [:], "t": [:]]
@@ -148,6 +153,53 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     private func loadLocalRoute() {
         route = RouteState()
         if let j = Self.read("route_" + norm(who)) as? [String: Any] { route = RouteState(j) }
+        lists = (Self.read("lists_" + norm(who)) as? [[String: Any]] ?? []).compactMap { MyList($0) }
+    }
+
+    // MARK: 내 리스트
+    private func setLists(_ l: [MyList]) { lists = l; Self.write("lists_" + norm(who), l.map(\.json)) }
+    private func backLists(_ old: [MyList]) -> () -> Void { { [weak self] in self?.setLists(old) } }
+    /// 전시장끼리 모이게
+    private func byZone(_ ids: [String]) -> [String] {
+        let z = ids.map { zoneSeq.firstIndex(of: ex($0).zone) ?? 99 }
+        return ids.indices.sorted { z[$0] != z[$1] ? z[$0] < z[$1] : $0 < $1 }.map { ids[$0] }
+    }
+    func inList(_ l: String, _ id: String) -> Bool { lists.first { $0.id == l }?.ids.contains(id) == true }
+    func nameList(_ a: ListAsk, _ typed: String) {
+        let t = String(typed.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20)), old = lists
+        var l = lists
+        if let e = a.edit {
+            guard !t.isEmpty, let i = l.firstIndex(where: { $0.id == e }) else { return }
+            l[i].name = t; setLists(l); return
+        }
+        let n = MyList(id: "l" + String(Int(nowMS())), name: t.isEmpty ? "내 리스트 \(l.count + 1)" : t, ids: byZone(a.ids))
+        l.append(n); setLists(l)
+        if a.open { openList = n.id }
+        say(a.ids.isEmpty ? "'\(n.name)' 리스트를 만들었습니다" : "'\(n.name)'에 \(a.ids.count)곳 담음", undo: a.open ? nil : backLists(old))
+    }
+    func addTo(_ l: String, _ ids: [String]) {
+        guard let i = lists.firstIndex(where: { $0.id == l }) else { return }
+        let new = ids.filter { !lists[i].ids.contains($0) }, old = lists
+        guard !new.isEmpty else { say("이미 '\(lists[i].name)'에 있습니다"); return }
+        var x = lists; x[i].ids = byZone(x[i].ids + new); setLists(x)
+        say("'\(x[i].name)'에 \(new.count)곳 담음", undo: backLists(old))
+    }
+    func dropFrom(_ l: String, _ ids: [String]) {
+        guard let i = lists.firstIndex(where: { $0.id == l }) else { return }
+        let old = lists; var x = lists
+        x[i].ids.removeAll { ids.contains($0) }; setLists(x)
+        say("'\(x[i].name)'에서 \(ids.count)곳 뺌", undo: backLists(old))
+    }
+    func flipList(_ l: String, _ id: String) { if inList(l, id) { dropFrom(l, [id]) } else { addTo(l, [id]) } }
+    func deleteList(_ l: String) {
+        let old = lists; guard let x = old.first(where: { $0.id == l }) else { return }
+        setLists(old.filter { $0.id != l }); say("'\(x.name)' 삭제", undo: backLists(old))
+    }
+    /// 리스트에 있는 곳을 날짜 동선에도 담기. 이미 그날에 있는 곳은 그대로
+    func sendList(_ l: String, to d: String) {
+        guard let x = lists.first(where: { $0.id == l }) else { return }
+        let ids = x.ids.filter { dayOf($0) != d }
+        if ids.isEmpty { say("이미 모두 \(dayLabel(d))에 있습니다") } else { assign(ids, to: d) }
     }
     private var localTS: Double {
         get { UserDefaults.standard.double(forKey: "routeTS_" + norm(who)) }

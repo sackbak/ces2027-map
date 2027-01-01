@@ -30,7 +30,41 @@ struct RootView: View {
         }
         .animation(.snappy, value: store.toast)
         .sheet(isPresented: Binding(get: { store.who.isEmpty }, set: { _ in })) { WhoView().interactiveDismissDisabled() }
+        .modifier(ListPrompt())
         .onChange(of: phase) { _, p in if p == .active { Task { await store.sync() } } }
+    }
+}
+
+/// 리스트 이름 정하기
+struct ListPrompt: ViewModifier {
+    @EnvironmentObject var store: Store
+    @State var cur = ListAsk()
+    @State var on = false
+    @State var text = ""
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: store.ask) { _, a in
+                guard let a else { return }
+                cur = a; text = a.edit.flatMap { e in store.lists.first { $0.id == e }?.name } ?? ""; on = true; store.ask = nil
+            }
+            .alert(cur.edit == nil ? "새 리스트" : "이름 바꾸기", isPresented: $on) {
+                TextField("예: 베네시안 볼 곳", text: $text)
+                Button("취소", role: .cancel) {}
+                Button("저장") { store.nameList(cur, text) }
+            }
+    }
+}
+/// 내 리스트에 담기 메뉴 내용. 이미 담긴 리스트는 체크
+struct ListItems: View {
+    @EnvironmentObject var store: Store
+    let ids: [String]
+    var done: () -> Void = {}
+    var body: some View {
+        ForEach(store.lists) { l in
+            let has = !ids.isEmpty && ids.allSatisfy { l.ids.contains($0) }
+            Button { if has { store.dropFrom(l.id, ids) } else { store.addTo(l.id, ids) }; done() } label: { if has { Label(l.name, systemImage: "checkmark") } else { Text(l.name) } }
+        }
+        Button { store.ask = ListAsk(ids: ids); done() } label: { Label("새 리스트", systemImage: "plus") }
     }
 }
 
@@ -148,9 +182,11 @@ struct BulkBar: View {
     var list: String?
     /// 하루 일정에서 고를 때는 오전·오후도 바꿀 수 있음
     var day: String?
+    /// 내 리스트에서 고를 때는 빼기가 그 리스트에서 빼기
+    var mine: String?
     var body: some View {
         let seen = !picked.isEmpty && picked.allSatisfy { store.isSeen($0) }
-        let mine = picked.contains { store.dayOf($0) != nil }
+        let inRoute = picked.contains { store.dayOf($0) != nil }
         HStack(spacing: 0) {
             Menu {
                 ForEach(boothDays + ["pool"], id: \.self) { d in Button(dayName(d)) { go(d) } }
@@ -161,8 +197,10 @@ struct BulkBar: View {
             if let k = list {
                 Menu { ForEach(["상", "중", "하"], id: \.self) { g in Button(g) { run { store.setGrade(k, $0, g) } } } } label: { face("우선순위", "flag") }.menuOrder(.fixed).accessibilityIdentifier("bulk.grade")
             }
+            Menu { ListItems(ids: visible.filter(picked.contains) + picked.subtracting(visible)) { picked = []; withAnimation { selecting = false } } } label: { face("리스트", "text.badge.plus") }.menuOrder(.fixed).accessibilityIdentifier("bulk.list")
             Button { run { store.mark($0, !seen) } } label: { face(seen ? "완료 취소" : "방문완료", "checkmark.circle") }.accessibilityIdentifier("bulk.seen")
-            Button { go(nil) } label: { face("동선에서 빼기", "minus.circle") }.tint(.red).disabled(!mine).accessibilityIdentifier("bulk.remove")
+            if let m = mine { Button { run { store.dropFrom(m, $0) } } label: { face("빼기", "minus.circle") }.tint(.red).accessibilityIdentifier("bulk.drop") }
+            else { Button { go(nil) } label: { face("동선에서 빼기", "minus.circle") }.tint(.red).disabled(!inRoute).accessibilityIdentifier("bulk.remove") }
         }
         .disabled(picked.isEmpty).padding(.horizontal, 8).padding(.vertical, 10).background(.regularMaterial)
         .onAppear { store.toast = ""; store.undo = nil }
