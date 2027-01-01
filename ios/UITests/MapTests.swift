@@ -221,6 +221,28 @@ final class MapTests: XCTestCase {
             mine.tap(); sleep(2)
         }
     }
+    /// 캘린더로 보내기 → 다시 보내도 안 겹침 → 지우기
+    func testCalendar() {
+        continueAfterFailure = false
+        let me = "c\(Int(Date().timeIntervalSince1970) % 1_000_000)"
+        app.launchArguments = ["-who", me, "-acct", me, "-readonly", "1", "-demo", "1", "-tab", "cal", "-AppleLanguages", "(ko)"]
+        app.launch()
+        let more = app.buttons["cal.more"].firstMatch, send = app.buttons["cal.send"], clear = app.buttons["cal.clear"]
+        XCTAssertTrue(more.waitForExistence(timeout: 120), "일정 안 열림"); sleep(12)
+        more.tap(); sleep(3); app.buttons["캘린더로 보내기"].firstMatch.tap(); sleep(5)
+        let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let ok = sb.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow' OR label BEGINSWITH '전체' OR label BEGINSWITH '허용'")).firstMatch
+        if ok.waitForExistence(timeout: 30) { ok.tap(); sleep(5) }
+        XCTAssertTrue(send.waitForExistence(timeout: 30), "보내기 화면 안 뜸"); shot("k1-ready")
+        XCTAssertTrue(send.isEnabled, "보낼 수 없음"); send.tap(); sleep(5); shot("k2-sent")
+        XCTAssertTrue(clear.exists, "캘린더에 안 들어감")
+        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '개를 보냈습니다'")).firstMatch.label
+        let n = String(said.prefix { $0.isNumber }); print("NEIGHBOR 보낸 수 \(n)")
+        send.tap(); sleep(5); app.buttons["완료"].firstMatch.tap(); sleep(3)
+        more.tap(); sleep(3); app.buttons["캘린더로 보내기"].firstMatch.tap(); sleep(6); shot("k3-again")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "캘린더에 " + n + "개가")).firstMatch.exists, "두 번 보내니 겹침")
+        clear.tap(); sleep(5); XCTAssertFalse(clear.exists, "안 지워짐")
+    }
     /// 비밀번호를 잊었을 때 쓰던 폰에서 혼자 다시 정하기
     func testForgot() {
         continueAfterFailure = false
