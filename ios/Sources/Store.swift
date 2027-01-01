@@ -81,6 +81,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         exMap = Dictionary(d.ex.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         pending = Self.read("pending") as? [[String: Any]] ?? []
         log = Self.read("log") as? [[String: Any]] ?? []
+        keepMine()
         loadLocalRoute()
         rebuild()
         ready = true
@@ -95,6 +96,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         saveTask?.cancel(); undo = nil; toast = ""
         if dirty { pushRoute() }
         who = n; UserDefaults.standard.set(n, forKey: "who"); UserDefaults.standard.set(n, forKey: "acct")
+        keepMine()
         loaded = false; dirty = false
         loadLocalRoute(); rebuild()
         Task { await sync() }
@@ -135,6 +137,16 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
             UserDefaults.standard.removeObject(forKey: "legacyWho")
         }
         return true
+    }
+    /// 이 폰에서 로그인한 적 있는 계정. 비밀번호를 잊어도 본인이 다시 정할 수 있음
+    private func keepMine() {
+        let u = UserDefaults.standard, l = u.stringArray(forKey: "myAccounts") ?? []
+        if !who.isEmpty && !l.contains(who) { u.set(l + [who], forKey: "myAccounts") }
+    }
+    func usedHere(_ a: String) -> Bool { (UserDefaults.standard.stringArray(forKey: "myAccounts") ?? []).contains(a) }
+    func renew(_ a: String, _ pin: String) {
+        guard usedHere(a) else { return }
+        setWho(a); changePin(pin)
     }
     func changePin(_ pin: String) { send(["kind": "pin", "h": Self.hash(who, pin)]); say("비밀번호를 변경했습니다") }
     /// 팀원이 비밀번호를 잊었을 때. 동선은 그대로

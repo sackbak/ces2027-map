@@ -1,4 +1,5 @@
 import SwiftUI
+import LocalAuthentication
 
 @main struct CESRouteApp: App {
     @StateObject private var store = Store()
@@ -77,6 +78,9 @@ struct WhoView: View {
     @State var note = ""
     @State var bring = true
     @State var busy = false
+    /// 본인 확인을 마치고 새 비밀번호를 정하는 계정
+    @State var renewing: String?
+    private var mineHere: String? { store.find(name).flatMap { store.usedHere($0) && store.pins[$0] != nil ? $0 : nil } }
     @FocusState var at: String?
     var body: some View {
         NavigationStack {
@@ -88,27 +92,42 @@ struct WhoView: View {
                 } footer: {
                     if note.isEmpty { Text("처음이면 사용할 이름과 비밀번호를 정하세요. 이름은 팀원에게 보이며 별명도 괜찮습니다.") } else { Text(note).foregroundStyle(fresh ? Color.blue : Color.red) }
                 }
-                if fresh, let old = store.legacy { Section { Toggle("이 기기의 동선 \(old.count)곳 가져오기", isOn: $bring) } }
+                if fresh, renewing == nil, let old = store.legacy { Section { Toggle("이 기기의 동선 \(old.count)곳 가져오기", isOn: $bring) } }
                 Section {
                     Button { Task { await start() } } label: {
-                        HStack { Spacer(); if busy || store.lastSync == nil { ProgressView() } else { Text(fresh ? "새로 시작" : "시작").fontWeight(.semibold) }; Spacer() }
+                        HStack { Spacer(); if busy || store.lastSync == nil { ProgressView() } else { Text(renewing != nil ? "새 비밀번호로 시작" : fresh ? "새로 시작" : "시작").fontWeight(.semibold) }; Spacer() }
                     }.disabled(busy || store.lastSync == nil || norm(name).isEmpty || pin.count < 4 || (fresh && again.count < 4)).accessibilityIdentifier("login.go")
+                }
+                if let id = mineHere, renewing == nil {
+                    Section { Button("비밀번호를 잊었어요") { Task { await forgot(id) } }.frame(maxWidth: .infinity).accessibilityIdentifier("login.forgot") }
                 }
             }
             .navigationTitle("CES 동선")
-            .onChange(of: name) { fresh = false; again = ""; note = "" }
+            .onChange(of: name) { fresh = false; again = ""; note = ""; renewing = nil }
         }
     }
     private func code(_ t: String, _ b: Binding<String>) -> some View {
         SecureField(t, text: Binding(get: { b.wrappedValue }, set: { b.wrappedValue = String($0.filter { $0.isASCII && $0.isNumber }.prefix(4)) })).keyboardType(.numberPad).textContentType(.oneTimeCode)
     }
     private func move(_ f: String) { Task { try? await Task.sleep(for: .seconds(0.3)); at = f } }
+    /// 폰 주인인지 Face ID나 폰 암호로 확인. 폰에 암호가 없으면 바로
+    private func forgot(_ id: String) async {
+        let c = LAContext()
+        if c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
+            guard (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "비밀번호를 새로 정합니다")) == true else { return }
+        }
+        renewing = id; fresh = true; pin = ""; again = ""; move("pin"); note = "새 비밀번호를 두 번 입력하세요. 동선은 그대로입니다."
+    }
     private func start() async {
+        if let id = renewing {
+            if again == pin { store.renew(id, pin) } else { again = ""; move("again"); note = "두 번호가 다릅니다. 다시 입력하세요." }
+            return
+        }
         busy = true; await store.sync(); busy = false
         guard store.online else { note = "인터넷 연결을 확인하세요."; return }
         let id = store.find(name)
         if let id, store.pins[id] != nil {
-            if !store.login(id, pin, bring: false) { fresh = false; pin = ""; again = ""; move("pin"); note = "비밀번호가 맞지 않습니다. 처음이라면 이미 있는 이름이니 다른 이름을 쓰세요. 잊었다면 팀원 기기의 설정에서 초기화할 수 있습니다." }
+            if !store.login(id, pin, bring: false) { fresh = false; pin = ""; again = ""; move("pin"); note = "비밀번호가 맞지 않습니다. 처음이라면 이미 있는 이름이니 다른 이름을 쓰세요. " + (store.usedHere(id) ? "잊었다면 아래에서 새로 정하세요." : "잊었다면 전에 쓰던 폰에서 새로 정하거나 팀원 누구나 설정에서 초기화할 수 있습니다.") }
         } else if !fresh {
             fresh = true; move("again"); note = id == nil ? "처음 사용하는 이름입니다. 비밀번호를 한 번 더 입력하면 새로 만들어집니다." : "비밀번호가 초기화된 이름입니다. 새 비밀번호를 한 번 더 입력하세요."
         } else if again != pin { again = ""; move("again"); note = "두 번호가 다릅니다. 다시 입력하세요." } else { _ = store.login(id ?? Store.clean(name), pin, bring: bring) }
