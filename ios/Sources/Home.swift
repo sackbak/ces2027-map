@@ -59,6 +59,7 @@ struct SummaryView: View {
                 VStack(spacing: 12) {
                     hero
                     HStack(spacing: 12) { stopCard; meetCard }.fixedSize(horizontal: false, vertical: true)
+                    if !store.notes.isEmpty { noteCard }
                     HStack(spacing: 12) { listCard("s", "전략", .strategy); listCard("i", "투자", .invest) }.fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 12) { listCard("t", "TES", .tes); pickCard }.fixedSize(horizontal: false, vertical: true)
                     fields
@@ -137,6 +138,18 @@ struct SummaryView: View {
                 } else { Text("예정된 미팅 없음").font(.subheadline).foregroundStyle(.secondary) }
             }
         }.buttonStyle(.plain).accessibilityIdentifier("home.meeting")
+    }
+    private var noteCard: some View {
+        let ids = store.noteIDs
+        return NavigationLink { NotesView() } label: {
+            card {
+                title("메모 \(ids.count)", "note.text")
+                if let i = ids.first {
+                    Text(store.ex(i).name).font(.subheadline.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1)
+                    Text(store.notes[i]?.text ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                }
+            }
+        }.buttonStyle(.plain).accessibilityIdentifier("home.notes")
     }
     private func listCard(_ k: String, _ name: String, _ f: Filter) -> some View {
         let g = store.data.ex.filter { store.onList(k, $0) }

@@ -35,7 +35,7 @@ struct CompanyList: View {
         ("규모", ["빅테크", "국내 대기업", "스타트업", "미분류"]),
         ("사업", ["전략", "투자", "TES", "전략·투자 공통"]),
         ("분야", ["로보틱스", "물류", "AI반도체", "혁신상"]),
-        ("내 동선", ["담은 곳", "안 담은 곳", "미방문", "방문완료"])]
+        ("내 동선", ["담은 곳", "안 담은 곳", "미방문", "방문완료", "메모한 곳"])]
     private static let halls = ["센트럴홀": "LC", "노스홀": "LN", "사우스홀": "LS", "웨스트홀": "LW", "베네시안": "VE"]
     private static let nations = ["한국": "South Korea", "미국": "United States", "중국": "China", "일본": "Japan", "대만": "Taiwan", "프랑스": "France"]
     private var groups: [(String, [String])] {
@@ -102,6 +102,7 @@ struct CompanyList: View {
             case "담은 곳": return store.dayOf(e.id) != nil
             case "안 담은 곳": return store.dayOf(e.id) == nil
             case "미방문": return !store.isSeen(e.id)
+            case "메모한 곳": return store.notes[e.id] != nil
             default: return store.isSeen(e.id)
             }
         }
@@ -213,7 +214,7 @@ struct CompanyList: View {
             if selecting { Check(on: picked.contains(e.id)) }
             else if let k = fillKey { GradeMenu(k: k, e: e) }
             VStack(alignment: .leading, spacing: 3) {
-                Text(e.name).font(.body).lineLimit(1)
+                HStack(spacing: 5) { Text(e.name).font(.body).lineLimit(1); NoteMark(id: e.id) }
                 HStack(spacing: 5) { PriorityTags(e: e, skip: selecting ? "" : fillKey ?? ""); MateTags(id: e.id); Text(store.place(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 if big, let p = t["pt"], !p.isEmpty { Text(p).font(.caption).foregroundStyle(.primary.opacity(0.75)).lineLimit(2) }
             }
@@ -257,6 +258,7 @@ struct CompanyDetail: View {
                     LabeledContent("부스") { Text(e.booth.isEmpty ? "미정" : e.booth).multilineTextAlignment(.trailing) }
                     if mapLink && store.loc(e) != nil { NavigationLink { MapScreen(go: MapGo(id: e.id)) } label: { Label("지도에서 보기", systemImage: "map") }.accessibilityIdentifier("tomap") }
                 }
+                Section { NoteField(id: e.id) } header: { Text("메모") } footer: { Text("이 기기에만 저장되며 팀원에게 보이지 않습니다.") }
                 Section("내 동선") {
                     ForEach(boothDays + ["pool"], id: \.self) { k in
                         Button { store.assign([e.id], to: k) } label: { HStack { Circle().fill(dayColor(k)).frame(width: 9); Text(k == "pool" ? "날짜 미정" : "\(dayLabel(k)) (\(dayWeek(k)))").foregroundStyle(Color.primary); Spacer(); if d == k { Image(systemName: "checkmark").fontWeight(.semibold) } } }
@@ -298,6 +300,7 @@ struct CompanyDetail: View {
                 if !e.intro.isEmpty { Section("소개") { Text(e.intro) } }
                 if !e.cats.isEmpty { Section("분야") { Text(e.cats.replacingOccurrences(of: ";", with: " ·")).font(.subheadline).foregroundStyle(.secondary) } }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(e.name).navigationBarTitleDisplayMode(.inline)
             .sheet(item: $meeting) { MeetingEditor(m: $0) }
     }

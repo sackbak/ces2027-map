@@ -5,7 +5,9 @@ import CryptoKit
 let oldAccounts = ["kang", "cha", "yoon"]
 let listNames = ["s": "전략", "i": "투자", "t": "TES"]
 /// 지도를 열 때 보여줄 것: 기업 하나, 또는 누군가의 하루
-struct MapGo: Hashable { var id: String?; var who: String?; var day: String? }
+struct MapGo: Hashable { var id: String?; var who: String?; var day: String?; var half: String?; var from: String? }
+/// 기업 메모. 이 기기에만 저장
+struct Note: Hashable { var text: String; var ts: Double }
 
 enum Tab: String { case sum, find, cal, map }
 
@@ -54,6 +56,7 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
     /// 내 리스트. 이 기기에만 저장
     @Published var lists: [MyList] = []
     @Published var ask: ListAsk?
+    @Published var notes: [String: Note] = [:]
     /// 방금 만든 리스트를 지도에서 열기
     @Published var openList: String?
 
@@ -166,6 +169,26 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         route = RouteState()
         if let j = Self.read("route_" + norm(who)) as? [String: Any] { route = RouteState(j) }
         lists = (Self.read("lists_" + norm(who)) as? [[String: Any]] ?? []).compactMap { MyList($0) }
+        notes = (Self.read("notes_" + norm(who)) as? [String: [String: Any]] ?? [:]).compactMapValues { x in (x["t"] as? String).map { Note(text: $0, ts: (x["ts"] as? NSNumber)?.doubleValue ?? 0) } }
+    }
+
+    // MARK: 메모. 공유 기록으로 보내지 않음
+    private func keepNotes(_ n: [String: Note]) { notes = n; Self.write("notes_" + norm(who), n.mapValues { ["t": $0.text, "ts": $0.ts] as [String: Any] }) }
+    func setNote(_ id: String, _ t: String) {
+        var n = notes
+        if t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { if n.removeValue(forKey: id) == nil { return } }
+        else { if n[id]?.text == t { return }; n[id] = Note(text: t, ts: nowMS()) }
+        keepNotes(n)
+    }
+    func dropNote(_ id: String) {
+        guard let old = notes[id] else { return }
+        var n = notes; n[id] = nil; keepNotes(n)
+        say("메모를 삭제했습니다") { [weak self] in guard let self else { return }; var b = self.notes; b[id] = old; self.keepNotes(b) }
+    }
+    /// 최근에 쓴 것부터
+    var noteIDs: [String] { notes.sorted { $0.value.ts > $1.value.ts }.map(\.key) }
+    func noteCopy(_ ids: [String]) -> String {
+        ids.compactMap { i in notes[i].map { "■ " + ex(i).name + " (" + place(ex(i)) + ")\n" + $0.text.trimmingCharacters(in: .whitespacesAndNewlines) } }.joined(separator: "\n\n")
     }
 
     // MARK: 내 리스트
@@ -576,6 +599,11 @@ func boothDay() -> String { let d = tripDay(); return boothDays.contains(d) ? d 
         x["pin"] = pin
         if let from { x["from"] = from } else { x.removeValue(forKey: "from") }
         route.t[d] = x
+    }
+    /// 담은 곳이 오전 a인지 오후 p인지
+    func halfOf(_ id: String) -> String? {
+        guard let d = dayOf(id), d != "pool", let i = route.days[d]?.firstIndex(where: { $0.id == id }) else { return nil }
+        return i < cut(d, route) ? "a" : "p"
     }
     private func startID(_ d: String) -> String? { dayInfo(d)["from"] as? String }
     /// 미팅은 그 전시장을 도는 사이에, 시간이 늦을수록 뒤에 끼움

@@ -59,8 +59,6 @@ struct ScheduleView: View {
     @State var day = tripDay()
     @State var go: MapGo?
     @State var team = false
-    @State var selecting = false
-    @State var picked = Set<String>()
     @State var detail: Exhibitor?
     @State var meeting: Meeting?
     @State var picking = false
@@ -68,26 +66,23 @@ struct ScheduleView: View {
     var body: some View {
         let rows = store.timeline(day)
         let stops = store.route.days[day] ?? []
-        let evs = rows.filter { if case .event = $0.kind { return true } else { return false } }
         NavigationStack {
             List {
                 Section {
                     Picker("누구", selection: $team) { Text("내 일정").tag(false); Text("팀").tag(true) }.pickerStyle(.segmented)
                     Picker("날짜", selection: $day) { ForEach(allDays, id: \.self) { Text("\(dayLabel($0)) \(dayWeek($0))").tag($0) } }.pickerStyle(.segmented)
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-                if team { teamPart } else { minePart(rows, stops, evs) }
+                if team { teamPart } else { minePart(rows, stops) }
             }
-            .navigationTitle(selecting ? (picked.isEmpty ? "항목 선택" : "\(picked.count)곳 선택") : "일정")
+            .navigationTitle("일정")
             .toolbar {
-                if selecting { ToolbarItem(placement: .topBarLeading) { SelectAll(picked: $picked, visible: stops.map(\.id)) } }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if !stops.isEmpty && !team { Button(selecting ? "완료" : "선택") { withAnimation { selecting.toggle() }; picked = [] } }
-                    if !selecting { Menu { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }; Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }; if stops.count > 1 && !team { Button { store.reoptimize(day) } label: { Label("추천 순서로 정렬", systemImage: "arrow.triangle.swap") } }; if !team { Button { sending = true } label: { Label("캘린더로 보내기", systemImage: "calendar.badge.plus") } } } label: { Image(systemName: "plus") }.accessibilityIdentifier("cal.more") }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button { var m = Meeting(); m.d = day; m.att = [store.who]; meeting = m } label: { Label("미팅 추가", systemImage: "person.2") }
+                        Button { sending = true } label: { Label("캘린더로 보내기", systemImage: "calendar.badge.plus") }
+                    } label: { Image(systemName: "plus") }.accessibilityIdentifier("cal.more")
                 }
             }
-            .safeAreaInset(edge: .bottom) { if selecting { BulkBar(picked: $picked, selecting: $selecting, visible: stops.map(\.id), day: day) } }
-            .onChange(of: day) { selecting = false; picked = [] }
-            .onChange(of: team) { selecting = false; picked = [] }
             .onChange(of: store.today) { day = store.today }
             .onChange(of: store.calDay) { openDay() }
             .onAppear { openDay() }
@@ -98,18 +93,46 @@ struct ScheduleView: View {
             .sheet(isPresented: $sending) { CalendarSend() }
         }
     }
-    @ViewBuilder private func minePart(_ rows: [TimelineRow], _ stops: [Stop], _ evs: [TimelineRow]) -> some View {
-        let c = store.cut(day, store.route)
-        if stops.count > 1 && !selecting { Section { StartMenu(day: day) } }
-        ForEach(["a", "p"], id: \.self) { h in
-            let part = rows.filter { r in if r.half != h { return false }; if case .event = r.kind { return !selecting }; return true }
-            if !part.isEmpty { Section { ForEach(part) { r in row(r, stops.count) } } header: { head(h == "a" ? "오전" : "오후", h == "a" ? c : stops.count - c, dayColor(day)) } }
+    /// 이어서 도는 전시장 한 묶음, 또는 미팅 하나
+    struct Part: Identifiable { let id, zone: String; var stops: [Stop] = []; var event: TimelineRow? }
+    private func parts(_ rows: [TimelineRow]) -> [Part] {
+        var out: [Part] = []
+        for r in rows {
+            switch r.kind {
+            case .event: out.append(Part(id: r.id, zone: r.zone, event: r))
+            case .stop(_, let s, _):
+                if let k = out.indices.last, out[k].event == nil, out[k].zone == r.zone { out[k].stops.append(s) }
+                else { out.append(Part(id: "z" + s.id, zone: r.zone, stops: [s])) }
+            }
         }
-        if stops.isEmpty && (evs.isEmpty || boothDays.contains(day)) { Section { if boothDays.contains(day) { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }.accessibilityIdentifier("cal.pick") } else { Text("예정된 미팅 없음").foregroundStyle(.secondary) } } }
+        return out
+    }
+    @ViewBuilder private func minePart(_ rows: [TimelineRow], _ stops: [Stop]) -> some View {
+        let c = store.cut(day, store.route)
+        ForEach(["a", "p"], id: \.self) { h in
+            let list = parts(rows.filter { $0.half == h })
+            if !list.isEmpty { Section { ForEach(list) { p in if let e = p.event { eventRow(e) } else { partRow(p, h) } } } header: { head(h == "a" ? "오전" : "오후", h == "a" ? c : stops.count - c, dayColor(day)) } }
+        }
+        if stops.isEmpty && (rows.isEmpty || boothDays.contains(day)) { Section { if boothDays.contains(day) { Button { picking = true } label: { Label("리스트에서 담기", systemImage: "checklist") }.accessibilityIdentifier("cal.pick") } else { Text("예정된 미팅 없음").foregroundStyle(.secondary) } } }
         Section { EmptyView() } footer: {
             if !boothDays.contains(day) { Text("1/4, 1/5는 미디어데이로 전시장이 열리지 않습니다.") }
-            else if !stops.isEmpty { Text("미팅과 부스 위치에 맞춘 추천 순서입니다. 왼쪽으로 밀면 오전·오후를 바꾸거나 뺄 수 있고, 여러 곳은 선택을 눌러 한 번에 바꿀 수 있습니다.") }
+            else if !stops.isEmpty { Text("누르면 지도에서 기업 목록이 열립니다. 순서와 오전·오후는 지도에서 바꿀 수 있습니다.") }
         }
+    }
+    private func partRow(_ p: Part, _ h: String) -> some View {
+        let went = p.stops.filter { store.isSeen($0.id) }.count, n = p.stops.count
+        let names = p.stops.prefix(2).map(\.n).joined(separator: ", ") + (n > 2 ? " 외 \(n - 2)곳" : "")
+        return Button { go = MapGo(day: day, half: h, from: (p.stops.first { !store.isSeen($0.id) } ?? p.stops.first)?.id) } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) { Text((zoneNames[p.zone] ?? "기타").replacingOccurrences(of: "LVCC ", with: "")).fontWeight(.semibold).foregroundStyle(Color.primary); Text("\(n)곳").fontWeight(.semibold).foregroundStyle(dayColor(day)) }
+                    Text(names).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if went > 0 { Text(went == n ? "방문완료" : "방문 \(went)").font(.subheadline).foregroundStyle(went == n ? Color.green : Color.secondary).fixedSize() }
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Color(.tertiaryLabel))
+            }.padding(.vertical, 3).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("part." + h + "." + p.zone)
     }
     /// 세 명이 이날 어디 가는지. 보기만
     @ViewBuilder private var teamPart: some View {
@@ -144,31 +167,12 @@ struct ScheduleView: View {
     private func head(_ t: String, _ n: Int, _ c: Color) -> some View {
         HStack(spacing: 7) { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 4, height: 15); Text(n > 0 ? "\(t) \(n)" : t).font(.headline).foregroundStyle(Color.primary) }.textCase(nil)
     }
-    @ViewBuilder private func moves(_ s: Stop, _ i: Int) -> some View {
-        if !store.isSeen(s.id) {
-            Button { store.startFrom(day, s.id) } label: { Label("여기서부터 돌기", systemImage: "flag") }
-            if i < store.cut(day, store.route) { Button("오후로 옮기기") { store.setHalf(day, [s.id], "p") } } else { Button("오전으로 옮기기") { store.setHalf(day, [s.id], "a") } }
-        }
-    }
-    @ViewBuilder private func row(_ r: TimelineRow, _ n: Int) -> some View {
-        switch r.kind {
-        case .event(let title, let s, let e, let place, let m):
+    @ViewBuilder private func eventRow(_ r: TimelineRow) -> some View {
+        if case .event(let title, let s, let e, let place, let m) = r.kind {
             HStack(spacing: 12) {
                 VStack { Text(s).font(.subheadline.weight(.semibold)); Text(e).font(.caption).foregroundStyle(.secondary) }.monospacedDigit().frame(width: 46)
                 VStack(alignment: .leading, spacing: 3) { HStack { Text(m == nil ? "일정" : "미팅").font(.caption2.weight(.bold)).padding(.horizontal, 6).padding(.vertical, 2).foregroundStyle(.white).background(m == nil ? .gray : .pink, in: RoundedRectangle(cornerRadius: 5)); Text(title).fontWeight(.medium) }; if !place.isEmpty { Text(place).font(.caption).foregroundStyle(.secondary) } }
             }.listRowBackground(Color.pink.opacity(0.08)).contentShape(Rectangle()).onTapGesture { meeting = m }
-        case .stop(let i, let s, let e):
-            HStack(spacing: 12) {
-                if selecting { Check(on: picked.contains(s.id)) }
-                VStack(alignment: .leading, spacing: 3) { HStack(spacing: 6) { if i == 0 { Text("출발").font(.caption2.weight(.bold)).foregroundStyle(dayColor(day)) }; Text("\(i + 1). \(e.name)").lineLimit(1).foregroundStyle(store.isSeen(s.id) ? .secondary : .primary) }; Text(store.place(e)).font(.caption).foregroundStyle(.secondary) }
-                Spacer(minLength: 0)
-                if !selecting { SeenButton(id: s.id).padding(.vertical, -6).padding(.trailing, -7) }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { if selecting { if picked.remove(s.id) == nil { picked.insert(s.id) } } else { detail = e } }
-            .swipeActions(edge: .leading) { if !selecting { Button(store.isSeen(s.id) ? "완료 취소" : "방문완료") { store.toggleSeen(s.id) }.tint(.green) } }
-            .swipeActions { if !selecting { Button("빼기", role: .destructive) { store.assign([s.id], to: nil) }; Button("미정") { store.assign([s.id], to: "pool") }; if !store.isSeen(s.id) { let am = i < store.cut(day, store.route); Button(am ? "오후로" : "오전으로") { store.setHalf(day, [s.id], am ? "p" : "a") }.tint(.blue) } } }
-            .contextMenu { moves(s, i); Button("여러 개 선택") { withAnimation { selecting = true }; picked = [s.id] }; if i > 1 { Button("맨 위로") { store.moveStop(day, i, to: 0) } }; if i > 0 { Button("위로") { store.shift(day, i, -1) } }; if i < n - 1 { Button("아래로") { store.shift(day, i, 1) } }; if i < n - 2 { Button("맨 아래로") { store.moveStop(day, i, to: n - 1) } }; Button("지도에서 보기") { go = MapGo(id: s.id) } }
         }
     }
 }
