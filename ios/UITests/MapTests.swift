@@ -244,7 +244,7 @@ final class MapTests: XCTestCase {
         app.buttons["card.more"].firstMatch.tap(); sleep(3); shot("n6-more"); app.buttons["순서 바꾸기"].firstMatch.tap(); sleep(3); shot("n6-order")
         let up = app.buttons["위로"].firstMatch; (up.exists ? up : app.buttons["아래로"].firstMatch).tap(); sleep(4)
         XCTAssertTrue(app.buttons["undo"].exists, "순서가 안 바뀜"); app.buttons["undo"].tap(); sleep(3)
-        day.tap(); sleep(3); shot("n7-daymenu"); app.buttons["오전"].allElementsBoundByIndex.last?.tap(); sleep(4); shot("n8-am")
+        day.tap(); sleep(3); shot("n7-daymenu"); app.buttons.matching(NSPredicate(format: "label == '오전'")).allElementsBoundByIndex.last?.tap(); sleep(4); shot("n8-am")
         XCTAssertTrue(day.label.contains("오전"), "오전으로 안 바뀜: \(day.label)")
         app.terminate(); app.launchArguments[9] = "sum"; app.launch()
         let home = app.buttons["home.notes"].firstMatch
